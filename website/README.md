@@ -1,0 +1,40 @@
+# InSitEr Website
+
+Built locally. **Not deployed, not pushed to GitHub.** Deploy only on owner instruction
+(free subdomain first, e.g. Vercel/Firebase; buy a domain only if needed).
+
+## Files
+
+```text
+website/
+├── index.html        One-page site: hero + app preview, features, Health Score, Settings, Learn
+├── styles.css        Navy/blue/orange, Light + Dark theme tokens, responsive phone + desktop
+├── app.js            Language Hindi/English + Theme Dark/Light/System toggles (no backend)
+└── assets/logo.png   Copy of final logo (../logo/InSitEr Logo Final Square.png), same logo everywhere
+```
+
+## What it carries
+
+- Same UI/UX as the app, shrunk for web: navy/blue/orange only, exact final logo, phone preview with
+  sliding carousel (Add Site / Functions / Calculator & Other / Learn / Photo), orange Site Photo Check
+  big card, Sites bottom nav, Due badge. Less clutter, no duplicate Add/My tiles.
+- Hierarchy Site > Building/Floor > Element/Member in hero, features and phone preview.
+- Features: Site (incl. Rename Site), Member, Crack, Cube/Pour, Due, PDF
+  (Open PDF, Photos to PDF, Small/Balanced/High image quality).
+- Health Score explanation: Complete / Pending / Overdue counts only, no percentage,
+  no safety claim, engineer-decides disclaimer.
+- Settings toggles working in JS: Language Hindi (हिन्दी) / English and
+  Theme Dark / Light / System, saved in the browser (`localStorage`).
+- Light/fast/offline points: photo compression, cache limit, backup/restore.
+- Learn articles: searchable by title/keywords with topic chips (All/Cube/Rebound/UPV/Crack/Curing/
+  InSitEr App), 6 article cards linking to https://insiterapp.blogspot.com; search/filter works in JS.
+- About, Privacy Policy, Terms and Conditions links to the blog pages.
+- Basic title/meta/Open Graph only; no SEO work, no backend, no external fonts or libraries.
+- Footer with links, contact info.insiter@gmail.com and the disclaimer.
+- App download link: add at the bottom only when the app is released. No placeholder link.
+
+## Current public home: the blog
+
+- **Blog:** https://insiterapp.blogspot.com (articles, About, Contact, Privacy Policy, Terms).
+- The Android app's **Learn** tile opens this blog. iOS users use the blog/website; no iOS app.
+- Do not move Privacy/Terms off the blog — the app and this website link to the blog pages.

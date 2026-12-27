@@ -1,0 +1,338 @@
+package com.insiter.app.data
+
+import android.content.Context
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Delete
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.flow.Flow
+
+// ---------- Entities (all local only; dates are epoch millis at start of day) ----------
+// Internal legacy name: Building = a "Site" in every user-facing label.
+// Table/column names stay unchanged so existing installs keep their data.
+
+@Entity(tableName = "buildings")
+data class Building(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val address: String = "",
+    val type: String = "House",
+    val ownerName: String = "",
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+/** A structural member or a room, e.g. "Column C1", "Beam B2", "Room 101". */
+@Entity(
+    tableName = "members",
+    foreignKeys = [ForeignKey(
+        entity = Building::class, parentColumns = ["id"],
+        childColumns = ["buildingId"], onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index("buildingId")]
+)
+data class Member(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val buildingId: Long,
+    val name: String,
+    val type: String = "Room",
+    val floor: String = "",
+    val notes: String = "",
+    /** Building / block inside the site, e.g. "Main Building". Hierarchy: Site > Building/Floor > Element/Member. */
+    @ColumnInfo(defaultValue = "") val block: String = ""
+)
+
+@Entity(
+    tableName = "photo_records",
+    foreignKeys = [ForeignKey(
+        entity = Building::class, parentColumns = ["id"],
+        childColumns = ["buildingId"], onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index("buildingId")]
+)
+data class PhotoRecord(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val buildingId: Long,
+    val memberId: Long? = null,
+    val photoPath: String,
+    val date: Long,
+    val note: String = ""
+)
+
+@Entity(
+    tableName = "crack_records",
+    foreignKeys = [ForeignKey(
+        entity = Building::class, parentColumns = ["id"],
+        childColumns = ["buildingId"], onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index("buildingId")]
+)
+data class CrackRecord(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val buildingId: Long,
+    val memberId: Long? = null,
+    val title: String,
+    val location: String = "",
+    val closePhotoPath: String = "",
+    val widePhotoPath: String = "",
+    val date: Long,
+    val widthMm: Double? = null,
+    /** Comma-separated serious-sign checklist labels that were ticked. */
+    val seriousSigns: String = "",
+    val note: String = "",
+    val engineerRemark: String = "",
+    val repeatDate: Long? = null,
+    val done: Boolean = false
+)
+
+/** One entry in a crack's history timeline. */
+@Entity(
+    tableName = "crack_updates",
+    foreignKeys = [ForeignKey(
+        entity = CrackRecord::class, parentColumns = ["id"],
+        childColumns = ["crackId"], onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index("crackId")]
+)
+data class CrackUpdate(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val crackId: Long,
+    val date: Long,
+    val note: String = "",
+    val widthMm: Double? = null,
+    val photoPath: String = ""
+)
+
+/** One concrete pour / batch. */
+@Entity(
+    tableName = "pours",
+    foreignKeys = [ForeignKey(
+        entity = Building::class, parentColumns = ["id"],
+        childColumns = ["buildingId"], onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index("buildingId")]
+)
+data class Pour(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val buildingId: Long,
+    val title: String,
+    val grade: String = "M25",
+    val castingDate: Long,
+    /** Free text, e.g. "Slab S1, Beam B2". memberId optionally links one member. */
+    val membersText: String = "",
+    val memberId: Long? = null,
+    val notes: String = ""
+)
+
+/** A cube sample planned for one test age (7 days, 28 days, ...). */
+@Entity(
+    tableName = "samples",
+    foreignKeys = [ForeignKey(
+        entity = Pour::class, parentColumns = ["id"],
+        childColumns = ["pourId"], onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index("pourId")]
+)
+data class Sample(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val pourId: Long,
+    val label: String,
+    val plannedAgeDays: Int,
+    val plannedDate: Long
+)
+
+@Entity(
+    tableName = "specimens",
+    foreignKeys = [ForeignKey(
+        entity = Sample::class, parentColumns = ["id"],
+        childColumns = ["sampleId"], onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index("sampleId")]
+)
+data class Specimen(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sampleId: Long,
+    val label: String,
+    val resultMpa: Double? = null,
+    val testedDate: Long? = null
+)
+
+/** One simple progress note inside a site (date + text). */
+@Entity(
+    tableName = "progress_notes",
+    foreignKeys = [ForeignKey(
+        entity = Building::class, parentColumns = ["id"],
+        childColumns = ["buildingId"], onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index("buildingId")]
+)
+data class ProgressNote(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val buildingId: Long,
+    val date: Long,
+    val note: String
+)
+
+@Entity(tableName = "reminders", indices = [Index("buildingId")])
+data class Reminder(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val buildingId: Long? = null,
+    val title: String,
+    val date: Long,
+    val note: String = "",
+    val done: Boolean = false
+)
+
+// ---------- DAO ----------
+
+@Dao
+interface InSitErDao {
+    @Query("SELECT * FROM buildings ORDER BY name")
+    fun buildings(): Flow<List<Building>>
+    @Insert suspend fun insertBuilding(b: Building): Long
+    @Update suspend fun updateBuilding(b: Building)
+    @Delete suspend fun deleteBuilding(b: Building)
+
+    @Query("SELECT * FROM members ORDER BY buildingId, name")
+    fun members(): Flow<List<Member>>
+    @Insert suspend fun insertMember(m: Member): Long
+    @Update suspend fun updateMember(m: Member)
+    @Delete suspend fun deleteMember(m: Member)
+
+    @Query("SELECT * FROM photo_records ORDER BY date DESC")
+    fun photos(): Flow<List<PhotoRecord>>
+    @Insert suspend fun insertPhoto(p: PhotoRecord): Long
+    @Delete suspend fun deletePhoto(p: PhotoRecord)
+
+    @Query("SELECT * FROM crack_records ORDER BY date DESC")
+    fun cracks(): Flow<List<CrackRecord>>
+    @Insert suspend fun insertCrack(c: CrackRecord): Long
+    @Update suspend fun updateCrack(c: CrackRecord)
+    @Delete suspend fun deleteCrack(c: CrackRecord)
+
+    @Query("SELECT * FROM crack_updates ORDER BY date DESC")
+    fun crackUpdates(): Flow<List<CrackUpdate>>
+    @Insert suspend fun insertCrackUpdate(u: CrackUpdate): Long
+    @Delete suspend fun deleteCrackUpdate(u: CrackUpdate)
+
+    @Query("SELECT * FROM pours ORDER BY castingDate DESC")
+    fun pours(): Flow<List<Pour>>
+    @Insert suspend fun insertPour(p: Pour): Long
+    @Update suspend fun updatePour(p: Pour)
+    @Delete suspend fun deletePour(p: Pour)
+
+    @Query("SELECT * FROM samples ORDER BY plannedDate")
+    fun samples(): Flow<List<Sample>>
+    @Insert suspend fun insertSample(s: Sample): Long
+    @Delete suspend fun deleteSample(s: Sample)
+
+    @Query("SELECT * FROM specimens ORDER BY sampleId, label")
+    fun specimens(): Flow<List<Specimen>>
+    @Insert suspend fun insertSpecimen(s: Specimen): Long
+    @Update suspend fun updateSpecimen(s: Specimen)
+    @Delete suspend fun deleteSpecimen(s: Specimen)
+
+    @Query("SELECT * FROM progress_notes ORDER BY date DESC")
+    fun progressNotes(): Flow<List<ProgressNote>>
+    @Insert suspend fun insertProgressNote(n: ProgressNote): Long
+    @Delete suspend fun deleteProgressNote(n: ProgressNote)
+
+    @Query("SELECT * FROM reminders ORDER BY date")
+    fun reminders(): Flow<List<Reminder>>
+    @Insert suspend fun insertReminder(r: Reminder): Long
+    @Update suspend fun updateReminder(r: Reminder)
+    @Delete suspend fun deleteReminder(r: Reminder)
+
+    // Backup export / import (one-shot reads, replace-all writes).
+    @Query("SELECT * FROM buildings") suspend fun allBuildings(): List<Building>
+    @Query("SELECT * FROM members") suspend fun allMembers(): List<Member>
+    @Query("SELECT * FROM photo_records") suspend fun allPhotos(): List<PhotoRecord>
+    @Query("SELECT * FROM crack_records") suspend fun allCracks(): List<CrackRecord>
+    @Query("SELECT * FROM crack_updates") suspend fun allCrackUpdates(): List<CrackUpdate>
+    @Query("SELECT * FROM pours") suspend fun allPours(): List<Pour>
+    @Query("SELECT * FROM samples") suspend fun allSamples(): List<Sample>
+    @Query("SELECT * FROM specimens") suspend fun allSpecimens(): List<Specimen>
+    @Query("SELECT * FROM reminders") suspend fun allReminders(): List<Reminder>
+    @Query("SELECT * FROM progress_notes") suspend fun allProgressNotes(): List<ProgressNote>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertBuildings(list: List<Building>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMembers(list: List<Member>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertPhotos(list: List<PhotoRecord>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCracks(list: List<CrackRecord>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCrackUpdates(list: List<CrackUpdate>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertPours(list: List<Pour>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSamples(list: List<Sample>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSpecimens(list: List<Specimen>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertReminders(list: List<Reminder>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertProgressNotes(list: List<ProgressNote>)
+
+    @Query("DELETE FROM reminders") suspend fun clearReminders()
+    @Query("DELETE FROM progress_notes") suspend fun clearProgressNotes()
+    @Query("DELETE FROM specimens") suspend fun clearSpecimens()
+    @Query("DELETE FROM samples") suspend fun clearSamples()
+    @Query("DELETE FROM pours") suspend fun clearPours()
+    @Query("DELETE FROM crack_updates") suspend fun clearCrackUpdates()
+    @Query("DELETE FROM crack_records") suspend fun clearCracks()
+    @Query("DELETE FROM photo_records") suspend fun clearPhotos()
+    @Query("DELETE FROM members") suspend fun clearMembers()
+    @Query("DELETE FROM buildings") suspend fun clearBuildings()
+}
+
+@Database(
+    entities = [
+        Building::class, Member::class, PhotoRecord::class, CrackRecord::class,
+        CrackUpdate::class, Pour::class, Sample::class, Specimen::class, Reminder::class,
+        ProgressNote::class
+    ],
+    version = 2,
+    exportSchema = false
+)
+abstract class InSitErDatabase : RoomDatabase() {
+    abstract fun dao(): InSitErDao
+
+    companion object {
+        @Volatile private var instance: InSitErDatabase? = null
+        fun get(context: Context): InSitErDatabase =
+            instance ?: synchronized(this) {
+                instance ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    InSitErDatabase::class.java,
+                    "insiter.db"
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+            }
+    }
+}
+
+/** v1 -> v2: adds progress notes and member building/block. Existing site data is untouched. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `progress_notes` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`buildingId` INTEGER NOT NULL, " +
+                "`date` INTEGER NOT NULL, " +
+                "`note` TEXT NOT NULL, " +
+                "FOREIGN KEY(`buildingId`) REFERENCES `buildings`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_progress_notes_buildingId` " +
+                "ON `progress_notes` (`buildingId`)"
+        )
+        db.execSQL(
+            "ALTER TABLE `members` ADD COLUMN `block` TEXT NOT NULL DEFAULT ''"
+        )
+    }
+}

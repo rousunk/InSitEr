@@ -1,0 +1,99 @@
+# InSitEr Android App
+
+Kotlin + Jetpack Compose + Room. Local only: no login, no cloud, no Firebase.
+Package `com.insiter.app`, minSdk 24, targetSdk 35.
+Brand colours only: navy, blue, orange. Exact final square logo in the app
+and launcher icon.
+
+Terminology: the user-facing word is **Site** everywhere (Add Site, My Sites,
+Sites tab, Site Photo, Rename Site, multiple sites). Hierarchy inside a site:
+**Site > Building / Floor > Element / Member**. Internal Room entity/table
+names still say `Building`/`buildings` so existing data and backups keep
+working; backup files now write `sites`/`siteId` and import still accepts old
+`buildings`/`buildingId` backups.
+
+## Open and build
+
+1. Open this folder (`insiter/app`) in Android Studio.
+2. Let Gradle sync (first sync downloads dependencies; wrapper properties point to Gradle 8.7).
+   If Android Studio asks to create the Gradle wrapper, accept.
+3. Run on a phone/emulator, or Build > Build APK(s).
+
+Versions (known-compatible set): AGP 8.5.2, Kotlin 2.0.20, KSP 2.0.20-1.0.25,
+Compose BOM 2024.09.00, Room 2.6.1. JDK 17. No image/PDF library is used;
+only Android Bitmap, PdfDocument and PdfRenderer.
+
+Note: this code was written without an Android SDK available, so it has not
+been compiled yet. First Android Studio sync/build is the real compile check.
+
+## Home
+
+- Header with final logo, big orange **Site Photo Check** fast-access card,
+  compact Site Health card (first site, record counts only, no safety claim).
+- Fast-access carousel (HorizontalPager, dots, no auto-scroll):
+  1. Add Site, 2. Functions (crack / testing / due / reports),
+  3. Calculator / Other Tools, 4. Learn, 5. Photo (site / crack photo).
+- Only four tiles below: My Sites, Site Photo, Crack Photo, Due Today.
+  No duplicate Add Site tile.
+- Calculator: concrete volume (with dry-volume estimate), steel weight
+  (d x d / 162 x length x quantity), unit conversion. Estimate only.
+- Learn: the 6 published blog articles (Cube, Rebound, UPV, Crack, Curing,
+  App) hardcoded with topic, title, keywords and live URL. List and search
+  work offline; opening an article uses the browser (online only).
+
+## What the app does
+
+- Bottom navigation: Home / Sites / Due / Reports, plus Settings.
+- Sites: add many sites, rename/edit a site from the list or site page.
+- Inside a site: Elements/Members grouped by Building/Floor, Testing
+  (concrete pours and cube tests), Progress Notes, Site Photos, Crack Records.
+- Site photo records: photo picker or camera, date + note. Photos are saved
+  compressed (max 1920 px, JPEG 82, EXIF rotation applied); thumbnails are
+  decoded sampled (max 1024 px), so the app stays light and fast offline.
+- Crack records: close + wide photo, serious-signs checklist, optional
+  measured width, repeat-check date, engineer remark, history timeline.
+- Concrete pours: grade, casting date, elements; auto-creates 7-day and
+  28-day samples with 3 cube specimens each; specimen-wise MPa results,
+  average of tested only, incomplete flag, low average flagged
+  "Needs engineer review". The app never declares pass/fail or safe/unsafe.
+- Due list: cube tests, crack re-checks, user reminders; mark done.
+- Reports: one PDF per site with elements/members, testing, progress notes
+  and compressed photos embedded. Quality choice High (2400 px, JPEG 90),
+  Balanced (1600 px, JPEG 80), Small (1024 px, JPEG 65). Open PDF in the
+  phone's PDF viewer, or Share.
+- PDF tools: Images to PDF (select many images), Compress Images (one JPG,
+  or a ZIP for many), Compress PDF (pages rendered smaller and re-encoded;
+  pages become images, so text is not selectable). Same quality choice.
+- Settings: Language Hindi/English and Theme Dark/Light/System, both saved
+  in SharedPreferences and applied immediately to navigation, home,
+  settings and headings. Backup export/import, storage size, Learn, in-app
+  Privacy Policy and Terms text with full blog page links, demo data,
+  About with version.
+- Storage limits: app cache kept within 50 MB; generated PDFs/compressed
+  files keep the newest 30 within 100 MB (they can be regenerated).
+  Site data and photos are never auto-deleted.
+- Database version 2 (migration from v1 adds progress notes and member
+  building/block; existing data is untouched).
+- Demo data: Settings > Load Demo Data adds a clearly labelled demo site.
+
+## Not yet
+
+Rebound hammer / UPV reading records, IS code references, nearby engineers,
+login/cloud sync, notifications scheduling.
+
+## Structure
+
+- `app/src/main/java/com/insiter/app/MainActivity.kt` - entry, theme resolution
+- `.../data/Data.kt` - Room entities, DAO, database, migration
+- `.../data/AppViewModel.kt` - state flows, settings, mutations, demo data
+- `.../domain/Logic.kt` - pure logic (cube average, health, calculator)
+- `.../ui/App.kt` - all screens (home carousel, learn, calculator, sites,
+  reports/PDF tools, settings/legal, site detail, forms)
+- `.../ui/Theme.kt` - navy/blue/orange light and dark schemes
+- `.../util/Utils.kt` - dates, compressed photos, PDF report/tools, backup,
+  cache limits, sharing/opening files
+- `.../util/AppSettings.kt` - language/theme persistence, English/Hindi strings
+- `.../util/LearnArticles.kt` - 6 published blog articles (offline list)
+- `app/src/test/java/com/insiter/app/LogicTest.kt` - unit tests for Logic
+
+Run unit tests with `./gradlew testDebugUnitTest` (after wrapper creation).

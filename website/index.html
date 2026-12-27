@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InSitEr — Site Records, Crack Photos, Cube Tests and PDF Reports</title>
+<meta name="description" content="InSitEr is a simple, light, offline app for site and member records: site photos, crack photo history, concrete pour and cube test records, due reminders, Health Score counts and PDF reports. Hindi and English, Dark and Light theme.">
+<meta property="og:title" content="InSitEr — Site records, made simple">
+<meta property="og:description" content="Site photos, crack history, cube tests, due reminders and PDF reports. Light, fast, offline.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/logo.png">
+<link rel="icon" href="assets/logo.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#top" aria-label="InSitEr home">
+    <img src="assets/logo.png" alt="InSitEr logo" width="46" height="46">
+    <span>InSit<b>Er</b><small data-i18n="tagline">Site records, made simple</small></span>
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="#features" data-i18n="navFeatures">Features</a>
+    <a href="#health" data-i18n="navHealth">Health Score</a>
+    <a href="#settings" data-i18n="navSettings">Settings</a>
+    <a href="#learn" data-i18n="navLearn">Learn</a>
+  </nav>
+  <div class="controls" aria-label="Language and theme">
+    <div class="seg" role="group" aria-label="Language">
+      <button type="button" data-lang-btn="en">EN</button>
+      <button type="button" data-lang-btn="hi">हिन्दी</button>
+    </div>
+    <div class="seg" role="group" aria-label="Theme">
+      <button type="button" data-theme-btn="light" data-i18n="themeLight">Light</button>
+      <button type="button" data-theme-btn="dark" data-i18n="themeDark">Dark</button>
+      <button type="button" data-theme-btn="system" data-i18n="themeSystem">System</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow" data-i18n="eyebrow">For owners, schools, contractors and engineers</p>
+      <h1 data-i18n="heroTitle">Every site record in one simple app.</h1>
+      <p class="lead" data-i18n="heroLead">Site &gt; Building/Floor &gt; Element/Member. Save site and crack photos with date, record pours and cube tests, get due reminders, and make a clean PDF report — on your phone, without internet.</p>
+      <div class="cta">
+        <a class="btn primary" href="#features" data-i18n="ctaFeatures">See features</a>
+        <a class="btn ghost" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-i18n="ctaLearn">Learn on the blog</a>
+      </div>
+      <ul class="strip">
+        <li data-i18n="stripLight">Light and fast</li>
+        <li data-i18n="stripOffline">Works offline</li>
+        <li data-i18n="stripNoLogin">No login</li>
+        <li data-i18n="stripLang">Hindi / English</li>
+        <li data-i18n="stripTheme">Dark / Light theme</li>
+      </ul>
+      <p class="note" data-i18n="heroNote">Records stay on your phone. Android app first; this website and the blog serve everyone else.</p>
+    </div>
+
+    <div class="phone" aria-label="InSitEr app preview">
+      <div class="phone-top">
+        <img src="assets/logo.png" alt="" width="40" height="40">
+        <div><strong>InSit<b>Er</b></strong><small data-i18n="tagline">Site records, made simple</small></div>
+        <span class="gear" aria-hidden="true">⚙</span>
+      </div>
+      <div class="carousel" id="homeCarousel" aria-label="Fast access">
+        <div class="slide">
+          <p class="lbl"><span data-i18n="siteHealth">Site Health Score</span> · <span data-i18n="addSite">Add Site</span></p>
+          <h2 data-i18n="demoSite">Govt. Senior Secondary School</h2>
+          <p class="big"><span data-i18n="demoChecks">8 of 12 checks complete</span></p>
+          <div class="stats">
+            <div><b>8</b><span><i class="dot green"></i><span data-i18n="complete">Complete</span></span></div>
+            <div><b>3</b><span><i class="dot amber"></i><span data-i18n="pending">Pending</span></span></div>
+            <div><b>1</b><span><i class="dot red"></i><span data-i18n="overdue">Overdue</span></span></div>
+          </div>
+          <p class="health-note" data-i18n="engineerDecides">Score = checks done. Engineer decides.</p>
+          <span class="go">＋ <span data-i18n="addSite">Add Site</span></span>
+        </div>
+        <div class="slide blue"><p class="lbl" data-i18n="functions">Functions</p><h2 data-i18n="dailyWork">Daily site work</h2>
+          <div class="chips"><span data-i18n="crackPhoto">Crack Photo</span><span data-i18n="pourCube">Pour &amp; Cube</span><span data-i18n="navDue">Due</span><span data-i18n="pdfReport">PDF Report</span></div></div>
+        <div class="slide"><p class="lbl" data-i18n="calcOther">Calculator &amp; Other</p><h2 data-i18n="siteCalc">Site calculators</h2>
+          <div class="chips"><span data-i18n="cubeStrength">Cube Strength</span><span data-i18n="concreteVolume">Concrete Volume</span><span data-i18n="unitConvert">Unit Convert</span></div></div>
+        <div class="slide blue"><p class="lbl" data-i18n="navLearn">Learn</p><h2 data-i18n="searchArticles">Search articles</h2>
+          <p class="slide-p" data-i18n="learnSlideD">Cube, rebound, UPV, crack and curing guides — search by title or keyword.</p>
+          <a class="go" href="#learn" data-i18n="searchLearn">Search Learn ›</a></div>
+        <div class="slide orange"><p class="lbl" data-i18n="photo">Photo</p><h2 data-i18n="photoRecords">Photo records</h2>
+          <div class="chips"><span data-i18n="sitePhoto">Site Photo</span><span data-i18n="crackPhoto">Crack Photo</span><span data-i18n="photosToPdf">Photos to PDF</span></div></div>
+      </div>
+      <div class="dots" id="carouselDots" aria-label="Carousel slides"></div>
+      <a class="photocheck" href="#features">
+        <span class="cam" aria-hidden="true">▣</span>
+        <span><b data-i18n="sitePhotoCheck">Site Photo Check</b><small data-i18n="photoCheckD">Take today’s site photo. Compare with last time.</small></span>
+        <span class="arr" aria-hidden="true">›</span>
+      </a>
+      <nav class="phone-nav" aria-hidden="true">
+        <span class="on" data-i18n="navHome">Home</span>
+        <span data-i18n="navSites">Sites</span>
+        <span><span data-i18n="navDue">Due</span><em>2</em></span>
+        <span data-i18n="navReports">Reports</span>
+      </nav>
+    </div>
+  </section>
+
+  <section id="features" class="section">
+    <h2 data-i18n="featuresTitle">Simple outside. Full detail inside.</h2>
+    <p class="section-lead" data-i18n="featuresLead">A room owner or school caretaker can start in one tap. An engineer gets member size, grade, pour date, cube load and crack width inside the record.</p>
+    <div class="grid">
+      <article class="card"><span class="tic org">＋</span><h3 data-i18n="fSiteT">Sites</h3><p data-i18n="fSiteD">Add Site with only a name. My Sites keeps every site with its check counts. Rename a site anytime — records stay linked.</p></article>
+      <article class="card"><span class="tic blue">▤</span><h3 data-i18n="fMemberT">Members</h3><p data-i18n="fMemberD">Site &gt; Building/Floor &gt; Element/Member: column, beam, slab, wall, staircase, room or block, each with photos, checks, remarks and history.</p></article>
+      <article class="card"><span class="tic org">⚡</span><h3 data-i18n="fCrackT">Crack photos</h3><p data-i18n="fCrackD">Close and wide photo with a simple checklist and repeat reminder, so the same crack can be compared over time.</p></article>
+      <article class="card"><span class="tic blue">▦</span><h3 data-i18n="fCubeT">Pour and cube tests</h3><p data-i18n="fCubeD">Pour, sample and cube specimens with 7-day and 28-day due dates. Enter load, strength is calculated, average is shown.</p></article>
+      <article class="card"><span class="tic blue">◷</span><h3 data-i18n="fDueT">Due reminders</h3><p data-i18n="fDueD">Overdue first, then today, then coming days — cube tests, crack repeat photos and your own reminders, with phone notification.</p></article>
+      <article class="card"><span class="tic navy">▧</span><h3 data-i18n="fPdfT">PDF reports</h3><p data-i18n="fPdfD">Site-wise PDF on the phone: open it, save it, share it. Make a PDF from selected photos, with Small, Balanced or High image quality.</p></article>
+      <article class="card"><span class="tic org">＋</span><h3 data-i18n="fCalcT">Calculator &amp; Other</h3><p data-i18n="fCalcD">Cube strength, concrete volume and unit conversion with simple verified formulas and units always shown.</p></article>
+      <article class="card"><span class="tic blue">▤</span><h3 data-i18n="fLearnT">Learn articles</h3><p data-i18n="fLearnD">Blog guides by topic, searchable by title and keywords: cube, rebound, UPV, crack, curing and the InSitEr app.</p></article>
+    </div>
+  </section>
+
+  <section id="health" class="section split">
+    <div>
+      <h2 data-i18n="healthTitle">Health Score means checks done. Nothing more.</h2>
+      <p data-i18n="healthD1">InSitEr shows how many scheduled checks are Complete, Pending and Overdue, plus how many records are saved for the site. There is no percentage and no marks out of 100.</p>
+      <p data-i18n="healthD2">Photos, checklists and Health Score counts are not a structural safety certificate and do not prove that a building is safe or unsafe. Final assessment must be done by a qualified engineer after inspection and proper testing where required.</p>
+    </div>
+    <div class="health-card standalone">
+      <p class="lbl" data-i18n="healthScore">Health Score</p>
+      <p class="big"><span data-i18n="demoChecks">8 of 12 checks complete</span></p>
+      <div class="stats">
+        <div><b>8</b><span><i class="dot green"></i><span data-i18n="complete">Complete</span></span></div>
+        <div><b>3</b><span><i class="dot amber"></i><span data-i18n="pending">Pending</span></span></div>
+        <div><b>1</b><span><i class="dot red"></i><span data-i18n="overdue">Overdue</span></span></div>
+      </div>
+      <p class="health-note" data-i18n="healthFixed">This shows record and due status only. It is not a safety certificate. Final decision is by a qualified engineer.</p>
+    </div>
+  </section>
+
+  <section id="settings" class="section split">
+    <div>
+      <h2 data-i18n="settingsTitle">Settings, your way</h2>
+      <p data-i18n="settingsLead">The same choices are in the app Settings and work here on this page. Try them:</p>
+      <div class="setting-row">
+        <div><b data-i18n="language">Language</b><small>Hindi (हिन्दी) / English</small></div>
+        <div class="seg" role="group" aria-label="Language">
+          <button type="button" data-lang-btn="en">English</button>
+          <button type="button" data-lang-btn="hi">हिन्दी</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div><b data-i18n="theme">Theme</b><small data-i18n="themeSub">Dark / Light / System</small></div>
+        <div class="seg" role="group" aria-label="Theme">
+          <button type="button" data-theme-btn="light" data-i18n="themeLight">Light</button>
+          <button type="button" data-theme-btn="dark" data-i18n="themeDark">Dark</button>
+          <button type="button" data-theme-btn="system" data-i18n="themeSystem">System</button>
+        </div>
+      </div>
+    </div>
+    <ul class="plain-list">
+      <li><b data-i18n="sOfflineT">Light, fast, offline</b><span data-i18n="sOfflineD">No login, no cloud, no heavy extras. Core records, PDF and Photos to PDF work without internet.</span></li>
+      <li><b data-i18n="sPhotoT">Photo compression</b><span data-i18n="sPhotoD">Saved photos are compressed so storage stays low; your gallery original is never changed.</span></li>
+      <li><b data-i18n="sCacheT">Cache limit</b><span data-i18n="sCacheD">Choose a cache limit and clear cache anytime. Clearing cache never deletes sites, records, photos or PDFs.</span></li>
+      <li><b data-i18n="sBackupT">Backup and restore</b><span data-i18n="sBackupD">Export records and photos to one file, restore anytime.</span></li>
+    </ul>
+  </section>
+
+  <section id="learn" class="section">
+    <h2 data-i18n="learnTitle">Learn, then record</h2>
+    <p class="section-lead" data-i18n="learnLead">Articles from insiterapp.blogspot.com, topic-wise. Search by title or keyword, or tap a topic. The app Learn slide opens the same searchable list.</p>
+    <div class="learn-tools">
+      <label class="searchbox"><span aria-hidden="true">⌕</span><input id="learnSearch" type="search" data-i18n-ph="searchPh" placeholder="Search title or keyword — e.g. cube, crack" aria-label="Search articles"></label>
+      <div class="topic-chips" id="topicChips" role="group" aria-label="Article topics">
+        <button type="button" data-topic-btn="All" aria-pressed="true" data-i18n="topicAll">All</button>
+        <button type="button" data-topic-btn="Cube" aria-pressed="false">Cube</button>
+        <button type="button" data-topic-btn="Rebound" aria-pressed="false">Rebound</button>
+        <button type="button" data-topic-btn="UPV" aria-pressed="false">UPV</button>
+        <button type="button" data-topic-btn="Crack" aria-pressed="false">Crack</button>
+        <button type="button" data-topic-btn="Curing" aria-pressed="false">Curing</button>
+        <button type="button" data-topic-btn="InSitEr App" aria-pressed="false">InSitEr App</button>
+      </div>
+    </div>
+    <div class="grid articles" id="articleGrid">
+      <a class="card article-card" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-topic="Cube" data-search="concrete cube test: how to read 7-day and 28-day results cube cube concrete strength 7 day 28 day m20 m25 grade load mpa testing quality"><p class="topic">Cube</p><h3>Concrete Cube Test: How to Read 7-Day and 28-Day Results</h3><p class="keywords">cube concrete strength 7 day 28 day m20 m25 grade load mpa testing quality</p><span class="read" data-i18n="readBlog">Read on blog ›</span></a>
+      <a class="card article-card" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-topic="Rebound" data-search="rebound hammer test: 5 common mistakes while taking readings rebound rebound hammer ndt surface hardness reading mistakes"><p class="topic">Rebound</p><h3>Rebound Hammer Test: 5 Common Mistakes While Taking Readings</h3><p class="keywords">rebound hammer ndt surface hardness reading mistakes</p><span class="read" data-i18n="readBlog">Read on blog ›</span></a>
+      <a class="card article-card" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-topic="UPV" data-search="upv test: how to check concrete quality without breaking it upv upv ultrasonic pulse velocity ndt quality voids"><p class="topic">UPV</p><h3>UPV Test: How to Check Concrete Quality Without Breaking It</h3><p class="keywords">upv ultrasonic pulse velocity ndt quality voids</p><span class="read" data-i18n="readBlog">Read on blog ›</span></a>
+      <a class="card article-card" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-topic="Crack" data-search="cracks in walls and columns: when normal, when dangerous crack crack wall column width dangerous inspection leakage"><p class="topic">Crack</p><h3>Cracks in Walls and Columns: When Normal, When Dangerous</h3><p class="keywords">crack wall column width dangerous inspection leakage</p><span class="read" data-i18n="readBlog">Read on blog ›</span></a>
+      <a class="card article-card" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-topic="Curing" data-search="concrete curing on site: right method and common mistakes curing curing water opc ppc days concrete mistakes"><p class="topic">Curing</p><h3>Concrete Curing on Site: Right Method and Common Mistakes</h3><p class="keywords">curing water opc ppc days concrete mistakes</p><span class="read" data-i18n="readBlog">Read on blog ›</span></a>
+      <a class="card article-card" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-topic="InSitEr App" data-search="insiter app: the complete site test record in one place insiter app insiter app features site record cube crack pdf"><p class="topic">InSitEr App</p><h3>InSitEr App: The Complete Site Test Record in One Place</h3><p class="keywords">insiter app features site record cube crack pdf</p><span class="read" data-i18n="readBlog">Read on blog ›</span></a>
+    </div>
+    <p class="note" id="noArticles" hidden data-i18n="noArticles">No article matches. Try another keyword or topic.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-i18n="openBlog">Open the InSitEr blog</a>
+    </div>
+    <div class="grid three">
+      <a class="card link-card" href="https://insiterapp.blogspot.com/p/about-insiter.html" target="_blank" rel="noopener"><h3 data-i18n="about">About InSitEr</h3><p data-i18n="aboutD">What InSitEr is, who it is for, and what it does not claim.</p><span>›</span></a>
+      <a class="card link-card" href="https://insiterapp.blogspot.com/p/privacy-policy.html" target="_blank" rel="noopener"><h3 data-i18n="privacy">Privacy Policy</h3><p data-i18n="privacyD">Records stay on your phone. Read how data is handled.</p><span>›</span></a>
+      <a class="card link-card" href="https://insiterapp.blogspot.com/p/terms-and-conditions.html" target="_blank" rel="noopener"><h3 data-i18n="terms">Terms and Conditions</h3><p data-i18n="termsD">InSitEr is a record and reminder tool. The engineer decides.</p><span>›</span></a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot-brand">
+    <img src="assets/logo.png" alt="InSitEr logo" width="42" height="42">
+    <div><strong>InSit<b>Er</b></strong><small data-i18n="tagline">Site records, made simple</small></div>
+  </div>
+  <nav aria-label="Footer">
+    <a href="#features" data-i18n="navFeatures">Features</a>
+    <a href="#health" data-i18n="navHealth">Health Score</a>
+    <a href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-i18n="navLearn">Learn</a>
+    <a href="https://insiterapp.blogspot.com/p/about-insiter.html" target="_blank" rel="noopener" data-i18n="about">About InSitEr</a>
+    <a href="https://insiterapp.blogspot.com/p/privacy-policy.html" target="_blank" rel="noopener" data-i18n="privacy">Privacy Policy</a>
+    <a href="https://insiterapp.blogspot.com/p/terms-and-conditions.html" target="_blank" rel="noopener" data-i18n="terms">Terms and Conditions</a>
+    <a href="mailto:info.insiter@gmail.com">info.insiter@gmail.com</a>
+  </nav>
+  <p class="disclaimer" data-i18n="disclaimer">InSitEr is a record and reminder tool. Photos, checklists, and Health Score counts in this app are not a structural safety certificate and do not prove that a building is safe or unsafe. Final assessment must be done by a qualified engineer after inspection and proper testing where required.</p>
+  <p class="copy">© <span id="year">2026</span> InSitEr</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

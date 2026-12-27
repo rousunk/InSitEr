@@ -1,0 +1,1037 @@
+package com.insiter.app.util
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.pdf.PdfDocument
+import android.graphics.pdf.PdfRenderer
+import android.media.ExifInterface
+import android.net.Uri
+import androidx.core.content.FileProvider
+import com.insiter.app.data.Building
+import com.insiter.app.data.CrackRecord
+import com.insiter.app.data.CrackUpdate
+import com.insiter.app.data.InSitErDao
+import com.insiter.app.data.Member
+import com.insiter.app.data.PhotoRecord
+import com.insiter.app.data.Pour
+import com.insiter.app.data.ProgressNote
+import com.insiter.app.data.Reminder
+import com.insiter.app.data.Sample
+import com.insiter.app.data.Specimen
+import com.insiter.app.domain.Logic
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+const val BLOG_URL = "https://insiterapp.blogspot.com"
+const val PRIVACY_URL = "https://insiterapp.blogspot.com/2026/12/privacy-policy.html"
+const val TERMS_URL = "https://insiterapp.blogspot.com/2026/12/terms-and-conditions.html"
+const val DISCLAIMER =
+    "This record is for documentation only. It does not declare any site, element/member or " +
+        "concrete safe or unsafe. The final decision must be taken by a qualified engineer " +
+        "after proper inspection and testing."
+
+// Light / fast / offline limits. No image or PDF library is used anywhere:
+// only Android Bitmap, PdfDocument and PdfRenderer from the platform.
+const val MAX_PHOTO_DIMENSION = 1920
+const val PHOTO_JPEG_QUALITY = 82
+const val THUMBNAIL_MAX_DIMENSION = 1024
+const val CACHE_LIMIT_BYTES: Long = 50L * 1024 * 1024
+const val GENERATED_LIMIT_BYTES: Long = 100L * 1024 * 1024
+const val GENERATED_KEEP_FILES = 30
+
+/**
+ * Quality choice for report PDFs, images-to-PDF and compression.
+ * Balanced (1600 px, JPEG 80) keeps site photos clearly readable while
+ * keeping file size small; High is for close crack detail.
+ */
+enum class PdfQuality(
+    val maxDimension: Int,
+    val jpegQuality: Int,
+    val pdfRenderWidth: Int
+) {
+    HIGH(2400, 90, 1700),
+    BALANCED(1600, 80, 1240),
+    SMALL(1024, 65, 850)
+}
+
+/** A generated file the UI can open in a viewer or share. */
+data class OutputFile(val file: File, val mimeType: String, val label: String)
+
+fun startOfToday(): Long {
+    val c = Calendar.getInstance()
+    c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0)
+    c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+    return c.timeInMillis
+}
+
+fun formatDate(ms: Long?): String {
+    if (ms == null) return "-"
+    return SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).format(ms)
+}
+
+/** "2026-12-28" -> start-of-day millis, or null. */
+fun parseDate(text: String): Long? {
+    return try {
+        val parsed = SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).apply {
+            isLenient = false
+        }.parse(text.trim()) ?: return null
+        val c = Calendar.getInstance()
+        c.time = parsed
+        c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0)
+        c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+        c.timeInMillis
+    } catch (e: Exception) {
+        null
+    }
+}
+
+fun dateInputText(ms: Long): String =
+    SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).format(ms)
+
+fun openUrl(context: Context, url: String) {
+    // Learn / legal only. All site data work is offline; no in-app WebView.
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (e: Exception) {
+        // No browser available; nothing else sensible to do here.
+    }
+}
+
+fun photoDir(context: Context): File =
+    File(context.filesDir, "photos").apply { mkdirs() }
+
+fun fileUri(context: Context, file: File): Uri =
+    FileProvider.getUriForFile(context, "com.insiter.app.fileprovider", file)
+
+fun shareFile(context: Context, file: File, mimeType: String, title: String) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = mimeType
+        putExtra(Intent.EXTRA_STREAM, fileUri(context, file))
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, title))
+}
+
+/** Open a generated file in an external viewer (PDF reader, image viewer...). */
+fun openFile(context: Context, file: File, mimeType: String): Boolean {
+    return try {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(fileUri(context, file), mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    } catch (e: Exception) {
+        false
+    }
+}
+
+/** Open a generated PDF in the phone's PDF viewer. False if none installed. */
+fun openPdf(context: Context, file: File): Boolean =
+    openFile(context, file, "application/pdf")
+
+// ---------------- Bitmap helpers (sampled decode, EXIF, scale) ----------------
+
+private fun sampleSize(width: Int, height: Int, maxDimension: Int): Int {
+    var sample = 1
+    val longest = maxOf(width, height)
+    while (longest / (sample * 2) >= maxDimension) sample *= 2
+    return sample
+}
+
+private fun scaleToMax(bitmap: Bitmap, maxDimension: Int): Bitmap {
+    val longest = maxOf(bitmap.width, bitmap.height)
+    if (longest <= maxDimension) return bitmap
+    val ratio = maxDimension.toFloat() / longest.toFloat()
+    val width = (bitmap.width * ratio).toInt().coerceAtLeast(1)
+    val height = (bitmap.height * ratio).toInt().coerceAtLeast(1)
+    val scaled = Bitmap.createScaledBitmap(bitmap, width, height, true)
+    if (scaled != bitmap) bitmap.recycle()
+    return scaled
+}
+
+private fun rotateBitmap(bitmap: Bitmap, orientation: Int): Bitmap {
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+        else -> return bitmap
+    }
+    val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    if (rotated != bitmap) bitmap.recycle()
+    return rotated
+}
+
+private fun exifOrientationFile(path: String): Int = try {
+    ExifInterface(path).getAttributeInt(
+        ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+    )
+} catch (e: Exception) {
+    ExifInterface.ORIENTATION_NORMAL
+}
+
+private fun exifOrientationUri(context: Context, uri: Uri): Int = try {
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        ExifInterface(input).getAttributeInt(
+            ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
+        )
+    } ?: ExifInterface.ORIENTATION_NORMAL
+} catch (e: Exception) {
+    ExifInterface.ORIENTATION_NORMAL
+}
+
+/**
+ * Decode a stored photo with sampling so a full camera image is never
+ * loaded into memory just to show a thumbnail or embed it in a PDF.
+ */
+fun decodeSampledFile(path: String, maxDimension: Int): Bitmap? {
+    if (path.isBlank()) return null
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxDimension)
+        }
+        val decoded = BitmapFactory.decodeFile(path, options) ?: return null
+        scaleToMax(rotateBitmap(decoded, exifOrientationFile(path)), maxDimension)
+    } catch (e: Exception) {
+        null
+    } catch (e: OutOfMemoryError) {
+        null
+    }
+}
+
+/** Same sampled decode for a picked image Uri. */
+fun decodeSampledUri(context: Context, uri: Uri, maxDimension: Int): Bitmap? {
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, bounds)
+        } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxDimension)
+        }
+        val decoded = context.contentResolver.openInputStream(uri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, options)
+        } ?: return null
+        scaleToMax(rotateBitmap(decoded, exifOrientationUri(context, uri)), maxDimension)
+    } catch (e: Exception) {
+        null
+    } catch (e: OutOfMemoryError) {
+        null
+    }
+}
+
+private fun writeJpeg(bitmap: Bitmap, file: File, quality: Int): Boolean = try {
+    file.outputStream().use { output ->
+        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)
+    }
+} catch (e: Exception) {
+    false
+}
+
+/** Re-encode through JPEG so embedded PDF photos carry the chosen quality. */
+private fun jpegRoundTrip(bitmap: Bitmap, quality: Int): Bitmap {
+    return try {
+        val bytes = ByteArrayOutputStream().use { output ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)
+            output.toByteArray()
+        }
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        if (decoded == null) {
+            bitmap
+        } else {
+            if (decoded != bitmap) bitmap.recycle()
+            decoded
+        }
+    } catch (e: Exception) {
+        bitmap
+    }
+}
+
+/**
+ * Copy a picked photo into app-private storage, compressed:
+ * max 1920 px on the long side, JPEG quality 82, EXIF rotation applied.
+ * Falls back to a raw copy only if the image cannot be decoded at all,
+ * so a record is never silently lost.
+ */
+fun copyPhotoToApp(context: Context, uri: Uri): String? {
+    val dest = File(photoDir(context), "${UUID.randomUUID()}.jpg")
+    val bitmap = decodeSampledUri(context, uri, MAX_PHOTO_DIMENSION)
+    if (bitmap != null) {
+        val ok = writeJpeg(bitmap, dest, PHOTO_JPEG_QUALITY)
+        bitmap.recycle()
+        if (ok) return dest.absolutePath
+        dest.delete()
+        return null
+    }
+    return try {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            dest.outputStream().use { output -> input.copyTo(output) }
+        } ?: return null
+        dest.absolutePath
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/** Empty file the system camera writes into (via FileProvider). */
+fun newCameraFile(context: Context): File =
+    File(photoDir(context), "${UUID.randomUUID()}.jpg")
+
+/**
+ * Compress a photo file in place (camera output, imported backup photos).
+ * With onlyIfLarger, an already-small file is left untouched so repeated
+ * backup imports do not keep re-encoding the same photo.
+ */
+fun compressPhotoFileInPlace(
+    path: String,
+    maxDimension: Int = MAX_PHOTO_DIMENSION,
+    quality: Int = PHOTO_JPEG_QUALITY,
+    onlyIfLarger: Boolean = false
+): String {
+    if (path.isBlank()) return path
+    val file = File(path)
+    if (!file.exists()) return path
+    if (onlyIfLarger) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        if (bounds.outWidth in 1..maxDimension && bounds.outHeight in 1..maxDimension) {
+            return path
+        }
+    }
+    val bitmap = decodeSampledFile(path, maxDimension) ?: return path
+    val temp = File(file.parentFile, "${file.name}.tmp.jpg")
+    val ok = writeJpeg(bitmap, temp, quality)
+    bitmap.recycle()
+    if (!ok) {
+        temp.delete()
+        return path
+    }
+    // Replace only when the compressed copy is actually smaller or the
+    // original was oversized; never grow a file in the name of compression.
+    if (temp.length() in 1 until file.length() || !onlyIfLarger) {
+        if (file.delete() && temp.renameTo(file)) return path
+        try {
+            temp.inputStream().use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            }
+        } catch (e: Exception) {
+            // Keep whatever is on disk; the record still points at this path.
+        }
+    }
+    temp.delete()
+    return path
+}
+
+/** Decode a stored photo for display (sampled thumbnail); null if unreadable. */
+fun loadBitmap(path: String, maxDimension: Int = THUMBNAIL_MAX_DIMENSION): Bitmap? =
+    decodeSampledFile(path, maxDimension)
+
+// ---------------- Cache / generated-file limits ----------------
+
+/** Keep the app cache within CACHE_LIMIT_BYTES, deleting oldest first. */
+fun trimAppCache(context: Context, limitBytes: Long = CACHE_LIMIT_BYTES) {
+    try {
+        val files = context.cacheDir.walkTopDown().filter { it.isFile }.toList()
+        var total = files.sumOf { it.length() }
+        if (total <= limitBytes) return
+        for (file in files.sortedBy { it.lastModified() }) {
+            if (total <= limitBytes) break
+            val size = file.length()
+            if (file.delete()) total -= size
+        }
+    } catch (e: Exception) {
+        // Cache trimming must never break the app.
+    }
+}
+
+/**
+ * Generated PDFs / compressed images can be regenerated, so keep only the
+ * newest GENERATED_KEEP_FILES within GENERATED_LIMIT_BYTES.
+ */
+fun pruneGeneratedFiles(context: Context) {
+    try {
+        val dirs = listOf("reports", "pdf-tools", "compressed")
+            .map { File(context.filesDir, it) }.filter { it.exists() }
+        val files = dirs.flatMap { dir ->
+            dir.listFiles()?.filter { it.isFile } ?: emptyList()
+        }.sortedByDescending { it.lastModified() }
+        var keptBytes = 0L
+        files.forEachIndexed { index, file ->
+            keptBytes += file.length()
+            if (index >= GENERATED_KEEP_FILES || keptBytes > GENERATED_LIMIT_BYTES) {
+                file.delete()
+            }
+        }
+    } catch (e: Exception) {
+        // Pruning must never break the app.
+    }
+}
+
+/** Total bytes used by app-private files (photos, reports, backups). */
+fun appDataSizeBytes(context: Context): Long = try {
+    context.filesDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+} catch (e: Exception) {
+    0L
+}
+
+fun formatFileSize(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> String.format(Locale.ENGLISH, "%.1f KB", bytes / 1024.0)
+    else -> String.format(Locale.ENGLISH, "%.1f MB", bytes / (1024.0 * 1024.0))
+}
+
+private fun timeStamp(): String =
+    SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ENGLISH).format(System.currentTimeMillis())
+
+// ---------------- Site PDF report (text + compressed photos) ----------------
+
+private sealed interface PdfBlock {
+    data class Text(val text: String, val size: Float) : PdfBlock
+    data class Image(val path: String, val caption: String) : PdfBlock
+}
+
+/**
+ * One PDF per site. Photos (site, crack close/wide, crack updates) are
+ * embedded compressed at the chosen quality, decoded one at a time so
+ * memory stays low even for a site with many photos.
+ */
+fun generateSitePdf(
+    context: Context,
+    site: Building,
+    members: List<Member>,
+    photos: List<PhotoRecord>,
+    cracks: List<CrackRecord>,
+    crackUpdates: List<CrackUpdate>,
+    pours: List<Pour>,
+    samples: List<Sample>,
+    specimens: List<Specimen>,
+    progressNotes: List<ProgressNote>,
+    preparedBy: String,
+    quality: PdfQuality = PdfQuality.BALANCED
+): File {
+    val blocks = mutableListOf<PdfBlock>()
+    fun h(text: String) = blocks.add(PdfBlock.Text(text, 18f))
+    fun sub(text: String) = blocks.add(PdfBlock.Text(text, 14f))
+    fun body(text: String) = blocks.add(PdfBlock.Text(text, 11f))
+    fun blank() = blocks.add(PdfBlock.Text("", 11f))
+    fun image(path: String, caption: String) {
+        if (path.isNotBlank()) blocks.add(PdfBlock.Image(path, caption))
+    }
+
+    h("InSitEr Site Report")
+    body("Generated: ${formatDate(System.currentTimeMillis())}")
+    body("Prepared by (typed by user, not verified): ${preparedBy.ifBlank { "-" }}")
+    blank()
+    sub("Site")
+    body("Site name: ${site.name}")
+    body("Type: ${site.type}")
+    body("Address: ${site.address.ifBlank { "-" }}")
+    body("Owner: ${site.ownerName.ifBlank { "-" }}")
+    if (site.notes.isNotBlank()) body("Notes: ${site.notes}")
+    blank()
+
+    sub("Elements / Members (${members.size})")
+    if (members.isEmpty()) body("No elements/members recorded.")
+    members.forEach {
+        body("- ${it.name} (${it.type})" +
+            (if (it.block.isNotBlank()) ", Building: ${it.block}" else "") +
+            (if (it.floor.isNotBlank()) ", Floor: ${it.floor}" else "") +
+            (if (it.notes.isNotBlank()) " - ${it.notes}" else ""))
+    }
+    blank()
+
+    sub("Testing: Concrete Pours and Cube Results (${pours.size})")
+    if (pours.isEmpty()) body("No pours recorded.")
+    pours.forEach { pour ->
+        body("- ${pour.title} | Grade: ${pour.grade} | Cast: ${formatDate(pour.castingDate)}" +
+            " | Elements: ${pour.membersText.ifBlank { "-" }}")
+        if (pour.notes.isNotBlank()) body("  Notes: ${pour.notes}")
+        samples.filter { it.pourId == pour.id }.sortedBy { it.plannedAgeDays }.forEach { sample ->
+            val sampleSpecimens = specimens.filter { it.sampleId == sample.id }
+            val results = sampleSpecimens.map { it.resultMpa }
+            val average = Logic.cubeAverage(results)
+            body("  ${sample.label} (planned ${formatDate(sample.plannedDate)}): " +
+                sampleSpecimens.joinToString(", ") {
+                    "${it.label} = ${it.resultMpa?.let { r -> "$r MPa" } ?: "not tested"}"
+                })
+            body("  Average of tested: ${average?.let { String.format(Locale.ENGLISH, "%.2f MPa", it) } ?: "-"}" +
+                (if (Logic.isIncomplete(results)) " | Incomplete" else "") +
+                (if (Logic.needsEngineerReview(average, pour.grade)) " | Needs engineer review" else ""))
+        }
+    }
+    blank()
+
+    sub("Progress Notes (${progressNotes.size})")
+    if (progressNotes.isEmpty()) body("No progress notes recorded.")
+    progressNotes.sortedBy { it.date }.forEach {
+        body("- ${formatDate(it.date)}: ${it.note}")
+    }
+    blank()
+
+    sub("Site Photo Records (${photos.size})")
+    if (photos.isEmpty()) body("No site photo records.")
+    photos.forEach { photo ->
+        body("- ${formatDate(photo.date)}: ${photo.note.ifBlank { "Site photo" }}")
+        image(photo.photoPath, "Site photo, ${formatDate(photo.date)}")
+    }
+    blank()
+
+    sub("Crack Records (${cracks.size})")
+    if (cracks.isEmpty()) body("No crack records.")
+    cracks.forEach { crack ->
+        body("- ${crack.title} | ${formatDate(crack.date)} | Location: ${crack.location.ifBlank { "-" }}")
+        body("  Width: ${crack.widthMm?.let { "$it mm" } ?: "not measured"}" +
+            " | Repeat check: ${formatDate(crack.repeatDate)} | Done: ${if (crack.done) "Yes" else "No"}")
+        if (crack.seriousSigns.isNotBlank()) body("  Serious signs ticked: ${crack.seriousSigns}")
+        if (crack.note.isNotBlank()) body("  Note: ${crack.note}")
+        if (crack.engineerRemark.isNotBlank()) body("  Engineer remark: ${crack.engineerRemark}")
+        image(crack.closePhotoPath, "Crack close photo: ${crack.title}")
+        image(crack.widePhotoPath, "Crack wide photo: ${crack.title}")
+        crackUpdates.filter { it.crackId == crack.id }.sortedBy { it.date }.forEach { update ->
+            body("  Update ${formatDate(update.date)}: ${update.note}" +
+                (update.widthMm?.let { " (width $it mm)" } ?: ""))
+            image(update.photoPath, "Crack update photo, ${formatDate(update.date)}")
+        }
+    }
+    blank()
+    sub("Disclaimer")
+    body(DISCLAIMER)
+
+    // Render with simple word wrap and pagination (A4 at 72dpi: 595 x 842).
+    val document = PdfDocument()
+    val paint = Paint().apply { color = Color.BLACK }
+    val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 40f
+    val maxWidth = pageWidth - 2 * margin
+    var pageNumber = 1
+    var page = document.startPage(
+        PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+    )
+    var y = margin + 10f
+
+    fun newPage() {
+        document.finishPage(page)
+        pageNumber++
+        page = document.startPage(
+            PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+        )
+        y = margin + 10f
+    }
+
+    fun drawText(text: String, size: Float) {
+        paint.textSize = size
+        paint.isFakeBoldText = size >= 14f
+        for (line in wrapText(text, paint, maxWidth)) {
+            if (y > pageHeight - margin) newPage()
+            page.canvas.drawText(line, margin, y, paint)
+            y += size + 6f
+        }
+    }
+
+    for (block in blocks) {
+        when (block) {
+            is PdfBlock.Text -> drawText(block.text, block.size)
+            is PdfBlock.Image -> {
+                val decoded = decodeSampledFile(block.path, quality.maxDimension)
+                if (decoded == null) {
+                    drawText("(${block.caption}: photo unavailable)", 11f)
+                } else {
+                    val bitmap = jpegRoundTrip(decoded, quality.jpegQuality)
+                    var drawWidth = maxWidth
+                    var drawHeight = drawWidth * bitmap.height / bitmap.width
+                    val maxImageHeight = 380f
+                    if (drawHeight > maxImageHeight) {
+                        drawHeight = maxImageHeight
+                        drawWidth = drawHeight * bitmap.width / bitmap.height
+                    }
+                    if (y + drawHeight + 24f > pageHeight - margin) newPage()
+                    val left = margin + (maxWidth - drawWidth) / 2f
+                    page.canvas.drawBitmap(
+                        bitmap, null,
+                        RectF(left, y, left + drawWidth, y + drawHeight),
+                        bitmapPaint
+                    )
+                    bitmap.recycle()
+                    y += drawHeight + 4f
+                    drawText(block.caption, 9f)
+                    y += 6f
+                }
+            }
+        }
+    }
+    document.finishPage(page)
+
+    val dir = File(context.filesDir, "reports").apply { mkdirs() }
+    val safeName = site.name.replace(Regex("[^A-Za-z0-9 ]"), "").trim()
+        .replace(" ", "-").ifBlank { "site" }
+    val file = File(dir, "InSitEr-Site-Report-$safeName.pdf")
+    file.outputStream().use { document.writeTo(it) }
+    document.close()
+    pruneGeneratedFiles(context)
+    return file
+}
+
+private fun wrapText(text: String, paint: Paint, maxWidth: Float): List<String> {
+    if (text.isEmpty()) return listOf("")
+    val words = text.split(" ")
+    val result = mutableListOf<String>()
+    var current = ""
+    for (word in words) {
+        val candidate = if (current.isEmpty()) word else "$current $word"
+        if (paint.measureText(candidate) <= maxWidth || current.isEmpty()) {
+            current = candidate
+        } else {
+            result.add(current)
+            current = word
+        }
+    }
+    if (current.isNotEmpty()) result.add(current)
+    return result
+}
+
+// ---------------- PDF tools: images to PDF, compress images, compress PDF ----------------
+
+/** Selected images -> one A4 PDF, one image per page, at chosen quality. */
+fun imagesToPdf(context: Context, uris: List<Uri>, quality: PdfQuality): File? {
+    if (uris.isEmpty()) return null
+    val document = PdfDocument()
+    val paint = Paint().apply { color = Color.DKGRAY; textSize = 10f }
+    val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 36f
+    try {
+        uris.forEachIndexed { index, uri ->
+            val page = document.startPage(
+                PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create()
+            )
+            val decoded = decodeSampledUri(context, uri, quality.maxDimension)
+            if (decoded == null) {
+                page.canvas.drawText("Image ${index + 1} could not be read.", margin, margin + 20f, paint)
+            } else {
+                val bitmap = jpegRoundTrip(decoded, quality.jpegQuality)
+                val maxWidth = pageWidth - 2 * margin
+                val maxHeight = pageHeight - 2 * margin - 24f
+                val scale = minOf(
+                    maxWidth / bitmap.width.toFloat(),
+                    maxHeight / bitmap.height.toFloat()
+                )
+                val drawWidth = bitmap.width * scale
+                val drawHeight = bitmap.height * scale
+                val left = (pageWidth - drawWidth) / 2f
+                val top = margin + (maxHeight - drawHeight) / 2f
+                page.canvas.drawBitmap(
+                    bitmap, null,
+                    RectF(left, top, left + drawWidth, top + drawHeight),
+                    bitmapPaint
+                )
+                bitmap.recycle()
+            }
+            page.canvas.drawText(
+                "InSitEr - Image ${index + 1} of ${uris.size}",
+                margin, pageHeight - margin + 14f, paint
+            )
+            document.finishPage(page)
+        }
+        val dir = File(context.filesDir, "pdf-tools").apply { mkdirs() }
+        val file = File(dir, "InSitEr-Images-${timeStamp()}.pdf")
+        file.outputStream().use { document.writeTo(it) }
+        pruneGeneratedFiles(context)
+        return file
+    } catch (e: Exception) {
+        return null
+    } finally {
+        document.close()
+    }
+}
+
+/**
+ * Compress selected images at chosen quality (downscale + JPEG).
+ * One image -> one JPG. Many images -> one ZIP of JPGs, easy to share.
+ */
+fun compressImages(context: Context, uris: List<Uri>, quality: PdfQuality): OutputFile? {
+    if (uris.isEmpty()) return null
+    val dir = File(context.filesDir, "compressed").apply { mkdirs() }
+    val stamp = timeStamp()
+    val written = mutableListOf<File>()
+    try {
+        uris.forEachIndexed { index, uri ->
+            val bitmap = decodeSampledUri(context, uri, quality.maxDimension)
+                ?: return@forEachIndexed
+            val file = File(dir, "InSitEr-Image-$stamp-${index + 1}.jpg")
+            val ok = writeJpeg(bitmap, file, quality.jpegQuality)
+            bitmap.recycle()
+            if (ok) written.add(file)
+        }
+        if (written.isEmpty()) return null
+        if (written.size == 1) {
+            pruneGeneratedFiles(context)
+            return OutputFile(written[0], "image/jpeg", "Compressed image")
+        }
+        val zipFile = File(dir, "InSitEr-Images-$stamp.zip")
+        ZipOutputStream(zipFile.outputStream()).use { zip ->
+            for (file in written) {
+                zip.putNextEntry(ZipEntry(file.name))
+                file.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+        written.forEach { it.delete() }
+        pruneGeneratedFiles(context)
+        return OutputFile(zipFile, "application/zip", "Compressed images (ZIP)")
+    } catch (e: Exception) {
+        written.forEach { it.delete() }
+        return null
+    }
+}
+
+/**
+ * Compress an existing PDF without any library: each page is rendered
+ * with PdfRenderer at the quality's width, JPEG re-encoded and written
+ * into a new PDF. Trade-off, told to the user in the UI: pages become
+ * images, so text is no longer selectable, and an already-small PDF may
+ * not shrink further.
+ */
+fun compressPdf(context: Context, uri: Uri, quality: PdfQuality): File? {
+    val descriptor = try {
+        context.contentResolver.openFileDescriptor(uri, "r")
+    } catch (e: Exception) {
+        null
+    } ?: return null
+    var renderer: PdfRenderer? = null
+    val document = PdfDocument()
+    val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    try {
+        renderer = PdfRenderer(descriptor)
+        if (renderer.pageCount == 0) return null
+        for (index in 0 until renderer.pageCount) {
+            val page = renderer.openPage(index)
+            try {
+                val pageWidth = page.width.coerceAtLeast(1)
+                val pageHeight = page.height.coerceAtLeast(1)
+                val renderWidth = quality.pdfRenderWidth
+                val renderHeight = (pageHeight.toFloat() * renderWidth / pageWidth)
+                    .toInt().coerceAtLeast(1)
+                val bitmap = Bitmap.createBitmap(
+                    renderWidth, renderHeight, Bitmap.Config.ARGB_8888
+                )
+                bitmap.eraseColor(Color.WHITE)
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                val compressed = jpegRoundTrip(bitmap, quality.jpegQuality)
+                val pdfPage = document.startPage(
+                    PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create()
+                )
+                pdfPage.canvas.drawBitmap(
+                    compressed, null,
+                    RectF(0f, 0f, pageWidth.toFloat(), pageHeight.toFloat()),
+                    bitmapPaint
+                )
+                document.finishPage(pdfPage)
+                compressed.recycle()
+            } finally {
+                page.close()
+            }
+        }
+        val dir = File(context.filesDir, "pdf-tools").apply { mkdirs() }
+        val file = File(dir, "InSitEr-Compressed-${timeStamp()}.pdf")
+        file.outputStream().use { document.writeTo(it) }
+        pruneGeneratedFiles(context)
+        return file
+    } catch (e: Exception) {
+        return null
+    } catch (e: OutOfMemoryError) {
+        return null
+    } finally {
+        document.close()
+        try {
+            renderer?.close()
+        } catch (e: Exception) {
+            // Already closed.
+        }
+        try {
+            descriptor.close()
+        } catch (e: Exception) {
+            // Already closed.
+        }
+    }
+}
+
+// ---------------- Backup export / import (single ZIP: data.json + photos/) ----------------
+// User-facing label is "Site": new backups write "sites" / "siteId".
+// Import still accepts old backups with "buildings" / "buildingId".
+
+suspend fun exportBackup(context: Context, dao: InSitErDao): File {
+    val sites = dao.allBuildings()
+    val members = dao.allMembers()
+    val photos = dao.allPhotos()
+    val cracks = dao.allCracks()
+    val crackUpdates = dao.allCrackUpdates()
+    val pours = dao.allPours()
+    val samples = dao.allSamples()
+    val specimens = dao.allSpecimens()
+    val reminders = dao.allReminders()
+    val progressNotes = dao.allProgressNotes()
+
+    fun photoName(path: String): String = if (path.isBlank()) "" else File(path).name
+
+    val root = JSONObject()
+    root.put("app", "InSitEr")
+    root.put("version", 2)
+    root.put("sites", JSONArray().apply {
+        sites.forEach { put(JSONObject().apply {
+            put("id", it.id); put("name", it.name); put("address", it.address)
+            put("type", it.type); put("ownerName", it.ownerName); put("notes", it.notes)
+            put("createdAt", it.createdAt)
+        }) }
+    })
+    root.put("members", JSONArray().apply {
+        members.forEach { put(JSONObject().apply {
+            put("id", it.id); put("siteId", it.buildingId); put("name", it.name)
+            put("type", it.type); put("floor", it.floor); put("notes", it.notes)
+            put("block", it.block)
+        }) }
+    })
+    root.put("photos", JSONArray().apply {
+        photos.forEach { put(JSONObject().apply {
+            put("id", it.id); put("siteId", it.buildingId)
+            put("memberId", it.memberId ?: JSONObject.NULL)
+            put("photo", photoName(it.photoPath)); put("date", it.date); put("note", it.note)
+        }) }
+    })
+    root.put("cracks", JSONArray().apply {
+        cracks.forEach { put(JSONObject().apply {
+            put("id", it.id); put("siteId", it.buildingId)
+            put("memberId", it.memberId ?: JSONObject.NULL)
+            put("title", it.title); put("location", it.location)
+            put("closePhoto", photoName(it.closePhotoPath))
+            put("widePhoto", photoName(it.widePhotoPath))
+            put("date", it.date); put("widthMm", it.widthMm ?: JSONObject.NULL)
+            put("seriousSigns", it.seriousSigns); put("note", it.note)
+            put("engineerRemark", it.engineerRemark)
+            put("repeatDate", it.repeatDate ?: JSONObject.NULL); put("done", it.done)
+        }) }
+    })
+    root.put("crackUpdates", JSONArray().apply {
+        crackUpdates.forEach { put(JSONObject().apply {
+            put("id", it.id); put("crackId", it.crackId); put("date", it.date)
+            put("note", it.note); put("widthMm", it.widthMm ?: JSONObject.NULL)
+            put("photo", photoName(it.photoPath))
+        }) }
+    })
+    root.put("pours", JSONArray().apply {
+        pours.forEach { put(JSONObject().apply {
+            put("id", it.id); put("siteId", it.buildingId); put("title", it.title)
+            put("grade", it.grade); put("castingDate", it.castingDate)
+            put("membersText", it.membersText)
+            put("memberId", it.memberId ?: JSONObject.NULL); put("notes", it.notes)
+        }) }
+    })
+    root.put("samples", JSONArray().apply {
+        samples.forEach { put(JSONObject().apply {
+            put("id", it.id); put("pourId", it.pourId); put("label", it.label)
+            put("plannedAgeDays", it.plannedAgeDays); put("plannedDate", it.plannedDate)
+        }) }
+    })
+    root.put("specimens", JSONArray().apply {
+        specimens.forEach { put(JSONObject().apply {
+            put("id", it.id); put("sampleId", it.sampleId); put("label", it.label)
+            put("resultMpa", it.resultMpa ?: JSONObject.NULL)
+            put("testedDate", it.testedDate ?: JSONObject.NULL)
+        }) }
+    })
+    root.put("reminders", JSONArray().apply {
+        reminders.forEach { put(JSONObject().apply {
+            put("id", it.id); put("siteId", it.buildingId ?: JSONObject.NULL)
+            put("title", it.title); put("date", it.date); put("note", it.note)
+            put("done", it.done)
+        }) }
+    })
+    root.put("progressNotes", JSONArray().apply {
+        progressNotes.forEach { put(JSONObject().apply {
+            put("id", it.id); put("siteId", it.buildingId)
+            put("date", it.date); put("note", it.note)
+        }) }
+    })
+
+    val photoPaths = (photos.map { it.photoPath } +
+        cracks.flatMap { listOf(it.closePhotoPath, it.widePhotoPath) } +
+        crackUpdates.map { it.photoPath }).filter { it.isNotBlank() }.distinct()
+
+    val dir = File(context.filesDir, "backups").apply { mkdirs() }
+    val file = File(dir, "InSitEr-Backup.zip")
+    ZipOutputStream(file.outputStream()).use { zip ->
+        zip.putNextEntry(ZipEntry("data.json"))
+        zip.write(root.toString().toByteArray(Charsets.UTF_8))
+        zip.closeEntry()
+        for (path in photoPaths) {
+            val photoFile = File(path)
+            if (photoFile.exists()) {
+                zip.putNextEntry(ZipEntry("photos/${photoFile.name}"))
+                photoFile.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+    }
+    return file
+}
+
+/** Replaces all local data with the backup contents. Returns true on success. */
+suspend fun importBackup(context: Context, dao: InSitErDao, uri: Uri): Boolean {
+    return try {
+        var jsonText: String? = null
+        val dir = photoDir(context)
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            ZipInputStream(input).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    when {
+                        entry.name == "data.json" ->
+                            jsonText = zip.readBytes().toString(Charsets.UTF_8)
+                        entry.name.startsWith("photos/") -> {
+                            val name = File(entry.name).name
+                            if (name.isNotBlank()) {
+                                val target = File(dir, name)
+                                target.outputStream().use { zip.copyTo(it) }
+                                // Keep imported photos light too.
+                                compressPhotoFileInPlace(
+                                    target.absolutePath, onlyIfLarger = true
+                                )
+                            }
+                        }
+                    }
+                    zip.closeEntry()
+                    entry = zip.nextEntry
+                }
+            }
+        }
+        val root = JSONObject(jsonText ?: return false)
+
+        fun optLongOrNull(obj: JSONObject, key: String): Long? =
+            if (obj.isNull(key)) null else obj.optLong(key)
+        fun optDoubleOrNull(obj: JSONObject, key: String): Double? =
+            if (obj.isNull(key)) null else obj.optDouble(key)
+        // New backups: siteId. Old backups: buildingId. Accept both.
+        fun siteIdOf(obj: JSONObject): Long =
+            if (obj.has("siteId")) obj.optLong("siteId") else obj.optLong("buildingId")
+        fun siteIdOrNull(obj: JSONObject): Long? = when {
+            obj.has("siteId") && !obj.isNull("siteId") -> obj.optLong("siteId")
+            obj.has("buildingId") && !obj.isNull("buildingId") -> obj.optLong("buildingId")
+            else -> null
+        }
+        fun photoPath(name: String): String =
+            if (name.isBlank()) "" else File(dir, name).absolutePath
+        fun array(key: String): JSONArray = root.optJSONArray(key) ?: JSONArray()
+
+        val sites = mutableListOf<Building>()
+        val sitesArray = if (root.has("sites")) array("sites") else array("buildings")
+        for (i in 0 until sitesArray.length()) {
+            val o = sitesArray.getJSONObject(i)
+            sites.add(Building(o.optLong("id"), o.optString("name"), o.optString("address"),
+                o.optString("type", "House"), o.optString("ownerName"), o.optString("notes"),
+                o.optLong("createdAt")))
+        }
+        val members = mutableListOf<Member>()
+        array("members").let { arr -> for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            members.add(Member(o.optLong("id"), siteIdOf(o), o.optString("name"),
+                o.optString("type", "Room"), o.optString("floor"), o.optString("notes"),
+                o.optString("block")))
+        } }
+        val photos = mutableListOf<PhotoRecord>()
+        array("photos").let { arr -> for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            photos.add(PhotoRecord(o.optLong("id"), siteIdOf(o),
+                optLongOrNull(o, "memberId"), photoPath(o.optString("photo")),
+                o.optLong("date"), o.optString("note")))
+        } }
+        val cracks = mutableListOf<CrackRecord>()
+        array("cracks").let { arr -> for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            cracks.add(CrackRecord(o.optLong("id"), siteIdOf(o),
+                optLongOrNull(o, "memberId"), o.optString("title"), o.optString("location"),
+                photoPath(o.optString("closePhoto")), photoPath(o.optString("widePhoto")),
+                o.optLong("date"), optDoubleOrNull(o, "widthMm"), o.optString("seriousSigns"),
+                o.optString("note"), o.optString("engineerRemark"),
+                optLongOrNull(o, "repeatDate"), o.optBoolean("done")))
+        } }
+        val crackUpdates = mutableListOf<CrackUpdate>()
+        array("crackUpdates").let { arr -> for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            crackUpdates.add(CrackUpdate(o.optLong("id"), o.optLong("crackId"),
+                o.optLong("date"), o.optString("note"), optDoubleOrNull(o, "widthMm"),
+                photoPath(o.optString("photo"))))
+        } }
+        val pours = mutableListOf<Pour>()
+        array("pours").let { arr -> for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            pours.add(Pour(o.optLong("id"), siteIdOf(o), o.optString("title"),
+                o.optString("grade", "M25"), o.optLong("castingDate"),
+                o.optString("membersText"), optLongOrNull(o, "memberId"), o.optString("notes")))
+        } }
+        val samples = mutableListOf<Sample>()
+        array("samples").let { arr -> for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            samples.add(Sample(o.optLong("id"), o.optLong("pourId"), o.optString("label"),
+                o.optInt("plannedAgeDays"), o.optLong("plannedDate")))
+        } }
+        val specimens = mutableListOf<Specimen>()
+        array("specimens").let { arr -> for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            specimens.add(Specimen(o.optLong("id"), o.optLong("sampleId"), o.optString("label"),
+                optDoubleOrNull(o, "resultMpa"), optLongOrNull(o, "testedDate")))
+        } }
+        val reminders = mutableListOf<Reminder>()
+        array("reminders").let { arr -> for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            reminders.add(Reminder(o.optLong("id"), siteIdOrNull(o),
+                o.optString("title"), o.optLong("date"), o.optString("note"),
+                o.optBoolean("done")))
+        } }
+        val progressNotes = mutableListOf<ProgressNote>()
+        array("progressNotes").let { arr -> for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            progressNotes.add(ProgressNote(o.optLong("id"), siteIdOf(o),
+                o.optLong("date"), o.optString("note")))
+        } }
+
+        // Clear children first, then insert parents first (foreign keys).
+        dao.clearReminders(); dao.clearProgressNotes()
+        dao.clearSpecimens(); dao.clearSamples(); dao.clearPours()
+        dao.clearCrackUpdates(); dao.clearCracks(); dao.clearPhotos(); dao.clearMembers()
+        dao.clearBuildings()
+        dao.insertBuildings(sites); dao.insertMembers(members); dao.insertPhotos(photos)
+        dao.insertCracks(cracks); dao.insertCrackUpdates(crackUpdates); dao.insertPours(pours)
+        dao.insertSamples(samples); dao.insertSpecimens(specimens); dao.insertReminders(reminders)
+        dao.insertProgressNotes(progressNotes)
+        true
+    } catch (e: Exception) {
+        false
+    }
+}

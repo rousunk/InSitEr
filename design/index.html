@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InSitEr — UI Design V1</title>
+<style>
+:root{--navy:#0B2340;--navy2:#12315A;--blue:#1677E0;--sky:#E7F1FC;--orange:#F97316;--orangebg:#FFF1E6;--bg:#F2F6FB;--ink:#16283F;--mut:#63758C;--line:#DCE6F2;--green:#178A50;--greenbg:#E6F5EC;--red:#D93B3B;--redbg:#FDECEC;--amber:#B96A00;--amberbg:#FFF3DE;--r:20px}
+*{box-sizing:border-box;margin:0;padding:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{background:#E8EEF6;color:var(--ink);padding:36px 28px 60px}
+.pagehead{max-width:1320px;margin:0 auto 28px;display:flex;gap:18px;align-items:center}
+.pagehead img{width:72px;height:72px;border-radius:18px}
+.pagehead h1{font-size:34px;color:var(--navy);letter-spacing:-.5px}.pagehead h1 b{color:var(--orange)}
+.pagehead p{color:var(--mut);margin-top:5px;font-size:15px;max-width:820px;line-height:1.5}
+.grid{max-width:1320px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,390px);gap:38px 34px;justify-content:center}
+section>h2{font-size:16px;color:var(--navy);margin:0 4px 4px}section>p{font-size:13px;color:var(--mut);margin:0 4px 12px;line-height:1.45}
+.phone{width:390px;height:844px;background:var(--bg);border-radius:38px;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 18px 44px rgba(11,35,64,.22);border:1px solid #C9D6E8}
+.status{height:34px;flex:0 0 34px;display:flex;justify-content:space-between;align-items:center;padding:6px 22px 0;font-size:12px;font-weight:700;color:var(--navy)}
+.screen{flex:1;overflow-y:auto;scrollbar-width:none;padding:10px 18px 18px}.screen::-webkit-scrollbar{display:none}
+svg.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.topbar{display:flex;align-items:center;gap:12px;padding:6px 0 14px}
+.topbar img{width:48px;height:48px;border-radius:13px}
+.brand{font-size:25px;font-weight:800;color:var(--navy);letter-spacing:-.4px}.brand b{color:var(--orange)}
+.brand small{display:block;font-size:12px;font-weight:600;color:var(--mut);letter-spacing:0}
+.iconbtn{margin-left:auto;width:48px;height:48px;border-radius:15px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;color:var(--navy)}
+.back{width:48px;height:48px;border-radius:15px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;color:var(--navy);font-size:22px}
+h3.title{font-size:23px;color:var(--navy);letter-spacing:-.3px} .sub{color:var(--mut);font-size:13.5px;line-height:1.45;margin-top:3px}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:15px;margin-bottom:12px}
+.hero.plain:before,.hero.plain:after{display:none}
+.health{background:linear-gradient(135deg,var(--navy),var(--navy2) 60%,#17518F);color:#fff;border:none;padding:16px}
+.health .lbl{font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#A9C8EA}
+.health h4{font-size:20px;margin:5px 0 2px}.health .big{font-size:27px;font-weight:800;margin:7px 0 2px}.health .big span{font-size:15px;font-weight:600;color:#C7DDF5}
+.bar{height:9px;background:rgba(255,255,255,.22);border-radius:99px;overflow:hidden;margin:8px 0 11px}.bar i{display:block;height:100%;background:var(--orange);border-radius:99px}
+.statrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+.stat{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:8px;text-align:center}
+.stat b{font-size:20px;display:block}.stat span{font-size:11.5px;color:#C7DDF5;font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:5px}
+.note{font-size:12px;color:var(--mut);line-height:1.45}.health .note{color:#B9D2EC;margin-top:9px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:12px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:13px 14px;min-height:84px;display:flex;gap:11px;align-items:center}
+.tile .ticon{width:43px;height:43px;border-radius:13px;display:grid;place-items:center;flex:0 0 auto}
+.tile b{font-size:15.5px;color:var(--navy);display:block;line-height:1.25}.tile span{font-size:12.5px;color:var(--mut);line-height:1.4;display:block;margin-top:3px}
+.blue{background:var(--sky);color:var(--blue)}.org{background:var(--orangebg);color:var(--orange)}.grn{background:var(--greenbg);color:var(--green)}.nav{background:#E4EBF6;color:var(--navy)}
+.learn{display:flex;gap:13px;align-items:center;background:var(--orangebg);border:1px solid #FFD9BC;border-radius:var(--r);padding:12px 15px;margin-bottom:12px;min-height:66px}
+.learn b{color:var(--navy);font-size:16.5px;display:block}.learn span{font-size:12.5px;color:#8A5A33}
+.sechead{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 10px}
+.sechead b{font-size:17px;color:var(--navy)}.sechead a{font-size:13.5px;font-weight:700;color:var(--blue);text-decoration:none}
+.row{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:none;padding-bottom:2px}.row:first-child{padding-top:2px}
+.row .ric{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex:0 0 auto}
+.row b{font-size:15px;color:var(--navy);display:block;line-height:1.3}.row span{font-size:12.5px;color:var(--mut);line-height:1.4;display:block}
+.row .chev{margin-left:auto;color:#9DB2C9;font-size:20px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:5px 10px;border-radius:99px;white-space:nowrap}
+.c-green{background:var(--greenbg);color:var(--green)}.c-amber{background:var(--amberbg);color:var(--amber)}.c-red{background:var(--redbg);color:var(--red)}.c-blue{background:var(--sky);color:var(--blue)}.c-grey{background:#EDF1F7;color:var(--mut)}
+.bottomnav{flex:0 0 78px;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:8px 8px 14px}
+.bottomnav div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:600;color:#8496AC;padding-top:5px;border-radius:14px}
+.bottomnav div.on{color:var(--blue)}.bottomnav div.on svg{stroke:var(--blue)}
+.badge{background:var(--orange);color:#fff;font-size:10.5px;font-weight:800;border-radius:99px;padding:1px 7px;margin-left:2px}
+.actionbar{flex:0 0 auto;background:#fff;border-top:1px solid var(--line);padding:13px 18px 20px;display:flex;gap:11px}
+.btn{flex:1;min-height:56px;border-radius:16px;border:none;background:var(--blue);color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.orange{background:var(--orange)}.btn.ghost{background:#fff;color:var(--navy);border:1.5px solid var(--line);flex:0 0 104px;padding:0 8px}
+.search{background:#fff;border:1px solid var(--line);border-radius:16px;min-height:54px;display:flex;align-items:center;gap:10px;padding:0 16px;color:#8496AC;font-size:15px;margin-bottom:12px}
+.filters{display:flex;gap:8px;margin-bottom:14px;overflow:hidden}
+.filters span{padding:10px 16px;border-radius:99px;background:#fff;border:1px solid var(--line);font-size:13.5px;font-weight:700;color:var(--mut);white-space:nowrap}
+.filters span.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.bcard{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:13px;display:flex;gap:13px}
+.thumb{width:78px;height:88px;border-radius:15px;flex:0 0 auto;position:relative;overflow:hidden;background:linear-gradient(180deg,#BFD9F5,#EAF3FD)}
+.thumb:before{content:"";position:absolute;left:14px;right:14px;bottom:0;height:62px;background:linear-gradient(90deg,#fff 0 46%,#D8E6F5 46%);border-top:5px solid var(--orange)}
+.thumb:after{content:"";position:absolute;left:22px;bottom:12px;width:9px;height:9px;background:var(--blue);box-shadow:16px 0 var(--blue),32px 0 var(--blue),0 -17px var(--blue),16px -17px var(--blue),32px -17px var(--blue)}
+.bcard h4{font-size:16.5px;color:var(--navy);line-height:1.3}.bcard p{font-size:12.5px;color:var(--mut);margin:3px 0 9px;line-height:1.4}
+.fab{position:absolute;right:20px;bottom:96px;background:var(--orange);color:#fff;border:none;border-radius:99px;min-height:58px;padding:0 22px;font-size:15.5px;font-weight:800;box-shadow:0 10px 24px rgba(249,115,22,.4);display:flex;gap:8px;align-items:center}
+.hero{height:126px;border-radius:22px;position:relative;overflow:hidden;background:linear-gradient(180deg,#9CC6F2,#E4F0FD);margin-bottom:14px}
+.hero:before{content:"";position:absolute;left:52px;right:52px;bottom:0;height:122px;background:linear-gradient(90deg,#fff 0 55%,#D3E3F4 55%);border-top:8px solid var(--orange)}
+.hero:after{content:"";position:absolute;left:78px;bottom:22px;width:15px;height:15px;background:var(--blue);box-shadow:34px 0 var(--blue),68px 0 var(--blue),102px 0 var(--blue),136px 0 var(--blue),0 -34px var(--blue),34px -34px var(--blue),68px -34px var(--blue),102px -34px var(--blue),136px -34px var(--blue)}
+.hero .tag{position:absolute;left:14px;top:14px;z-index:2}
+.tabs{display:flex;gap:5px;margin-bottom:14px;overflow:hidden}
+.tabs span{padding:10px 10px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--mut);white-space:nowrap}
+.tabs span.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kv div{background:var(--bg);border-radius:14px;padding:11px 13px}.kv span{font-size:11.5px;color:var(--mut);font-weight:600;display:block}.kv b{font-size:15px;color:var(--navy)}
+.photos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ph{height:62px;border-radius:13px;position:relative;overflow:hidden;background:linear-gradient(160deg,#C7DDF5,#EFF6FE)}
+.ph:before{content:"";position:absolute;left:10px;right:10px;bottom:0;height:46px;background:#fff;border-top:4px solid var(--orange)}
+.ph.crack{background:linear-gradient(160deg,#E9E2D8,#F7F2EA)}.ph.crack:before{display:none}
+.ph.crack svg{position:absolute;inset:0;width:100%;height:100%}
+label.f{display:block;font-size:13.5px;font-weight:700;color:var(--navy);margin:0 2px 7px}
+.inp{background:#fff;border:1.5px solid var(--line);border-radius:15px;min-height:53px;display:flex;align-items:center;padding:0 16px;font-size:15.5px;color:var(--ink);margin-bottom:12px;gap:9px}
+.inp.ph2{color:#93A6BC}.inp .unit{margin-left:auto;color:var(--mut);font-size:13px;font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.choice{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}
+.choice span{padding:12px 17px;border-radius:14px;background:#fff;border:1.5px solid var(--line);font-size:14px;font-weight:700;color:var(--mut)}
+.choice span.on{background:var(--sky);border-color:var(--blue);color:var(--blue)}
+.upload{border:2px dashed #B9CFE9;background:#F7FBFF;border-radius:18px;padding:15px;text-align:center;color:var(--blue);margin-bottom:15px}
+.upload b{display:block;color:var(--navy);font-size:15.5px;margin-top:7px}.upload span{font-size:12.5px;color:var(--mut)}
+.steps{display:flex;gap:8px;margin-bottom:14px}
+.steps div{flex:1;text-align:center;font-size:12px;font-weight:700;color:var(--mut)}
+.steps i{display:grid;place-items:center;width:34px;height:34px;border-radius:99px;background:#fff;border:1.5px solid var(--line);margin:0 auto 6px;font-style:normal}
+.steps div.on{color:var(--blue)}.steps div.on i{background:var(--blue);color:#fff;border-color:var(--blue)}
+.steps div.done{color:var(--green)}.steps div.done i{background:var(--greenbg);border-color:#BFE3CF;color:var(--green)}
+.viewfinder{height:330px;border-radius:24px;position:relative;overflow:hidden;background:linear-gradient(165deg,#EFE9DF,#DCD2C2);margin-bottom:14px}
+.viewfinder svg.crackline{position:absolute;inset:0;width:100%;height:100%}
+.corner{position:absolute;width:34px;height:34px;border:4px solid #fff;z-index:3}
+.c1{top:16px;left:16px;border-right:none;border-bottom:none;border-radius:10px 0 0 0}.c2{top:16px;right:16px;border-left:none;border-bottom:none;border-radius:0 10px 0 0}
+.c3{bottom:16px;left:16px;border-right:none;border-top:none;border-radius:0 0 0 10px}.c4{bottom:16px;right:16px;border-left:none;border-top:none;border-radius:0 0 10px 0}
+.scale{position:absolute;left:50%;transform:translateX(-50%);bottom:26px;background:#fff;border-radius:8px;padding:6px 12px;font-size:11px;font-weight:800;color:var(--navy);letter-spacing:2px;z-index:3}
+.vtag{position:absolute;top:18px;left:50%;transform:translateX(-50%);background:rgba(11,35,64,.82);color:#fff;font-size:12px;font-weight:700;padding:7px 14px;border-radius:99px;z-index:3;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;padding:8px 6px;border-bottom:1.5px solid var(--line)}
+td{padding:9px 6px;border-bottom:1px solid var(--line);color:var(--ink)}td b{color:var(--navy)}
+tr:last-child td{border-bottom:none}
+.check{width:30px;height:30px;border-radius:9px;border:2px solid #C3D3E6;background:#fff;display:grid;place-items:center;color:#fff;flex:0 0 auto;font-size:16px;font-weight:800}
+.check.done{background:var(--green);border-color:var(--green)}
+.toggle{margin-left:auto;width:54px;height:32px;border-radius:99px;background:var(--blue);position:relative;flex:0 0 auto}
+.toggle:after{content:"";position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:99px;background:#fff}
+.toggle.off{background:#CBD8E8}.toggle.off:after{right:auto;left:4px}
+.report{background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px 18px;box-shadow:0 8px 22px rgba(11,35,64,.1);margin-bottom:14px}
+.report .rhead{display:flex;gap:11px;align-items:center;border-bottom:3px solid var(--orange);padding-bottom:13px;margin-bottom:13px}
+.report .rhead img{width:42px;height:42px;border-radius:10px}
+.report h4{font-size:17px;color:var(--navy)}.report .rhead span{font-size:11.5px;color:var(--mut)}
+.sign{border:1.5px dashed #C3D3E6;border-radius:12px;padding:14px;margin-top:13px;font-size:12.5px;color:var(--mut);line-height:1.6}
+
+.carousel{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -18px;padding:2px 18px 4px}
+.carousel::-webkit-scrollbar{display:none}
+.slide{flex:0 0 88%;scroll-snap-align:start;border-radius:22px;padding:17px;min-height:218px;color:#fff;background:linear-gradient(135deg,var(--navy),var(--navy2) 60%,#17518F)}
+.slide.blue{background:linear-gradient(135deg,#0E4E96,var(--blue))}
+.slide.orange{background:linear-gradient(135deg,#E85D04,var(--orange))}
+.slide .lbl{font-size:11.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#B9D2EC}
+.slide.orange .lbl{color:#FFE3CC}
+.slide h4{font-size:21px;line-height:1.25;margin:6px 0 8px}
+.slide p{font-size:13.5px;line-height:1.5;color:#D7E7F7}
+.slide.orange p{color:#FFF1E6}
+.slide .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+.slide .chips span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);padding:8px 12px;border-radius:99px;font-size:13px;font-weight:700}
+.slide .go{display:inline-block;margin-top:14px;background:#fff;color:var(--navy);font-weight:800;font-size:14px;padding:11px 17px;border-radius:13px}
+.slide.orange .go{color:#C2410C}
+.dots{display:flex;gap:6px;justify-content:center;margin:9px 0 13px}
+.dots i{width:7px;height:7px;border-radius:99px;background:#C3D3E6}
+.dots i.on{width:22px;background:var(--orange)}
+.photocheck{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#E85D04,var(--orange));color:#fff;border-radius:22px;padding:19px;margin-bottom:14px;box-shadow:0 12px 26px rgba(249,115,22,.35)}
+.photocheck .cam{width:58px;height:58px;flex:0 0 auto;display:grid;place-items:center;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);border-radius:18px}
+.photocheck b{font-size:20px;display:block;line-height:1.2}
+.photocheck span{font-size:13.5px;color:#FFF1E6;line-height:1.45;display:block;margin-top:3px}
+.photocheck .arr{margin-left:auto;font-size:28px;font-weight:800}
+.crumbs{font-size:12px;font-weight:700;color:var(--mut);margin:0 2px 11px}
+.crumbs b{color:var(--blue)}
+.article{background:#fff;border:1px solid var(--line);border-radius:18px;padding:15px 16px;margin-bottom:11px}
+.article .topic{font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--orange)}
+.article h4{font-size:16px;color:var(--navy);line-height:1.35;margin:5px 0 6px}
+.article p{font-size:12.5px;color:var(--mut);line-height:1.45}
+</style></head><body>
+<header class="pagehead"><img src="assets/logo.png" alt="InSitEr logo">
+<div><h1>InSit<b>Er</b> — App Design V1</h1>
+<p>11 screens, phone size 390 × 844. Hierarchy everywhere: <b>Site &gt; Building/Floor &gt; Element/Member</b>. Home top is a sliding fast-access carousel (Add Site / Functions / Calculator &amp; Other / Learn / Photo) over the Site Health area, then one orange <b>Site Photo Check</b> big card — less clutter, no duplicate Add/My tiles. Brand colours only: navy, blue, orange (status labels keep Complete/Pending/Overdue text). Exact final logo, never recoloured. Learn articles are topic-wise searchable by title/keywords. Health Score: Complete / Pending / Overdue only — no percentage, no safety claim.</p></div></header>
+<main class="grid">
+<!-- 1 HOME -->
+<section><h2>1 · Home</h2><p>Sliding carousel (Add Site / Functions / Calculator &amp; Other / Learn / Photo), orange Site Photo Check big card, Due Today preview. No duplicate tiles, less clutter.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>▂▄▆ ▰</span></div><div class="screen">
+<div class="topbar"><img src="assets/logo.png" alt=""><div class="brand">InSit<b>Er</b><small>Site records, made simple</small></div>
+<div class="iconbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg></div></div>
+<div class="carousel" aria-label="Fast access">
+<div class="slide"><div class="lbl">Site Health Score · Add Site</div><h4>Govt. Senior Secondary School</h4>
+<p>8 of 12 checks complete · 8 Complete · 3 Pending · 1 Overdue<br>Score = checks done. Engineer decides.</p>
+<span class="go">＋ Add Site</span> <span class="go" style="background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.5)">My Sites · 3</span></div>
+<div class="slide blue"><div class="lbl">Functions</div><h4>Daily site work</h4>
+<p>One tap to the work you do most.</p><div class="chips"><span>Crack Photo</span><span>Pour &amp; Cube</span><span>Due</span><span>PDF Report</span></div></div>
+<div class="slide"><div class="lbl">Calculator &amp; Other</div><h4>Site calculators</h4>
+<p>Simple verified formulas, units always shown.</p><div class="chips"><span>Cube Strength</span><span>Concrete Volume</span><span>Unit Convert</span><span>Other Tools</span></div></div>
+<div class="slide blue"><div class="lbl">Learn</div><h4>Search articles</h4>
+<p>Cube, rebound, UPV, crack and curing guides from insiterapp.blogspot.com — search by title or keyword, filter by topic.</p>
+<span class="go">Search Learn ›</span></div>
+<div class="slide orange"><div class="lbl">Photo</div><h4>Photo records</h4>
+<p>Every photo saved with date, ready to compare and report.</p><div class="chips"><span>Site Photo</span><span>Crack Photo</span><span>Photos to PDF</span></div></div>
+</div>
+<div class="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+<div class="photocheck"><div class="cam"><svg class="ic" viewBox="0 0 24 24" style="width:32px;height:32px"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></div>
+<div><b>Site Photo Check</b><span>Take today’s site photo. Compare with last time.</span></div><span class="arr">›</span></div>
+<div class="sechead"><b>Due Today</b><a href="#">See all ›</a></div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div class="ric org"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5h14v14H5zM5 12h14M12 5v14"/></svg></div><div><b>Cube test — 28 days</b><span>Column C1 pour · M30</span></div><span class="chip c-red" style="margin-left:auto">Overdue</span></div>
+<div class="row"><div class="ric blue"><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 5 13h5l-1.5 9L17 11h-5z"/></svg></div><div><b>Crack photo again</b><span>Column C1, Ground floor</span></div><span class="chip c-amber" style="margin-left:auto">Today</span></div>
+</div></div>
+<nav class="bottomnav"><div class="on"><svg class="ic" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 9.5V20h12V9.5"/></svg>Home</div>
+<div><svg class="ic" viewBox="0 0 24 24"><path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 10h4v11M3 21h18"/></svg>Sites</div>
+<div><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>Due<span class="badge">2</span></span></div>
+<div><svg class="ic" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 17h5"/></svg>Reports</div></nav>
+</div></section>
+
+<!-- 2 SITES -->
+<section><h2>2 · Sites List</h2><p>Search, filter by status, one card per site with check counts. Card menu: Rename Site, Edit, Delete.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>▂▄▆ ▰</span></div><div class="screen">
+<div class="topbar"><div><h3 class="title">My Sites</h3><p class="sub">3 sites · saved on this phone · works offline</p></div>
+<div class="iconbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.4"/><circle cx="9" cy="17" r="2.4"/></svg></div></div>
+<div class="search"><svg class="ic" viewBox="0 0 24 24" style="width:21px"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>Search site name or place</div>
+<div class="filters"><span class="on">All</span><span>Pending</span><span>Overdue</span><span>Complete</span></div>
+<div class="bcard"><div class="thumb"></div><div><h4>Govt. Senior Secondary School</h4><p>School · 3 floors · Built 2009<br>Mahendragarh, Haryana</p>
+<span class="chip c-green">8 Complete</span> <span class="chip c-amber">3 Pending</span> <span class="chip c-red">1 Overdue</span></div></div>
+<div class="bcard"><div class="thumb"></div><div><h4>Sharma Residence</h4><p>Home · 2 floors · Built 2016<br>Narnaul, Haryana</p>
+<span class="chip c-green">6 Complete</span> <span class="chip c-amber">2 Pending</span></div></div>
+<div class="bcard"><div class="thumb"></div><div><h4>Community Hall, Block B</h4><p>Public hall · 1 floor · Built 1998<br>Mahendragarh, Haryana</p>
+<span class="chip c-green">4 Complete</span> <span class="chip c-red">2 Overdue</span></div></div>
+
+</div><button class="fab"><svg class="ic" viewBox="0 0 24 24" style="width:20px"><path d="M12 5v14M5 12h14"/></svg>Add Site</button>
+<nav class="bottomnav"><div><svg class="ic" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 9.5V20h12V9.5"/></svg>Home</div>
+<div class="on"><svg class="ic" viewBox="0 0 24 24"><path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 10h4v11M3 21h18"/></svg>Sites</div>
+<div><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>Due<span class="badge">2</span></span></div>
+<div><svg class="ic" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 17h5"/></svg>Reports</div></nav>
+</div></section>
+
+<!-- 3 SITE DETAIL -->
+<section><h2>3 · Site Detail</h2><p>Hierarchy: Site &gt; Building/Floor &gt; Element/Member. Health Score, buildings/floors, elements, photos, cracks, pours. Pencil = Rename Site.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>▂▄▆ ▰</span></div><div class="screen">
+<div class="topbar"><div class="back">‹</div><div><h3 class="title" style="font-size:19px;line-height:1.25">Govt. Senior Secondary School</h3><p class="sub">School · 3 floors · Built 2009</p></div><div class="iconbtn" title="Rename Site" aria-label="Rename Site"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17zM13.5 6.5l3 3"/></svg></div></div>
+<div class="hero"><span class="chip c-blue tag">Front photo · 12 Dec 2026</span></div>
+<div class="card health"><div class="lbl">Health Score</div><div class="big">8 of 12 <span>checks complete</span></div>
+<div class="bar"><i style="width:66%"></i></div>
+<div class="statrow"><div class="stat"><b>8</b><span>Complete</span></div><div class="stat"><b>3</b><span>Pending</span></div><div class="stat"><b>1</b><span>Overdue</span></div></div></div>
+<p class="crumbs"><b>Site</b> › Building/Floor › Element/Member</p>
+<div class="sechead"><b>Buildings / Floors</b><a href="#">＋ Add Building/Floor</a></div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div class="ric blue"><b style="font-size:13px">GF</b></div><div><b>Main Building · Ground Floor</b><span>Column C1, Beam B2 · 2 Pending</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric blue"><b style="font-size:13px">FF</b></div><div><b>Main Building · First Floor</b><span>Slab S1 · 1 Pending</span></div><span class="chev">›</span></div>
+</div>
+<div class="tabs"><span class="on">Elements</span><span>Photos</span><span>Cracks</span><span>Pours</span><span>Tests</span></div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div class="ric blue"><b style="font-size:14px">C1</b></div><div><b>Column C1</b><span>Main Building · Ground Floor · Crack photo due</span></div><span class="chip c-amber" style="margin-left:auto">Pending</span></div>
+<div class="row"><div class="ric blue"><b style="font-size:14px">B2</b></div><div><b>Beam B2</b><span>Main Building · First Floor · All checks done</span></div><span class="chip c-green" style="margin-left:auto">Complete</span></div>
+<div class="row"><div class="ric blue"><b style="font-size:14px">S1</b></div><div><b>Slab S1</b><span>Main Building · Roof · UPV test pending</span></div><span class="chip c-amber" style="margin-left:auto">Pending</span></div>
+</div>
+<div class="sechead"><b>Recent Photos</b><a href="#">See all ›</a></div>
+<div class="photos" style="margin-bottom:14px"><div class="ph"></div><div class="ph"></div>
+<div class="ph crack"><svg viewBox="0 0 80 72" preserveAspectRatio="none"><path d="M40 0 34 18 46 32 36 50 44 72" fill="none" stroke="#8A6D4F" stroke-width="2.4"/></svg></div><div class="ph"></div></div>
+<div class="sechead"><b>Cracks &amp; Pours</b></div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div class="ric org"><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 5 13h5l-1.5 9L17 11h-5z"/></svg></div><div><b>Crack — Column C1</b><span>Width 0.3 mm · Photo 28 Nov 2026</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric grn"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5h14v14H5zM5 12h14M12 5v14"/></svg></div><div><b>Pour P-04 · M30</b><span>Column C1 · 28-day cube overdue</span></div><span class="chip c-red" style="margin-left:auto">Overdue</span></div>
+</div></div>
+<div class="actionbar"><button class="btn ghost">＋ Member</button><button class="btn">Make Report</button></div>
+</div></section>
+
+<!-- 4 MEMBER DETAIL -->
+<section><h2>4 · Element / Member Detail</h2><p>Site &gt; Main Building · Ground Floor &gt; Column C1: size, checks, history, photo actions.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>▂▄▆ ▰</span></div><div class="screen">
+<div class="topbar"><div class="back">‹</div><div><h3 class="title">Column C1</h3><p class="sub">Main Building · Ground Floor · Near main gate</p></div>
+<span class="chip c-amber" style="margin-left:auto">2 Pending</span></div>
+<div class="hero plain" style="height:138px;background:linear-gradient(165deg,#EFE9DF,#D9CEBC)"><span class="chip c-blue tag">Latest photo · 28 Nov 2026</span>
+<svg viewBox="0 0 354 150" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><rect x="140" y="0" width="74" height="150" fill="#F4EFE6" stroke="#CBBFA9"/><path d="M182 8 172 42 190 70 176 104 186 146" fill="none" stroke="#8A6D4F" stroke-width="2.6"/></svg></div>
+<div class="kv" style="margin-bottom:14px">
+<div><span>Size</span><b>300 × 450 mm</b></div><div><span>Concrete</span><b>M30</b></div>
+<div><span>Pour date</span><b>18 Nov 2026</b></div><div><span>Crack width</span><b>0.3 mm</b></div></div>
+<div class="sechead"><b>Checks</b><a href="#">Add check ›</a></div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div class="check done">✓</div><div><b>Visual check</b><span>Done 28 Nov 2026</span></div></div>
+<div class="row"><div class="check done">✓</div><div><b>Rebound hammer</b><span>Avg. reading 34 · 28 Nov 2026</span></div></div>
+<div class="row"><div class="check"></div><div><b>Crack photo again</b><span>Compare with 28 Nov photo</span></div><span class="chip c-amber" style="margin-left:auto">Today</span></div>
+<div class="row"><div class="check"></div><div><b>Cube test — 28 days</b><span>Pour P-04 · M30</span></div><span class="chip c-red" style="margin-left:auto">Overdue</span></div>
+</div>
+<div class="sechead"><b>History</b></div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div><b>28 Nov 2026</b><span>Crack first noted · width 0.3 mm · photo saved</span></div></div>
+<div class="row"><div><b>18 Nov 2026</b><span>Concrete pour P-04 · 6 cubes cast</span></div></div>
+</div>
+<p class="note">Readings are recorded as measured. Engineer compares with design requirement and decides next step.</p>
+</div>
+<div class="actionbar"><button class="btn ghost">＋ Photo</button><button class="btn orange">Crack Photo</button></div>
+</div></section>
+
+<!-- 5 ADD / RENAME SITE -->
+<section><h2>5 · Add Site / Rename Site</h2><p>Short form, big fields, type chips, photo first. Same form edits and renames a site; records stay linked.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>▂▄▆ ▰</span></div><div class="screen">
+<div class="topbar"><div class="back">‹</div><div><h3 class="title">Add Site</h3><p class="sub">Only name is must. Rest can add later.</p></div></div>
+<div class="upload"><svg class="ic" viewBox="0 0 24 24" style="width:34px;height:34px"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>
+<b>Add site photo</b><span>Front side photo is best</span></div>
+<label class="f">Site name *</label><div class="inp">Govt. Senior Secondary School</div>
+<label class="f">Site type</label>
+<div class="choice"><span class="on">School</span><span>Home</span><span>Office</span><span>Hospital</span><span>Other</span></div>
+<div class="two"><div><label class="f">Floors</label><div class="inp">3</div></div>
+<div><label class="f">Year built</label><div class="inp">2009</div></div></div>
+<label class="f">Place / Address</label><div class="inp ph2">Village, city, district</div>
+<label class="f">Owner / Contact person</label><div class="inp ph2">Name and mobile (optional)</div>
+<label class="f">Note</label><div class="inp ph2" style="min-height:74px;align-items:flex-start;padding-top:15px">Anything important about this site…</div>
+<p class="note">Saved on this phone first. No internet needed. Photo is compressed for storage; gallery original is not changed. Rename later from Site Detail (pencil) or My Sites card menu. Inside the site, add Building/Floor first, then Element/Member inside it.</p>
+</div>
+<div class="actionbar"><button class="btn">Save Site</button></div>
+</div></section>
+<!-- 6 CRACK PHOTO -->
+<section><h2>6 · Crack Photo Flow</h2><p>3 steps: photo with scale, size, save for later compare.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>▂▄▆ ▰</span></div><div class="screen">
+<div class="topbar"><div class="back">‹</div><div><h3 class="title">Crack Photo</h3><p class="sub">Column C1 · Ground floor</p></div></div>
+<div class="steps"><div class="done"><i>✓</i>Photo</div><div class="on"><i>2</i>Size</div><div><i>3</i>Save</div></div>
+<div class="viewfinder"><span class="vtag">Keep scale card near crack</span>
+<span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+<svg class="crackline" viewBox="0 0 354 330" preserveAspectRatio="none"><path d="M188 0 168 62 202 118 172 182 198 248 180 330" fill="none" stroke="#7A5F42" stroke-width="3.4"/><path d="M188 92 226 122M180 210 142 238" fill="none" stroke="#7A5F42" stroke-width="2"/></svg>
+<span class="scale">| 0&nbsp; 1&nbsp; 2&nbsp; 3&nbsp; 4&nbsp; 5 cm |</span></div>
+<div class="two"><div><label class="f">Crack width</label><div class="inp">0.3<span class="unit">mm</span></div></div>
+<div><label class="f">Crack length</label><div class="inp">1.2<span class="unit">m</span></div></div></div>
+<label class="f">Where is the crack?</label>
+<div class="choice"><span class="on">Column C1</span><span>Wall</span><span>Beam</span><span>Slab</span><span>Other</span></div>
+<label class="f">Note (optional)</label><div class="inp ph2">e.g. Near window, water mark also seen</div>
+<p class="note">Photo is saved with date. Take same photo again later to compare change. App does not decide safety.</p>
+</div>
+<div class="actionbar"><button class="btn ghost">Retake</button><button class="btn orange">Save Crack Photo</button></div>
+</div></section>
+
+<!-- 7 CUBE / POUR -->
+<section><h2>7 · Cube / Pour</h2><p>Pour record + cube results in MPa. No pass/fail claim.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>▂▄▆ ▰</span></div><div class="screen">
+<div class="topbar"><div class="back">‹</div><div><h3 class="title">Pour P-04 · Cube Test</h3><p class="sub">Column C1 · School site</p></div></div>
+<div class="kv" style="margin-bottom:14px">
+<div><span>Concrete grade</span><b>M30</b></div><div><span>Pour date</span><b>18 Nov 2026</b></div>
+<div><span>Cubes cast</span><b>6 cubes · 150 mm</b></div><div><span>Slump</span><b>85 mm</b></div></div>
+<div class="sechead"><b>7-Day Results</b><span class="chip c-green">Done · 25 Nov</span></div>
+<div class="card"><table><tr><th>Cube</th><th>Load (kN)</th><th>Strength</th></tr>
+<tr><td><b>C-01</b></td><td>512</td><td><b>22.8 MPa</b></td></tr>
+<tr><td><b>C-02</b></td><td>498</td><td><b>22.1 MPa</b></td></tr>
+<tr><td><b>C-03</b></td><td>525</td><td><b>23.3 MPa</b></td></tr>
+<tr><td><b>Average</b></td><td>—</td><td><b>22.7 MPa</b></td></tr></table></div>
+<div class="sechead"><b>28-Day Results</b><span class="chip c-red">Overdue · due 16 Dec</span></div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div><b>C-04, C-05, C-06</b><span>Waiting for test result entry</span></div><span class="chip c-amber" style="margin-left:auto">Add result</span></div>
+</div>
+<label class="f">Add 28-day result — Cube C-04</label>
+<div class="two"><div class="inp">Load<span class="unit">kN</span></div><div class="inp ph2">Strength<span class="unit">MPa auto</span></div></div>
+<p class="note">Strength = load ÷ cube area, calculated by app. Compare with design requirement — engineer decides. Curing reminder: water curing done daily till 02 Dec.</p>
+</div>
+<div class="actionbar"><button class="btn">Save Result</button></div>
+</div></section>
+
+<!-- 8 DUE TODAY -->
+<section><h2>8 · Due Today</h2><p>Overdue first, then today, then coming days. Tick when done.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>▂▄▆ ▰</span></div><div class="screen">
+<div class="topbar"><div><h3 class="title">Due Today</h3><p class="sub">Monday, 28 December 2026</p></div>
+<div class="iconbtn"><svg class="ic" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15zM10 21a2.2 2.2 0 0 0 4 0"/></svg></div></div>
+<div class="sechead"><b style="color:var(--red)">Overdue · 1</b></div>
+<div class="card" style="padding:6px 16px;border-color:#F5C6C6">
+<div class="row"><div class="check"></div><div><b>Cube test — 28 days</b><span>School · Column C1 · M30 · Due 16 Dec</span></div><span class="chip c-red" style="margin-left:auto">12 days</span></div></div>
+<div class="sechead"><b>Today · 2</b></div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div class="check"></div><div><b>Crack photo again</b><span>School · Column C1 · Compare with 28 Nov</span></div></div>
+<div class="row"><div class="check done">✓</div><div><b>Site photo</b><span>Sharma Residence · Done today 8:10 AM</span></div></div></div>
+<div class="sechead"><b>Coming Days</b></div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div class="ric blue"><svg class="ic" viewBox="0 0 24 24"><path d="M4 14c3-3 6 2 9-1s5-2 7 0M4 19c3-3 6 2 9-1s5-2 7 0M12 3v7M8.5 6.5 12 10l3.5-3.5"/></svg></div><div><b>Curing check</b><span>Community Hall · Slab pour · 30 Dec</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric blue"><svg class="ic" viewBox="0 0 24 24"><path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 10h4v11M3 21h18"/></svg></div><div><b>Monthly site photo</b><span>School site · 05 Jan 2027</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric org"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5h14v14H5zM5 12h14M12 5v14"/></svg></div><div><b>Cube test — 7 days</b><span>Community Hall · M25 · 06 Jan 2027</span></div><span class="chev">›</span></div>
+</div>
+<p class="note">Reminders come on phone. Works without internet.</p>
+</div>
+<nav class="bottomnav"><div><svg class="ic" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 9.5V20h12V9.5"/></svg>Home</div>
+<div><svg class="ic" viewBox="0 0 24 24"><path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 10h4v11M3 21h18"/></svg>Sites</div>
+<div class="on"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>Due<span class="badge">2</span></span></div>
+<div><svg class="ic" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 17h5"/></svg>Reports</div></nav>
+</div></section>
+
+<!-- 9 REPORT -->
+<section><h2>9 · Report / PDF</h2><p>Clean PDF preview, summary table, engineer sign box. Open PDF, Save PDF, Share. Photos-to-PDF with compression quality.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>▂▄▆ ▰</span></div><div class="screen">
+<div class="topbar"><div class="back">‹</div><div><h3 class="title">Report Preview</h3><p class="sub">PDF · 4 pages · Tap Open PDF to read</p></div></div>
+<div class="report">
+<div class="rhead"><img src="assets/logo.png" alt=""><div><h4>Site Health Report</h4><span>InSitEr · 28 December 2026</span></div></div>
+<p style="font-size:14.5px;line-height:1.5"><b style="color:var(--navy)">Govt. Senior Secondary School</b><br>
+<span style="color:var(--mut);font-size:12.5px">School · 3 floors · Built 2009 · Mahendragarh, Haryana</span></p>
+<table style="margin-top:10px"><tr><th>Check</th><th>Result</th><th>Status</th></tr>
+<tr><td>Visual check</td><td>12 members</td><td><span class="chip c-green">Complete</span></td></tr>
+<tr><td>Crack — Column C1</td><td>0.3 mm</td><td><span class="chip c-amber">Pending</span></td></tr>
+<tr><td>Cube M30 · 7-day</td><td>22.7 MPa avg.</td><td><span class="chip c-green">Complete</span></td></tr>
+<tr><td>Cube M30 · 28-day</td><td>—</td><td><span class="chip c-red">Overdue</span></td></tr>
+<tr><td>Rebound hammer</td><td>Avg. 34</td><td><span class="chip c-green">Complete</span></td></tr></table>
+<div class="photos" style="grid-template-columns:repeat(3,1fr);margin-top:12px"><div class="ph"></div>
+<div class="ph crack"><svg viewBox="0 0 80 72" preserveAspectRatio="none"><path d="M40 0 34 18 46 32 36 50 44 72" fill="none" stroke="#8A6D4F" stroke-width="2.4"/></svg></div><div class="ph"></div></div>
+<p class="note" style="margin-top:11px">Health Score: 8 of 12 checks complete (8 Complete · 3 Pending · 1 Overdue). This report records observations and test values. Final decision by the engineer.</p>
+<div class="sign">Engineer name &amp; signature<br><br>___________________________ &nbsp; Date: __________</div>
+</div>
+<div class="choice"><span class="on">Full report</span><span>Photos only</span><span>Tests only</span><span>Photos to PDF</span></div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div><b>PDF image quality</b><span>Compression for photos inside PDF</span></div></div>
+<div class="choice" style="margin:10px 0 4px"><span>Small file</span><span class="on">Balanced</span><span>High quality</span></div>
+<div class="row"><div><b>Make PDF from photos</b><span>Select site/member photos or gallery images, set order, add date caption</span></div><span class="chev">›</span></div>
+</div>
+<p class="note">Past PDFs list: tap any PDF to open it. Generated PDFs stay on this phone until shared.</p>
+</div>
+<div class="actionbar"><button class="btn ghost">Open PDF</button><button class="btn ghost">Save PDF</button><button class="btn orange">Share</button></div>
+</div></section>
+
+<!-- 10 SETTINGS / LEARN -->
+<section><h2>10 · Settings &amp; Learn</h2><p>Language Hindi/English, Theme Dark/Light/System, PDF/storage, Terms, Privacy, About; Learn guides below.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>▂▄▆ ▰</span></div><div class="screen">
+<div class="topbar"><div class="back">‹</div><div><h3 class="title">Settings</h3><p class="sub">InSitEr · Version 1.0</p></div>
+<img src="assets/logo.png" alt="" style="width:46px;height:46px;border-radius:13px;margin-left:auto"></div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div class="ric blue"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg></div><div><b>My Profile</b><span>Name, role — owner / engineer</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric blue"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.7 3.9 9S14.6 18.4 12 21c-2.6-2.6-3.9-5.7-3.9-9S9.4 5.6 12 3z"/></svg></div><div><b>Language</b><span>English · हिन्दी</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric nav"><svg class="ic" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></div><div><b>Theme</b><span>System · Dark / Light / System</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric org"><svg class="ic" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15zM10 21a2.2 2.2 0 0 0 4 0"/></svg></div><div><b>Due Reminders</b><span>Cube test, crack photo, curing</span></div><div class="toggle"></div></div>
+<div class="row"><div class="ric blue"><svg class="ic" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 17h5"/></svg></div><div><b>PDF &amp; Photos</b><span>Open PDF · Photos to PDF · Quality: Balanced</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric grn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M4.5 20h15"/></svg></div><div><b>Storage &amp; Cache</b><span>Photos compressed · Cache limit 200 MB · Clear cache</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric grn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M4.5 20h15"/></svg></div><div><b>Backup &amp; Export</b><span>Data saved on this phone · works offline</span></div><span class="chev">›</span></div>
+</div>
+<div class="sechead"><b>Learn</b><a href="#">All guides ›</a></div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div class="ric org"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5h14v14H5zM5 12h14M12 5v14"/></svg></div><div><b>Search Learn Articles</b><span>Title / keyword search · topic filters</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric org"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5h14v14H5zM5 12h14M12 5v14"/></svg></div><div><b>Cube Test — Simple Guide</b><span>7-day and 28-day testing</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric blue"><svg class="ic" viewBox="0 0 24 24"><path d="M14 4l6 6M11 7l6 6-7.5 7.5a2.1 2.1 0 0 1-3-3zM4 20h16"/></svg></div><div><b>Rebound Hammer Test</b><span>How reading is taken</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric blue"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12c2.5-5 5.5-5 8 0s5.5 5 8 0M4 18c2.5-5 5.5-5 8 0s5.5 5 8 0"/></svg></div><div><b>UPV Test</b><span>Sound speed in concrete</span></div><span class="chev">›</span></div>
+<div class="row"><div class="ric org"><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 5 13h5l-1.5 9L17 11h-5z"/></svg></div><div><b>Crack Check at Home</b><span>Photo compare method</span></div><span class="chev">›</span></div>
+</div>
+<div class="card" style="padding:6px 16px">
+<div class="row"><div><b>Privacy Policy</b><span>Records stay on your phone</span></div><span class="chev">›</span></div>
+<div class="row"><div><b>Terms and Conditions</b><span>Record tool only; engineer decides</span></div><span class="chev">›</span></div>
+<div class="row"><div><b>About InSitEr</b><span>Site record app · Version 1.0</span></div><span class="chev">›</span></div>
+</div>
+</div>
+<nav class="bottomnav"><div class="on"><svg class="ic" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 9.5V20h12V9.5"/></svg>Home</div>
+<div><svg class="ic" viewBox="0 0 24 24"><path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 10h4v11M3 21h18"/></svg>Sites</div>
+<div><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>Due<span class="badge">2</span></span></div>
+<div><svg class="ic" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 17h5"/></svg>Reports</div></nav>
+</div></section>
+
+<!-- 11 LEARN ARTICLES -->
+<section><h2>11 · Learn Articles</h2><p>Blog articles from insiterapp.blogspot.com, topic-wise. Search title/keywords, tap topic chip to filter, tap card to open the article.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>▂▄▆ ▰</span></div><div class="screen">
+<div class="topbar"><div class="back">‹</div><div><h3 class="title">Learn</h3><p class="sub">insiterapp.blogspot.com</p></div></div>
+<div class="search"><svg class="ic" viewBox="0 0 24 24" style="width:21px"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>Search title or keyword — e.g. cube, crack</div>
+<div class="filters"><span class="on">All</span><span>Cube</span><span>Rebound</span><span>UPV</span><span>Crack</span><span>Curing</span><span>InSitEr App</span></div>
+<div class="article"><div class="topic">Cube</div><h4>Concrete Cube Test: How to Read 7-Day and 28-Day Results</h4><p>Keywords: cube, concrete, strength, 7 day, 28 day, M20, M25, grade, load, MPa</p></div><div class="article"><div class="topic">Rebound</div><h4>Rebound Hammer Test: 5 Common Mistakes While Taking Readings</h4><p>Keywords: rebound, hammer, NDT, surface hardness, reading, mistakes</p></div><div class="article"><div class="topic">UPV</div><h4>UPV Test: How to Check Concrete Quality Without Breaking It</h4><p>Keywords: UPV, ultrasonic, pulse velocity, NDT, quality, voids</p></div><div class="article"><div class="topic">Crack</div><h4>Cracks in Walls and Columns: When Normal, When Dangerous</h4><p>Keywords: crack, wall, column, width, dangerous, inspection, leakage</p></div><div class="article"><div class="topic">Curing</div><h4>Concrete Curing on Site: Right Method and Common Mistakes</h4><p>Keywords: curing, water, OPC, PPC, days, concrete, mistakes</p></div><div class="article"><div class="topic">InSitEr App</div><h4>InSitEr App: The Complete Site Test Record in One Place</h4><p>Keywords: InSitEr, app, features, site record, cube, crack, PDF</p></div>
+<p class="note">Article list (title, topic, keywords) is in the app for fast search; reading opens the blog article and needs internet.</p>
+</div>
+<nav class="bottomnav"><div class="on"><svg class="ic" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6 9.5V20h12V9.5"/></svg>Home</div>
+<div><svg class="ic" viewBox="0 0 24 24"><path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 10h4v11M3 21h18"/></svg>Sites</div>
+<div><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>Due<span class="badge">2</span></span></div>
+<div><svg class="ic" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 13h5M10 17h5"/></svg>Reports</div></nav>
+</div></section>
+</main></body></html>

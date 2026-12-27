@@ -1,0 +1,2744 @@
+package com.insiter.app.ui
+
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.insiter.app.R
+import com.insiter.app.data.AppViewModel
+import com.insiter.app.data.Building
+import com.insiter.app.data.CrackRecord
+import com.insiter.app.data.CrackUpdate
+import com.insiter.app.data.Member
+import com.insiter.app.data.PhotoRecord
+import com.insiter.app.data.Pour
+import com.insiter.app.data.ProgressNote
+import com.insiter.app.data.Reminder
+import com.insiter.app.data.Sample
+import com.insiter.app.data.Specimen
+import com.insiter.app.domain.Logic
+import com.insiter.app.util.AppLanguage
+import com.insiter.app.util.AppThemeMode
+import com.insiter.app.util.BLOG_URL
+import com.insiter.app.util.LEARN_ARTICLES
+import com.insiter.app.util.DISCLAIMER
+import com.insiter.app.util.OutputFile
+import com.insiter.app.util.PdfQuality
+import com.insiter.app.util.PRIVACY_URL
+import com.insiter.app.util.TERMS_URL
+import com.insiter.app.util.UiStrings
+import com.insiter.app.util.appDataSizeBytes
+import com.insiter.app.util.compressImages
+import com.insiter.app.util.compressPdf
+import com.insiter.app.util.compressPhotoFileInPlace
+import com.insiter.app.util.copyPhotoToApp
+import com.insiter.app.util.dateInputText
+import com.insiter.app.util.exportBackup
+import com.insiter.app.util.fileUri
+import com.insiter.app.util.formatDate
+import com.insiter.app.util.formatFileSize
+import com.insiter.app.util.generateSitePdf
+import com.insiter.app.util.imagesToPdf
+import com.insiter.app.util.importBackup
+import com.insiter.app.util.loadBitmap
+import com.insiter.app.util.newCameraFile
+import com.insiter.app.util.openFile
+import com.insiter.app.util.openPdf
+import com.insiter.app.util.openUrl
+import com.insiter.app.util.parseDate
+import com.insiter.app.util.pruneGeneratedFiles
+import com.insiter.app.util.shareFile
+import com.insiter.app.util.trimAppCache
+import com.insiter.app.util.uiStrings
+import com.insiter.app.util.startOfToday
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+enum class Tab { HOME, SITES, DUE, REPORTS }
+
+/** Current language's main UI labels, provided at the app root. */
+val LocalStrings = staticCompositionLocalOf { uiStrings(AppLanguage.ENGLISH) }
+
+fun qualityLabel(quality: PdfQuality, strings: UiStrings): String = when (quality) {
+    PdfQuality.HIGH -> strings.high
+    PdfQuality.BALANCED -> strings.balanced
+    PdfQuality.SMALL -> strings.small
+}
+
+data class AppData(
+    val buildings: List<Building>,
+    val members: List<Member>,
+    val photos: List<PhotoRecord>,
+    val cracks: List<CrackRecord>,
+    val crackUpdates: List<CrackUpdate>,
+    val pours: List<Pour>,
+    val samples: List<Sample>,
+    val specimens: List<Specimen>,
+    val reminders: List<Reminder>,
+    val progressNotes: List<ProgressNote>
+)
+
+enum class DueKind { CUBE, CRACK, REMINDER }
+
+data class DueItem(
+    val kind: DueKind,
+    val refId: Long,
+    val title: String,
+    val subtitle: String,
+    val date: Long,
+    val done: Boolean,
+    val buildingId: Long?
+)
+
+fun buildDueItems(data: AppData): List<DueItem> {
+    val items = mutableListOf<DueItem>()
+    for (sample in data.samples) {
+        val pour = data.pours.firstOrNull { it.id == sample.pourId } ?: continue
+        val sampleSpecimens = data.specimens.filter { it.sampleId == sample.id }
+        val done = sampleSpecimens.isNotEmpty() && sampleSpecimens.all { it.resultMpa != null }
+        val buildingName = data.buildings.firstOrNull { it.id == pour.buildingId }?.name ?: ""
+        items.add(
+            DueItem(
+                DueKind.CUBE, pour.id,
+                "Cube test: ${pour.title} (${sample.label})",
+                buildingName, sample.plannedDate, done, pour.buildingId
+            )
+        )
+    }
+    for (crack in data.cracks) {
+        val repeat = crack.repeatDate ?: continue
+        val buildingName = data.buildings.firstOrNull { it.id == crack.buildingId }?.name ?: ""
+        items.add(
+            DueItem(
+                DueKind.CRACK, crack.id, "Crack re-check: ${crack.title}",
+                buildingName, repeat, crack.done, crack.buildingId
+            )
+        )
+    }
+    for (reminder in data.reminders) {
+        val buildingName = data.buildings.firstOrNull { it.id == reminder.buildingId }?.name ?: ""
+        items.add(
+            DueItem(
+                DueKind.REMINDER, reminder.id, reminder.title,
+                buildingName, reminder.date, reminder.done, reminder.buildingId
+            )
+        )
+    }
+    return items.sortedWith(compareBy({ it.done }, { it.date }))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun InSitErApp(vm: AppViewModel) {
+    val data = AppData(
+        buildings = vm.buildings.collectAsState().value,
+        members = vm.members.collectAsState().value,
+        photos = vm.photos.collectAsState().value,
+        cracks = vm.cracks.collectAsState().value,
+        crackUpdates = vm.crackUpdates.collectAsState().value,
+        pours = vm.pours.collectAsState().value,
+        samples = vm.samples.collectAsState().value,
+        specimens = vm.specimens.collectAsState().value,
+        reminders = vm.reminders.collectAsState().value,
+        progressNotes = vm.progressNotes.collectAsState().value
+    )
+    val language by vm.language.collectAsState()
+    val strings = uiStrings(language)
+
+    var tab by remember { mutableStateOf(Tab.HOME) }
+    var buildingId by remember { mutableStateOf<Long?>(null) }
+    var crackId by remember { mutableStateOf<Long?>(null) }
+    var pourId by remember { mutableStateOf<Long?>(null) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showLearn by remember { mutableStateOf(false) }
+    var showCalculator by remember { mutableStateOf(false) }
+
+    // Form dialogs. A null building in buildingForm with flag true means "add".
+    var buildingFormOpen by remember { mutableStateOf(false) }
+    var buildingFormTarget by remember { mutableStateOf<Building?>(null) }
+    var photoFormBuildingId by remember { mutableStateOf<Long?>(null) }
+    var photoFormOpen by remember { mutableStateOf(false) }
+    var crackFormBuildingId by remember { mutableStateOf<Long?>(null) }
+    var crackFormOpen by remember { mutableStateOf(false) }
+    var pourFormBuildingId by remember { mutableStateOf<Long?>(null) }
+    var reminderFormOpen by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    // Keep cache/generated files within limits; site data itself is untouched.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            trimAppCache(context)
+            pruneGeneratedFiles(context)
+        }
+    }
+
+    fun needSite(): Boolean {
+        if (data.buildings.isEmpty()) {
+            Toast.makeText(context, strings.addSiteFirst, Toast.LENGTH_SHORT).show()
+            buildingFormTarget = null
+            buildingFormOpen = true
+            return true
+        }
+        return false
+    }
+
+    val title = when {
+        showLearn -> strings.learn
+        showCalculator -> strings.calculator
+        showSettings -> strings.settings
+        crackId != null -> strings.crackRecord
+        pourId != null -> strings.concretePour
+        buildingId != null -> data.buildings.firstOrNull { it.id == buildingId }?.name
+            ?: strings.sites
+        else -> "InSitEr"
+    }
+    val showBack = showSettings || showLearn || showCalculator ||
+        crackId != null || pourId != null || buildingId != null
+
+    CompositionLocalProvider(LocalStrings provides strings) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title, fontWeight = FontWeight.Bold) },
+                navigationIcon = {
+                    if (showBack) {
+                        IconButton(onClick = {
+                            when {
+                                showLearn -> showLearn = false
+                                showCalculator -> showCalculator = false
+                                crackId != null -> crackId = null
+                                pourId != null -> pourId = null
+                                showSettings -> showSettings = false
+                                else -> buildingId = null
+                            }
+                        }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
+                        }
+                    }
+                },
+                actions = {
+                    if (!showSettings && !showLearn && !showCalculator) {
+                        IconButton(onClick = { showSettings = true }) {
+                            Icon(Icons.Filled.Settings, contentDescription = strings.settings)
+                        }
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = tab == Tab.HOME && !showBack,
+                    onClick = {
+                        tab = Tab.HOME; buildingId = null; crackId = null
+                        pourId = null; showSettings = false; showLearn = false; showCalculator = false
+                    },
+                    icon = { Icon(Icons.Filled.Home, contentDescription = strings.home) },
+                    label = { Text(strings.home) }
+                )
+                NavigationBarItem(
+                    selected = tab == Tab.SITES && !showBack,
+                    onClick = {
+                        tab = Tab.SITES; buildingId = null; crackId = null
+                        pourId = null; showSettings = false; showLearn = false; showCalculator = false
+                    },
+                    icon = { Icon(Icons.Filled.Apartment, contentDescription = strings.sites) },
+                    label = { Text(strings.sites) }
+                )
+                NavigationBarItem(
+                    selected = tab == Tab.DUE && !showBack,
+                    onClick = {
+                        tab = Tab.DUE; buildingId = null; crackId = null
+                        pourId = null; showSettings = false; showLearn = false; showCalculator = false
+                    },
+                    icon = { Icon(Icons.Filled.Schedule, contentDescription = strings.due) },
+                    label = { Text(strings.due) }
+                )
+                NavigationBarItem(
+                    selected = tab == Tab.REPORTS && !showBack,
+                    onClick = {
+                        tab = Tab.REPORTS; buildingId = null; crackId = null
+                        pourId = null; showSettings = false; showLearn = false; showCalculator = false
+                    },
+                    icon = { Icon(Icons.Filled.Assignment, contentDescription = strings.reports) },
+                    label = { Text(strings.reports) }
+                )
+            }
+        }
+    ) { padding ->
+        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+            when {
+                showLearn -> LearnScreen()
+                showCalculator -> CalculatorScreen()
+                showSettings -> SettingsScreen(
+                    vm,
+                    onOpenLearn = { showSettings = false; showLearn = true }
+                )
+                crackId != null -> {
+                    val crack = data.cracks.firstOrNull { it.id == crackId }
+                    if (crack == null) crackId = null
+                    else CrackDetailScreen(vm, data, crack)
+                }
+                pourId != null -> {
+                    val pour = data.pours.firstOrNull { it.id == pourId }
+                    if (pour == null) pourId = null
+                    else PourDetailScreen(vm, data, pour)
+                }
+                buildingId != null -> {
+                    val building = data.buildings.firstOrNull { it.id == buildingId }
+                    if (building == null) buildingId = null
+                    else SiteDetailScreen(
+                        vm, data, building,
+                        onRenameSite = { buildingFormTarget = building; buildingFormOpen = true },
+                        onAddPhoto = { photoFormBuildingId = building.id; photoFormOpen = true },
+                        onAddCrack = { crackFormBuildingId = building.id; crackFormOpen = true },
+                        onAddPour = { pourFormBuildingId = building.id },
+                        onOpenCrack = { crackId = it },
+                        onOpenPour = { pourId = it }
+                    )
+                }
+                tab == Tab.HOME -> HomeScreen(
+                    data = data,
+                    onAddSite = { buildingFormTarget = null; buildingFormOpen = true },
+                    onSitePhoto = {
+                        if (!needSite()) { photoFormBuildingId = null; photoFormOpen = true }
+                    },
+                    onCrackPhoto = {
+                        if (!needSite()) { crackFormBuildingId = null; crackFormOpen = true }
+                    },
+                    onMySites = { tab = Tab.SITES },
+                    onOpenDue = { tab = Tab.DUE },
+                    onOpenReports = { tab = Tab.REPORTS },
+                    onOpenLearn = { showLearn = true },
+                    onOpenCalculator = { showCalculator = true },
+                    onOpenSite = { buildingId = it }
+                )
+                tab == Tab.SITES -> SitesScreen(
+                    data = data,
+                    onAddSite = { buildingFormTarget = null; buildingFormOpen = true },
+                    onOpenSite = { buildingId = it },
+                    onRenameSite = { site ->
+                        buildingFormTarget = site; buildingFormOpen = true
+                    }
+                )
+                tab == Tab.DUE -> DueScreen(
+                    vm = vm, data = data,
+                    onAddReminder = { reminderFormOpen = true },
+                    onOpenCrack = { crackId = it },
+                    onOpenPour = { pourId = it }
+                )
+                tab == Tab.REPORTS -> ReportsScreen(data)
+            }
+        }
+    }
+
+    if (buildingFormOpen) {
+        SiteFormDialog(
+            existing = buildingFormTarget,
+            onDismiss = { buildingFormOpen = false },
+            onSave = { vm.saveBuilding(it); buildingFormOpen = false }
+        )
+    }
+    if (photoFormOpen) {
+        PhotoFormDialog(
+            data = data, presetBuildingId = photoFormBuildingId,
+            onDismiss = { photoFormOpen = false },
+            onSave = { vm.addPhoto(it); photoFormOpen = false }
+        )
+    }
+    if (crackFormOpen) {
+        CrackFormDialog(
+            data = data, presetBuildingId = crackFormBuildingId,
+            onDismiss = { crackFormOpen = false },
+            onSave = { vm.saveCrack(it); crackFormOpen = false }
+        )
+    }
+    pourFormBuildingId?.let { presetId ->
+        PourFormDialog(
+            data = data, presetBuildingId = presetId,
+            onDismiss = { pourFormBuildingId = null },
+            onSave = { vm.addPourWithSamples(it); pourFormBuildingId = null }
+        )
+    }
+    if (reminderFormOpen) {
+        ReminderFormDialog(
+            data = data,
+            onDismiss = { reminderFormOpen = false },
+            onSave = { vm.saveReminder(it); reminderFormOpen = false }
+        )
+    }
+    } // CompositionLocalProvider
+}
+
+// ---------------- Shared small composables ----------------
+
+@Composable
+fun SectionTitle(text: String) {
+    Text(
+        text, style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp)
+    )
+}
+
+@Composable
+fun EmptyText(text: String) {
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
+}
+
+@Composable
+fun PhotoThumb(path: String, modifier: Modifier = Modifier) {
+    val bitmap = remember(path) { loadBitmap(path) }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(), contentDescription = "Photo",
+            contentScale = ContentScale.Crop, modifier = modifier
+        )
+    }
+}
+
+@Composable
+fun FormField(
+    label: String, value: String, onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    singleLine: Boolean = true
+) {
+    OutlinedTextField(
+        value = value, onValueChange = onValueChange, label = { Text(label) },
+        singleLine = singleLine,
+        minLines = if (singleLine) 1 else 3,
+        modifier = modifier.padding(vertical = 4.dp)
+    )
+}
+
+/** Simple dropdown over string options (button, so clicks are never swallowed). */
+@Composable
+fun OptionField(label: String, value: String, options: List<String>, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        ) {
+            Text("$label: $value", modifier = Modifier.fillMaxWidth())
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = { onSelect(option); expanded = false }
+                )
+            }
+        }
+    }
+}
+
+/** Photo picker + camera. Stores a copy in app-private storage. */
+@Composable
+fun PhotoField(label: String, path: String, onPath: (String) -> Unit) {
+    val context = LocalContext.current
+    val strings = LocalStrings.current
+    val scope = rememberCoroutineScope()
+    var cameraPath by remember { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        // Copy is compressed (max 1920 px, JPEG 82) off the main thread.
+        if (uri != null) scope.launch {
+            val stored = withContext(Dispatchers.IO) { copyPhotoToApp(context, uri) }
+            stored?.let(onPath)
+        }
+    }
+    val camera = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success && cameraPath.isNotBlank()) scope.launch {
+            val stored = withContext(Dispatchers.IO) {
+                compressPhotoFileInPlace(cameraPath)
+            }
+            onPath(stored)
+        }
+    }
+    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+        Text(label, fontWeight = FontWeight.SemiBold)
+        if (path.isNotBlank()) {
+            PhotoThumb(path, Modifier.fillMaxWidth().height(160.dp).padding(vertical = 4.dp))
+        }
+        Row {
+            OutlinedButton(onClick = {
+                picker.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }) {
+                Icon(Icons.Filled.PhotoLibrary, contentDescription = null)
+                Spacer(Modifier.width(6.dp)); Text(strings.choosePhoto)
+            }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = {
+                val file = newCameraFile(context)
+                cameraPath = file.absolutePath
+                camera.launch(fileUri(context, file))
+            }) {
+                Icon(Icons.Filled.CameraAlt, contentDescription = null)
+                Spacer(Modifier.width(6.dp)); Text(strings.camera)
+            }
+        }
+    }
+}
+
+@Composable
+fun ConfirmDeleteDialog(what: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val strings = LocalStrings.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${strings.delete}: $what?") },
+        text = { Text("This cannot be undone.") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(strings.delete) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } }
+    )
+}
+
+// ---------------- Home ----------------
+// Layout (owner preference, less clutter):
+// header with exact final logo -> big orange Site Photo Check card ->
+// compact Site Health -> fast-access carousel (5 slides, dots, no auto) ->
+// only four tiles: My Sites, Site Photo, Crack Photo, Due Today ->
+// due preview and site list. Brand colours only: navy, blue, orange.
+
+@Composable
+fun HomeScreen(
+    data: AppData,
+    onAddSite: () -> Unit,
+    onSitePhoto: () -> Unit,
+    onCrackPhoto: () -> Unit,
+    onMySites: () -> Unit,
+    onOpenDue: () -> Unit,
+    onOpenReports: () -> Unit,
+    onOpenLearn: () -> Unit,
+    onOpenCalculator: () -> Unit,
+    onOpenSite: (Long) -> Unit
+) {
+    val strings = LocalStrings.current
+    val allDues = buildDueItems(data)
+    // Site health area: first site (e.g. Govt School) with its own counts.
+    val healthSite = data.buildings.firstOrNull()
+    val siteDues = if (healthSite == null) allDues
+        else allDues.filter { it.buildingId == healthSite.id }
+    val recordCount = if (healthSite == null) {
+        data.buildings.size + data.members.size + data.photos.size +
+            data.cracks.size + data.pours.size + data.progressNotes.size
+    } else {
+        data.members.count { it.buildingId == healthSite.id } +
+            data.photos.count { it.buildingId == healthSite.id } +
+            data.cracks.count { it.buildingId == healthSite.id } +
+            data.pours.count { it.buildingId == healthSite.id } +
+            data.progressNotes.count { it.buildingId == healthSite.id }
+    }
+    val health = Logic.healthCounts(
+        siteDues.map { it.date to it.done }, recordCount, System.currentTimeMillis()
+    )
+    val dueToday = allDues.filter {
+        !it.done && Logic.dueStatus(it.date, System.currentTimeMillis(), false) !=
+            Logic.DueStatus.UPCOMING
+    }
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.insiter_logo),
+                    contentDescription = "InSitEr logo",
+                    modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp))
+                )
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        "InSitEr", style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        strings.tagline,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+
+            // Big orange fast-access card (owner's preferred home).
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onSitePhoto() },
+                colors = CardDefaults.cardColors(
+                    containerColor = BrandOrange, contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Filled.CameraAlt, contentDescription = null,
+                        modifier = Modifier.size(44.dp), tint = Color.White
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            strings.sitePhotoCheck,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold, color = Color.White
+                        )
+                        Text(
+                            strings.sitePhotoCheckSub, color = Color.White,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+
+            // Compact site health (record status only, no safety claim).
+            Card(
+                modifier = Modifier.fillMaxWidth()
+                    .clickable(enabled = healthSite != null) {
+                        healthSite?.let { onOpenSite(it.id) }
+                    },
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        if (healthSite == null) strings.siteHealth
+                        else "${strings.siteHealth}: ${healthSite.name}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        HealthStat(strings.complete, health.complete, BrandBlue)
+                        HealthStat(strings.pending, health.pending, BrandOrange)
+                        HealthStat(strings.overdue, health.overdue, BrandOrange)
+                        HealthStat(
+                            strings.records, health.recordCount,
+                            MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        strings.healthNote,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+
+            HomeCarousel(
+                onAddSite = onAddSite,
+                onCrackPhoto = onCrackPhoto,
+                onMySites = onMySites,
+                onOpenDue = onOpenDue,
+                onOpenReports = onOpenReports,
+                onOpenLearn = onOpenLearn,
+                onOpenCalculator = onOpenCalculator,
+                onSitePhoto = onSitePhoto
+            )
+            Spacer(Modifier.height(16.dp))
+
+            // Few tiles only. No duplicate Add Site tile (it is in the carousel).
+            Row(modifier = Modifier.fillMaxWidth()) {
+                HomeTile(
+                    Icons.Filled.Apartment, strings.mySites,
+                    Modifier.weight(1f), onMySites
+                )
+                Spacer(Modifier.width(12.dp))
+                HomeTile(
+                    Icons.Filled.CameraAlt, strings.sitePhoto,
+                    Modifier.weight(1f), onSitePhoto
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                HomeTile(
+                    Icons.Filled.PhotoLibrary, strings.crackPhoto,
+                    Modifier.weight(1f), onCrackPhoto
+                )
+                Spacer(Modifier.width(12.dp))
+                HomeTile(
+                    Icons.Filled.Schedule, strings.dueToday,
+                    Modifier.weight(1f), onOpenDue
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SectionTitle(strings.dueToday)
+                TextButton(onClick = onOpenDue) { Text(strings.seeAll) }
+            }
+            if (dueToday.isEmpty()) EmptyText(strings.nothingDueToday)
+        }
+        items(dueToday.take(5)) { due -> DueRow(due, onClick = onOpenDue) }
+        item {
+            if (data.buildings.isNotEmpty()) {
+                SectionTitle(strings.mySites)
+            }
+        }
+        items(data.buildings.take(5)) { site ->
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    .clickable { onOpenSite(site.id) },
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(site.name, fontWeight = FontWeight.Bold)
+                    Text(
+                        listOf(site.type, site.address)
+                            .filter { it.isNotBlank() }.joinToString(" | "),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Fast-access carousel: Add Site / Functions / Calculator / Learn / Photo. */
+@Composable
+fun HomeCarousel(
+    onAddSite: () -> Unit,
+    onCrackPhoto: () -> Unit,
+    onMySites: () -> Unit,
+    onOpenDue: () -> Unit,
+    onOpenReports: () -> Unit,
+    onOpenLearn: () -> Unit,
+    onOpenCalculator: () -> Unit,
+    onSitePhoto: () -> Unit
+) {
+    val strings = LocalStrings.current
+    val pagerState = rememberPagerState(pageCount = { 5 })
+    Column {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxWidth().height(168.dp)
+        ) { page ->
+            when (page) {
+                0 -> CarouselSlide(
+                    title = strings.addSite, subtitle = strings.addSiteSub,
+                    container = Navy, icon = Icons.Filled.Add
+                ) {
+                    Button(
+                        onClick = onAddSite,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BrandOrange, contentColor = Color.White
+                        )
+                    ) { Text(strings.addSite) }
+                }
+                1 -> CarouselSlide(
+                    title = strings.functions, subtitle = strings.functionsSub,
+                    container = BrandBlue, icon = Icons.Filled.Assignment
+                ) {
+                    Row {
+                        CarouselChip(strings.crackPhoto, onCrackPhoto)
+                        Spacer(Modifier.width(8.dp))
+                        CarouselChip(strings.testing, onMySites)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row {
+                        CarouselChip(strings.due, onOpenDue)
+                        Spacer(Modifier.width(8.dp))
+                        CarouselChip(strings.reports, onOpenReports)
+                    }
+                }
+                2 -> CarouselSlide(
+                    title = strings.otherTools, subtitle = strings.calculatorSub,
+                    container = Navy, icon = Icons.Filled.Calculate
+                ) {
+                    Row {
+                        CarouselChip(strings.calculator, onOpenCalculator)
+                        Spacer(Modifier.width(8.dp))
+                        CarouselChip(strings.pdfTools, onOpenReports)
+                    }
+                }
+                3 -> CarouselSlide(
+                    title = strings.learn, subtitle = strings.learnSub2,
+                    container = BrandBlue, icon = Icons.Filled.MenuBook
+                ) {
+                    Button(
+                        onClick = onOpenLearn,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = BrandOrange, contentColor = Color.White
+                        )
+                    ) { Text(strings.openLearn) }
+                }
+                else -> CarouselSlide(
+                    title = strings.photo, subtitle = strings.photoSub,
+                    container = BrandOrange, icon = Icons.Filled.PhotoLibrary
+                ) {
+                    Row {
+                        CarouselChip(strings.sitePhoto, onSitePhoto)
+                        Spacer(Modifier.width(8.dp))
+                        CarouselChip(strings.crackPhoto, onCrackPhoto)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            repeat(5) { index ->
+                Box(
+                    modifier = Modifier.padding(horizontal = 3.dp).size(8.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (pagerState.currentPage == index) BrandOrange
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun CarouselSlide(
+    title: String,
+    subtitle: String,
+    container: Color,
+    icon: ImageVector,
+    content: @Composable () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = container, contentColor = Color.White
+        ),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    icon, contentDescription = null,
+                    modifier = Modifier.size(30.dp), tint = Color.White
+                )
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(
+                        title, style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold, color = Color.White
+                    )
+                    Text(
+                        subtitle, color = Color.White,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+fun CarouselChip(label: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        border = BorderStroke(1.dp, Color.White)
+    ) {
+        Text(label, color = Color.White)
+    }
+}
+
+@Composable
+fun HealthStat(label: String, value: Int, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            value.toString(), style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold, color = color
+        )
+        Text(
+            label, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+fun HomeTile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Card(
+        modifier = modifier.clickable { onClick() },
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                icon, contentDescription = label,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(30.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(label, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+fun DueRow(due: DueItem, onClick: () -> Unit) {
+    val strings = LocalStrings.current
+    val status = Logic.dueStatus(due.date, System.currentTimeMillis(), due.done)
+    val statusText = when (status) {
+        Logic.DueStatus.OVERDUE -> strings.overdue
+        Logic.DueStatus.TODAY -> strings.dueToday
+        Logic.DueStatus.UPCOMING -> strings.upcoming
+        Logic.DueStatus.DONE -> strings.done
+    }
+    // Status is text only, brand colours only (orange = attention, blue = done).
+    val statusColor = when (status) {
+        Logic.DueStatus.OVERDUE -> BrandOrange
+        Logic.DueStatus.TODAY -> BrandOrange
+        Logic.DueStatus.DONE -> BrandBlue
+        Logic.DueStatus.UPCOMING -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onClick() },
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(due.title, fontWeight = FontWeight.SemiBold)
+                Text(
+                    listOf(due.subtitle, formatDate(due.date))
+                        .filter { it.isNotBlank() }.joinToString(" | "),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Text(statusText, color = statusColor, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+// ---------------- Learn (blog articles, list offline, open online) ----------------
+
+@Composable
+fun LearnScreen() {
+    val strings = LocalStrings.current
+    val context = LocalContext.current
+    var query by remember { mutableStateOf("") }
+    val filtered = LEARN_ARTICLES.filter { article ->
+        query.isBlank() ||
+            article.title.contains(query, ignoreCase = true) ||
+            article.topic.contains(query, ignoreCase = true) ||
+            article.keywords.contains(query, ignoreCase = true)
+    }
+    val grouped = filtered.groupBy { it.topic }
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item {
+            FormField(strings.searchArticles, query) { query = it }
+            Text(
+                strings.articlesOnlineNote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(Modifier.height(8.dp))
+            if (filtered.isEmpty()) EmptyText(strings.noArticles)
+        }
+        grouped.forEach { (topic, articles) ->
+            item { SectionTitle(topic) }
+            items(articles) { article ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        .clickable { openUrl(context, article.url) },
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Filled.MenuBook, contentDescription = null,
+                            tint = BrandOrange
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(article.title, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                article.topic,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = { openUrl(context, BLOG_URL) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(strings.learnBlog) }
+        }
+    }
+}
+
+// ---------------- Calculator (simple, offline, estimate only) ----------------
+
+@Composable
+fun CalculatorScreen() {
+    var length by remember { mutableStateOf("") }
+    var width by remember { mutableStateOf("") }
+    var thickness by remember { mutableStateOf("") }
+    var diameter by remember { mutableStateOf("12") }
+    var barLength by remember { mutableStateOf("") }
+    var quantity by remember { mutableStateOf("1") }
+    var convertValue by remember { mutableStateOf("") }
+    var conversionLabel by remember { mutableStateOf("Metre to Feet") }
+
+    val conversions = listOf(
+        "Metre to Feet" to Logic.UnitConversion.METRE_TO_FEET,
+        "Feet to Metre" to Logic.UnitConversion.FEET_TO_METRE,
+        "Sq Metre to Sq Feet" to Logic.UnitConversion.SQ_METRE_TO_SQ_FEET,
+        "Sq Feet to Sq Metre" to Logic.UnitConversion.SQ_FEET_TO_SQ_METRE,
+        "MM to Inch" to Logic.UnitConversion.MM_TO_INCH,
+        "Inch to MM" to Logic.UnitConversion.INCH_TO_MM,
+        "KG to Pound" to Logic.UnitConversion.KG_TO_POUND,
+        "Pound to KG" to Logic.UnitConversion.POUND_TO_KG
+    )
+    val volume = Logic.concreteVolumeM3(
+        length.toDoubleOrNull() ?: 0.0,
+        width.toDoubleOrNull() ?: 0.0,
+        thickness.toDoubleOrNull() ?: 0.0
+    )
+    val steelKg = Logic.steelWeightKg(
+        diameter.toDoubleOrNull() ?: 0.0,
+        barLength.toDoubleOrNull() ?: 0.0,
+        quantity.toIntOrNull() ?: 0
+    )
+    val converted = convertValue.toDoubleOrNull()?.let { value ->
+        val conversion = conversions.firstOrNull { it.first == conversionLabel }?.second
+            ?: Logic.UnitConversion.METRE_TO_FEET
+        Logic.convertUnit(value, conversion)
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState()).padding(16.dp)
+    ) {
+        SectionTitle("Concrete Volume")
+        Text(
+            "Length x Width x Thickness, all in metre. Example slab: 5 x 4 x 0.15.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
+        FormField("Length (m)", length) { length = it }
+        FormField("Width (m)", width) { width = it }
+        FormField("Thickness (m)", thickness) { thickness = it }
+        if (volume != null) {
+            Text(
+                "Wet volume: ${String.format(Locale.ENGLISH, "%.3f", volume)} cubic metre",
+                fontWeight = FontWeight.Bold, color = BrandBlue
+            )
+            Text(
+                "Dry volume approx (x 1.54): " +
+                    "${String.format(Locale.ENGLISH, "%.3f", Logic.dryVolumeM3(volume))} cubic metre",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+        SectionTitle("Steel Weight")
+        Text(
+            "Formula: diameter x diameter / 162 x length x quantity.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
+        FormField("Bar diameter (mm)", diameter) { diameter = it }
+        FormField("Bar length (m)", barLength) { barLength = it }
+        FormField("Quantity (nos)", quantity) { quantity = it }
+        if (steelKg != null) {
+            Text(
+                "Steel weight: ${String.format(Locale.ENGLISH, "%.2f", steelKg)} kg",
+                fontWeight = FontWeight.Bold, color = BrandBlue
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+        SectionTitle("Unit Conversion")
+        OptionField(
+            "Convert", conversionLabel, conversions.map { it.first }
+        ) { conversionLabel = it }
+        FormField("Value", convertValue) { convertValue = it }
+        if (converted != null) {
+            Text(
+                "Result: ${String.format(Locale.ENGLISH, "%.4f", converted)}",
+                fontWeight = FontWeight.Bold, color = BrandBlue
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Estimate only. Confirm quantities with the drawing, mix design " +
+                "and a qualified engineer before ordering material.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+// ---------------- Sites list ----------------
+
+@Composable
+fun SitesScreen(
+    data: AppData,
+    onAddSite: () -> Unit,
+    onOpenSite: (Long) -> Unit,
+    onRenameSite: (Building) -> Unit
+) {
+    val strings = LocalStrings.current
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item {
+            Button(onClick = onAddSite, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Spacer(Modifier.width(6.dp)); Text(strings.addSite)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                strings.hierarchyNote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(Modifier.height(8.dp))
+            if (data.buildings.isEmpty()) {
+                EmptyText(strings.noSitesYet)
+            }
+        }
+        items(data.buildings) { site ->
+            val photoCount = data.photos.count { it.buildingId == site.id }
+            val crackCount = data.cracks.count { it.buildingId == site.id }
+            val pourCount = data.pours.count { it.buildingId == site.id }
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    .clickable { onOpenSite(site.id) },
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(site.name, fontWeight = FontWeight.Bold)
+                        Text(
+                            listOf(site.type, site.address)
+                                .filter { it.isNotBlank() }.joinToString(" | "),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "${strings.photos}: $photoCount | " +
+                                "${strings.cracks}: $crackCount | " +
+                                "${strings.pours}: $pourCount",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { onRenameSite(site) }) {
+                        Icon(
+                            Icons.Filled.Edit,
+                            contentDescription = strings.renameSite,
+                            tint = BrandOrange
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------- Due ----------------
+
+@Composable
+fun DueScreen(
+    vm: AppViewModel, data: AppData,
+    onAddReminder: () -> Unit,
+    onOpenCrack: (Long) -> Unit,
+    onOpenPour: (Long) -> Unit
+) {
+    val strings = LocalStrings.current
+    val dues = buildDueItems(data)
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item {
+            Button(onClick = onAddReminder, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Spacer(Modifier.width(6.dp)); Text(strings.addReminder)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Cube tests, crack re-checks and your reminders. " +
+                    "Open a cube test to enter results.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            if (dues.isEmpty()) {
+                EmptyText("Nothing due. Add a pour, crack re-check or reminder.")
+            }
+        }
+        items(dues) { due ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f)) {
+                    DueRow(due, onClick = {
+                        when (due.kind) {
+                            DueKind.CUBE -> onOpenPour(due.refId)
+                            DueKind.CRACK -> onOpenCrack(due.refId)
+                            DueKind.REMINDER -> Unit
+                        }
+                    })
+                }
+                if (!due.done && due.kind != DueKind.CUBE) {
+                    IconButton(onClick = {
+                        when (due.kind) {
+                            DueKind.CRACK -> data.cracks.firstOrNull { it.id == due.refId }
+                                ?.let { vm.saveCrack(it.copy(done = true)) }
+                            DueKind.REMINDER -> data.reminders.firstOrNull { it.id == due.refId }
+                                ?.let { vm.saveReminder(it.copy(done = true)) }
+                            DueKind.CUBE -> Unit
+                        }
+                    }) {
+                        Icon(
+                            Icons.Filled.Check, contentDescription = "Mark done",
+                            tint = BrandBlue
+                        )
+                    }
+                }
+                if (due.kind == DueKind.REMINDER) {
+                    IconButton(onClick = {
+                        data.reminders.firstOrNull { it.id == due.refId }
+                            ?.let { vm.deleteReminder(it) }
+                    }) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Delete reminder")
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------- Reports and PDF tools ----------------
+
+@Composable
+fun ReportsScreen(data: AppData) {
+    val strings = LocalStrings.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var preparedBy by remember { mutableStateOf("") }
+    var quality by remember { mutableStateOf(PdfQuality.BALANCED) }
+    var busy by remember { mutableStateOf(false) }
+    var lastOutput by remember { mutableStateOf<OutputFile?>(null) }
+
+    fun runTool(label: String, produce: suspend () -> OutputFile?) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val output = withContext(Dispatchers.IO) { produce() }
+            busy = false
+            if (output == null) {
+                Toast.makeText(context, strings.failedTryAgain, Toast.LENGTH_LONG).show()
+            } else {
+                lastOutput = output.copy(label = label)
+            }
+        }
+    }
+
+    val imagesToPdfPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            runTool(strings.imagesToPdf) {
+                imagesToPdf(context, uris, quality)?.let {
+                    OutputFile(it, "application/pdf", strings.imagesToPdf)
+                }
+            }
+        }
+    }
+    val compressImagesPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            runTool(strings.compressImages) { compressImages(context, uris, quality) }
+        }
+    }
+    val compressPdfPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runTool(strings.compressPdf) {
+                compressPdf(context, uri, quality)?.let {
+                    OutputFile(it, "application/pdf", strings.compressPdf)
+                }
+            }
+        }
+    }
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item {
+            SectionTitle(strings.sitePdfReport)
+            Text(
+                strings.sitePdfNote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FormField(strings.preparedBy, preparedBy) { preparedBy = it }
+            OptionField(
+                strings.quality, qualityLabel(quality, strings),
+                PdfQuality.values().map { qualityLabel(it, strings) }
+            ) { label ->
+                quality = PdfQuality.values()
+                    .firstOrNull { qualityLabel(it, strings) == label }
+                    ?: PdfQuality.BALANCED
+            }
+            Text(
+                "${qualityLabel(quality, strings)}: max ${quality.maxDimension} px, " +
+                    "JPEG ${quality.jpegQuality}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (busy) {
+                Spacer(Modifier.height(8.dp))
+                Text(strings.generating, color = BrandOrange, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(8.dp))
+            if (data.buildings.isEmpty()) EmptyText(strings.addSiteFirst)
+        }
+        items(data.buildings) { site ->
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(site.name, fontWeight = FontWeight.Bold)
+                    Text(
+                        site.type,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row {
+                        Button(
+                            onClick = {
+                                runTool(strings.sitePdfReport) {
+                                    val file = generateSitePdf(
+                                        context, site,
+                                        data.members.filter { it.buildingId == site.id },
+                                        data.photos.filter { it.buildingId == site.id },
+                                        data.cracks.filter { it.buildingId == site.id },
+                                        data.crackUpdates,
+                                        data.pours.filter { it.buildingId == site.id },
+                                        data.samples, data.specimens,
+                                        data.progressNotes.filter { it.buildingId == site.id },
+                                        preparedBy, quality
+                                    )
+                                    OutputFile(file, "application/pdf", strings.sitePdfReport)
+                                }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(strings.openPdf) }
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                if (busy) return@OutlinedButton
+                                busy = true
+                                scope.launch {
+                                    val file = withContext(Dispatchers.IO) {
+                                        generateSitePdf(
+                                            context, site,
+                                            data.members.filter { it.buildingId == site.id },
+                                            data.photos.filter { it.buildingId == site.id },
+                                            data.cracks.filter { it.buildingId == site.id },
+                                            data.crackUpdates,
+                                            data.pours.filter { it.buildingId == site.id },
+                                            data.samples, data.specimens,
+                                            data.progressNotes.filter {
+                                                it.buildingId == site.id
+                                            },
+                                            preparedBy, quality
+                                        )
+                                    }
+                                    busy = false
+                                    lastOutput = OutputFile(
+                                        file, "application/pdf", strings.sitePdfReport
+                                    )
+                                    shareFile(
+                                        context, file, "application/pdf", strings.share
+                                    )
+                                }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(strings.share) }
+                    }
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(16.dp))
+            SectionTitle(strings.pdfTools)
+            Text(
+                strings.pdfToolsNote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    imagesToPdfPicker.launch(
+                        PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )
+                },
+                enabled = !busy, modifier = Modifier.fillMaxWidth()
+            ) { Text(strings.imagesToPdf) }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    compressImagesPicker.launch(
+                        PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )
+                },
+                enabled = !busy, modifier = Modifier.fillMaxWidth()
+            ) { Text(strings.compressImages) }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { compressPdfPicker.launch(arrayOf("application/pdf")) },
+                enabled = !busy, modifier = Modifier.fillMaxWidth()
+            ) { Text(strings.compressPdf) }
+
+            lastOutput?.let { output ->
+                Spacer(Modifier.height(16.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(output.label, fontWeight = FontWeight.Bold)
+                        Text(
+                            "${output.file.name} | ${formatFileSize(output.file.length())}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row {
+                            Button(
+                                onClick = {
+                                    val opened = if (output.mimeType == "application/pdf") {
+                                        openPdf(context, output.file)
+                                    } else {
+                                        openFile(context, output.file, output.mimeType)
+                                    }
+                                    if (!opened) {
+                                        Toast.makeText(
+                                            context, strings.noViewer, Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text(strings.open) }
+                            Spacer(Modifier.width(8.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    shareFile(
+                                        context, output.file, output.mimeType, strings.share
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text(strings.share) }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            Text(
+                DISCLAIMER, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+// ---------------- Settings ----------------
+
+@Composable
+fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
+    val strings = LocalStrings.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val language by vm.language.collectAsState()
+    val themeMode by vm.themeMode.collectAsState()
+    var confirmDemo by remember { mutableStateOf(false) }
+    var confirmImport by remember { mutableStateOf<android.net.Uri?>(null) }
+    var legalPage by remember { mutableStateOf<String?>(null) }
+    var dataSize by remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(Unit) {
+        dataSize = withContext(Dispatchers.IO) { appDataSizeBytes(context) }
+    }
+
+    val importPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) confirmImport = uri }
+
+    val versionName = remember {
+        try {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                ?: "1.0"
+        } catch (e: Exception) {
+            "1.0"
+        }
+    }
+
+    if (legalPage != null) {
+        val isPrivacy = legalPage == "privacy"
+        LegalScreen(
+            title = if (isPrivacy) strings.privacyPolicy else strings.terms,
+            body = if (isPrivacy) PRIVACY_TEXT else TERMS_TEXT,
+            blogUrl = if (isPrivacy) PRIVACY_URL else TERMS_URL,
+            onBack = { legalPage = null }
+        )
+        return
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState()).padding(16.dp)
+    ) {
+        SectionTitle(strings.language)
+        OptionField(
+            strings.language,
+            if (language == AppLanguage.HINDI) strings.hindi else strings.english,
+            listOf(strings.english, strings.hindi)
+        ) { label ->
+            vm.setLanguage(
+                if (label == strings.hindi) AppLanguage.HINDI else AppLanguage.ENGLISH
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+        SectionTitle(strings.theme)
+        OptionField(
+            strings.theme,
+            when (themeMode) {
+                AppThemeMode.SYSTEM -> strings.system
+                AppThemeMode.LIGHT -> strings.light
+                AppThemeMode.DARK -> strings.dark
+            },
+            listOf(strings.system, strings.light, strings.dark)
+        ) { label ->
+            vm.setThemeMode(
+                when (label) {
+                    strings.light -> AppThemeMode.LIGHT
+                    strings.dark -> AppThemeMode.DARK
+                    else -> AppThemeMode.SYSTEM
+                }
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+        SectionTitle(strings.backup)
+        Text(
+            strings.backupNote,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = {
+                scope.launch {
+                    val file = withContext(Dispatchers.IO) { exportBackup(context, vm.dao) }
+                    shareFile(context, file, "application/zip", strings.share)
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(strings.exportBackup) }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { importPicker.launch(arrayOf("application/zip", "*/*")) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(strings.importBackup) }
+
+        Spacer(Modifier.height(16.dp))
+        SectionTitle(strings.storage)
+        Text(
+            strings.storageNote,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        dataSize?.let { size ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "${strings.storage}: ${formatFileSize(size)}",
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+        SectionTitle(strings.learnAndLegal)
+        OutlinedButton(
+            onClick = onOpenLearn, modifier = Modifier.fillMaxWidth()
+        ) { Text(strings.learn) }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { openUrl(context, BLOG_URL) }, modifier = Modifier.fillMaxWidth()
+        ) { Text(strings.learnBlog) }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { legalPage = "privacy" }, modifier = Modifier.fillMaxWidth()
+        ) { Text(strings.privacyPolicy) }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { legalPage = "terms" }, modifier = Modifier.fillMaxWidth()
+        ) { Text(strings.terms) }
+
+        Spacer(Modifier.height(16.dp))
+        SectionTitle(strings.demo)
+        OutlinedButton(
+            onClick = { confirmDemo = true }, modifier = Modifier.fillMaxWidth()
+        ) { Text(strings.loadDemoData) }
+
+        Spacer(Modifier.height(16.dp))
+        SectionTitle(strings.about)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painter = painterResource(R.drawable.insiter_logo),
+                contentDescription = "InSitEr logo",
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+            )
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text("InSitEr", fontWeight = FontWeight.Bold)
+                Text(
+                    "${strings.version}: $versionName",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            strings.aboutText,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            DISCLAIMER, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    if (confirmDemo) {
+        AlertDialog(
+            onDismissRequest = { confirmDemo = false },
+            title = { Text(strings.loadDemoData) },
+            text = {
+                Text("A clearly labelled demo site will be added. You can delete it later.")
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.loadDemoData(); confirmDemo = false }) {
+                    Text(strings.loadDemoData)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDemo = false }) { Text(strings.cancel) }
+            }
+        )
+    }
+    confirmImport?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { confirmImport = null },
+            title = { Text(strings.importBackup) },
+            text = { Text("Current data on this phone will be replaced by the backup.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmImport = null
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) {
+                            importBackup(context, vm.dao, uri)
+                        }
+                        Toast.makeText(
+                            context,
+                            if (ok) "Backup imported" else "Import failed",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }) { Text(strings.importBackup) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmImport = null }) { Text(strings.cancel) }
+            }
+        )
+    }
+}
+
+@Composable
+fun LegalScreen(title: String, body: String, blogUrl: String, onBack: () -> Unit) {
+    val strings = LocalStrings.current
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState()).padding(16.dp)
+    ) {
+        Text(
+            title, style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(body)
+        Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = { openUrl(context, blogUrl) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(strings.openFullPageOnline) }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+            Text(strings.back)
+        }
+    }
+}
+
+private const val PRIVACY_TEXT =
+    "Your site records stay on your phone.\n\n" +
+        "InSitEr stores the sites, elements/members, testing records, progress notes, " +
+        "photos, crack records, reminders and reports you create in the app's local " +
+        "storage on your device. There is no login, no account and no cloud upload " +
+        "in this version, so your records are not sent to us.\n\n" +
+        "Camera and photos are used only when you take or select a photo for a record. " +
+        "Photos are saved compressed inside the app. Sharing a report or backup " +
+        "happens only when you tap Share and choose where to send it.\n\n" +
+        "Internet is used only for Learn articles and legal pages, which open in your " +
+        "browser on the InSitEr blog. Those websites work under their own policies.\n\n" +
+        "You can delete your data anytime by deleting sites/records in the app, " +
+        "clearing app storage in phone settings, or uninstalling the app. Keep your " +
+        "own backup of important reports, because data stored only on the phone " +
+        "cannot be recovered by us.\n\n" +
+        "Contact: info.insiter@gmail.com"
+
+private const val TERMS_TEXT =
+    "InSitEr is a record-keeping and learning tool.\n\n" +
+        "It helps you record site details, elements/members, concrete testing, " +
+        "progress notes, crack photographs, due dates and reports from your own " +
+        "records. It does not certify that any site, structure, element or concrete " +
+        "is safe or unsafe. Any health summary is only an indicator based on the " +
+        "records you entered, not a safety certificate.\n\n" +
+        "The final decision on safety, repair or continued use must always be taken " +
+        "by a qualified engineer after proper inspection and testing. Do not rely " +
+        "on the app, calculator estimates or blog articles as a substitute for " +
+        "professional engineering judgement.\n\n" +
+        "You are responsible for the accuracy of entries and for keeping backups of " +
+        "important reports. Do not present app-generated reports as certificates " +
+        "issued by any authority.\n\n" +
+        "References to IS codes are for learning and identification only. IS codes " +
+        "are published by the Bureau of Indian Standards (BIS); always check the " +
+        "current edition before use.\n\n" +
+        "The app is provided as it is. Features and these Terms may change in future " +
+        "versions; the updated version will be posted on the blog.\n\n" +
+        "Contact: info.insiter@gmail.com"
+
+// ---------------- Site detail ----------------
+// Hierarchy: Site > Building / Floor > Element / Member.
+// Sections: Elements/Members, Testing, Progress Notes, Site Photos, Cracks.
+
+@Composable
+fun SiteDetailScreen(
+    vm: AppViewModel, data: AppData, building: Building,
+    onRenameSite: () -> Unit,
+    onAddPhoto: () -> Unit,
+    onAddCrack: () -> Unit,
+    onAddPour: () -> Unit,
+    onOpenCrack: (Long) -> Unit,
+    onOpenPour: (Long) -> Unit
+) {
+    val strings = LocalStrings.current
+    var memberFormTarget by remember { mutableStateOf<Member?>(null) }
+    var memberFormOpen by remember { mutableStateOf(false) }
+    var deleteSite by remember { mutableStateOf(false) }
+    var deleteMember by remember { mutableStateOf<Member?>(null) }
+    var deletePhoto by remember { mutableStateOf<PhotoRecord?>(null) }
+    var deleteProgress by remember { mutableStateOf<ProgressNote?>(null) }
+    var progressText by remember(building.id) { mutableStateOf("") }
+
+    val members = data.members.filter { it.buildingId == building.id }
+    val photos = data.photos.filter { it.buildingId == building.id }
+    val cracks = data.cracks.filter { it.buildingId == building.id }
+    val pours = data.pours.filter { it.buildingId == building.id }
+    val progressNotes = data.progressNotes
+        .filter { it.buildingId == building.id }
+        .sortedByDescending { it.date }
+    // Group elements under their Building / Floor inside this site.
+    val memberGroups = members.groupBy { member ->
+        listOf(member.block, member.floor)
+            .filter { it.isNotBlank() }.joinToString(" | ")
+            .ifBlank { strings.buildingFloorNotSet }
+    }.toSortedMap()
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item {
+            Text(
+                building.name, style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                listOf(building.type, building.address, building.ownerName)
+                    .filter { it.isNotBlank() }.joinToString(" | "),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (building.notes.isNotBlank()) Text(building.notes)
+            Spacer(Modifier.height(8.dp))
+            Row {
+                OutlinedButton(
+                    onClick = onRenameSite, modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Filled.Edit, contentDescription = null)
+                    Spacer(Modifier.width(6.dp)); Text(strings.renameSite)
+                }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(
+                    onClick = { deleteSite = true }, modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Filled.Delete, contentDescription = null)
+                    Spacer(Modifier.width(6.dp)); Text(strings.deleteSite)
+                }
+            }
+
+            SectionTitle(strings.elementsMembers)
+            Text(
+                strings.hierarchyNote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Button(
+                onClick = { memberFormTarget = null; memberFormOpen = true },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(strings.addElementMember) }
+            if (members.isEmpty()) EmptyText(strings.noElementsYet)
+        }
+        memberGroups.forEach { (groupLabel, groupMembers) ->
+            item {
+                Text(
+                    groupLabel, fontWeight = FontWeight.Bold, color = BrandBlue,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
+                )
+            }
+            items(groupMembers) { member ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(member.name, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                listOf(member.type, member.notes)
+                                    .filter { it.isNotBlank() }.joinToString(" | "),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        IconButton(
+                            onClick = { memberFormTarget = member; memberFormOpen = true }
+                        ) {
+                            Icon(
+                                Icons.Filled.Edit,
+                                contentDescription = strings.editElementMember
+                            )
+                        }
+                        IconButton(onClick = { deleteMember = member }) {
+                            Icon(Icons.Filled.Delete, contentDescription = strings.delete)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            SectionTitle(strings.testing)
+            Text(
+                strings.concretePours,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Button(onClick = onAddPour, modifier = Modifier.fillMaxWidth()) {
+                Text(strings.addPour)
+            }
+            if (pours.isEmpty()) EmptyText(strings.noPoursYet)
+        }
+        items(pours) { pour ->
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    .clickable { onOpenPour(pour.id) },
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(pour.title, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Grade ${pour.grade} | Cast ${formatDate(pour.castingDate)}" +
+                            (if (pour.membersText.isNotBlank()) " | ${pour.membersText}" else ""),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+        item {
+            SectionTitle(strings.progressNotes)
+            FormField(
+                strings.progressNote, progressText,
+                onValueChange = { progressText = it }, singleLine = false
+            )
+            Button(
+                onClick = {
+                    vm.addProgressNote(
+                        ProgressNote(
+                            buildingId = building.id,
+                            date = startOfToday(),
+                            note = progressText.trim()
+                        )
+                    )
+                    progressText = ""
+                },
+                enabled = progressText.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(strings.addProgressNote) }
+            if (progressNotes.isEmpty()) EmptyText(strings.noProgressNotes)
+        }
+        items(progressNotes) { note ->
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(formatDate(note.date), fontWeight = FontWeight.SemiBold)
+                        Text(note.note)
+                    }
+                    IconButton(onClick = { deleteProgress = note }) {
+                        Icon(Icons.Filled.Delete, contentDescription = strings.delete)
+                    }
+                }
+            }
+        }
+        item {
+            SectionTitle(strings.sitePhotos)
+            Button(onClick = onAddPhoto, modifier = Modifier.fillMaxWidth()) {
+                Text(strings.addSitePhoto)
+            }
+            if (photos.isEmpty()) EmptyText(strings.noPhotoRecords)
+        }
+        items(photos) { photo ->
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    PhotoThumb(photo.photoPath, Modifier.fillMaxWidth().height(180.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(formatDate(photo.date), fontWeight = FontWeight.SemiBold)
+                            if (photo.note.isNotBlank()) {
+                                Text(
+                                    photo.note,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        IconButton(onClick = { deletePhoto = photo }) {
+                            Icon(Icons.Filled.Delete, contentDescription = strings.delete)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            SectionTitle(strings.crackRecords)
+            Button(onClick = onAddCrack, modifier = Modifier.fillMaxWidth()) {
+                Text(strings.addCrackRecord)
+            }
+            if (cracks.isEmpty()) EmptyText(strings.noCrackRecords)
+        }
+        items(cracks) { crack ->
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    .clickable { onOpenCrack(crack.id) },
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (crack.closePhotoPath.isNotBlank()) {
+                        PhotoThumb(crack.closePhotoPath, Modifier.size(56.dp))
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(crack.title, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            listOf(crack.location, formatDate(crack.date))
+                                .filter { it.isNotBlank() }.joinToString(" | "),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (crack.seriousSigns.isNotBlank()) {
+                            Text(
+                                "Serious signs ticked - engineer review advised",
+                                color = BrandOrange,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (memberFormOpen) {
+        MemberFormDialog(
+            buildingId = building.id, existing = memberFormTarget,
+            onDismiss = { memberFormOpen = false },
+            onSave = { vm.saveMember(it); memberFormOpen = false }
+        )
+    }
+    if (deleteSite) {
+        ConfirmDeleteDialog(
+            "${building.name} (${strings.sites})",
+            onDismiss = { deleteSite = false },
+            onConfirm = { vm.deleteBuilding(building); deleteSite = false }
+        )
+    }
+    deleteMember?.let { member ->
+        ConfirmDeleteDialog(
+            member.name,
+            onDismiss = { deleteMember = null },
+            onConfirm = { vm.deleteMember(member); deleteMember = null }
+        )
+    }
+    deletePhoto?.let { photo ->
+        ConfirmDeleteDialog(
+            strings.sitePhoto,
+            onDismiss = { deletePhoto = null },
+            onConfirm = { vm.deletePhoto(photo); deletePhoto = null }
+        )
+    }
+    deleteProgress?.let { note ->
+        ConfirmDeleteDialog(
+            strings.progressNote,
+            onDismiss = { deleteProgress = null },
+            onConfirm = { vm.deleteProgressNote(note); deleteProgress = null }
+        )
+    }
+}
+
+// ---------------- Crack detail ----------------
+
+val SERIOUS_SIGNS = listOf(
+    "Crack is growing",
+    "Diagonal crack near column or beam",
+    "Crack through the wall (both sides)",
+    "Concrete pieces falling / steel visible",
+    "Door or window now jammed",
+    "Floor or roof sagging",
+    "Water leaking through crack",
+    "Crack wider than a coin edge"
+)
+
+@Composable
+fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord) {
+    var editOpen by remember { mutableStateOf(false) }
+    var deleteOpen by remember { mutableStateOf(false) }
+    var updateNote by remember { mutableStateOf("") }
+    var updateWidth by remember { mutableStateOf("") }
+    var updatePhoto by remember { mutableStateOf("") }
+    val updates = data.crackUpdates.filter { it.crackId == crack.id }.sortedByDescending { it.date }
+    val memberName = data.members.firstOrNull { it.id == crack.memberId }?.name ?: ""
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item {
+            Text(crack.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(
+                listOf(crack.location, memberName, formatDate(crack.date))
+                    .filter { it.isNotBlank() }.joinToString(" | "),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            if (crack.closePhotoPath.isNotBlank()) {
+                Text("Close photo", fontWeight = FontWeight.SemiBold)
+                PhotoThumb(crack.closePhotoPath, Modifier.fillMaxWidth().height(220.dp))
+                Spacer(Modifier.height(8.dp))
+            }
+            if (crack.widePhotoPath.isNotBlank()) {
+                Text("Wide photo", fontWeight = FontWeight.SemiBold)
+                PhotoThumb(crack.widePhotoPath, Modifier.fillMaxWidth().height(220.dp))
+                Spacer(Modifier.height(8.dp))
+            }
+            Text("Measured width: ${crack.widthMm?.let { "$it mm" } ?: "not measured"}")
+            Text("Repeat check: ${formatDate(crack.repeatDate)}" +
+                if (crack.done) " (done)" else "")
+            if (crack.seriousSigns.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Serious signs ticked: ${crack.seriousSigns}",
+                    color = BrandOrange, fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Please get this checked by a qualified engineer.",
+                    color = BrandOrange
+                )
+            }
+            if (crack.note.isNotBlank()) Text("Note: ${crack.note}")
+            if (crack.engineerRemark.isNotBlank()) {
+                Text("Engineer remark: ${crack.engineerRemark}")
+            }
+            Spacer(Modifier.height(8.dp))
+            Row {
+                OutlinedButton(onClick = { editOpen = true }) { Text("Edit") }
+                Spacer(Modifier.width(8.dp))
+                if (!crack.done) {
+                    OutlinedButton(onClick = { vm.saveCrack(crack.copy(done = true)) }) {
+                        Text("Mark Done")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+                OutlinedButton(onClick = { deleteOpen = true }) { Text("Delete") }
+            }
+
+            SectionTitle("History Timeline")
+            Text("Add an update when you check this crack again.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FormField("Update note", updateNote) { updateNote = it }
+            FormField("Width now (mm, optional)", updateWidth) { updateWidth = it }
+            PhotoField("Update photo (optional)", updatePhoto) { updatePhoto = it }
+            Button(
+                onClick = {
+                    vm.addCrackUpdate(
+                        CrackUpdate(
+                            crackId = crack.id, date = startOfToday(),
+                            note = updateNote, widthMm = updateWidth.toDoubleOrNull(),
+                            photoPath = updatePhoto
+                        )
+                    )
+                    updateNote = ""; updateWidth = ""; updatePhoto = ""
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Add Update") }
+            if (updates.isEmpty()) EmptyText("No updates yet.")
+        }
+        items(updates) { update ->
+            Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            formatDate(update.date), fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { vm.deleteCrackUpdate(update) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Delete update")
+                        }
+                    }
+                    if (update.note.isNotBlank()) Text(update.note)
+                    update.widthMm?.let { Text("Width: $it mm", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (update.photoPath.isNotBlank()) {
+                        PhotoThumb(update.photoPath, Modifier.fillMaxWidth().height(160.dp))
+                    }
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(12.dp))
+            Text(DISCLAIMER, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+
+    if (editOpen) {
+        CrackFormDialog(
+            data = data, presetBuildingId = crack.buildingId, existing = crack,
+            onDismiss = { editOpen = false },
+            onSave = { vm.saveCrack(it); editOpen = false }
+        )
+    }
+    if (deleteOpen) {
+        ConfirmDeleteDialog(
+            "this crack record",
+            onDismiss = { deleteOpen = false },
+            onConfirm = { vm.deleteCrack(crack); deleteOpen = false }
+        )
+    }
+}
+
+// ---------------- Pour detail ----------------
+
+@Composable
+fun PourDetailScreen(vm: AppViewModel, data: AppData, pour: Pour) {
+    var deleteOpen by remember { mutableStateOf(false) }
+    var editOpen by remember { mutableStateOf(false) }
+    val samples = data.samples.filter { it.pourId == pour.id }.sortedBy { it.plannedAgeDays }
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item {
+            Text(pour.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(
+                "Grade ${pour.grade} | Cast ${formatDate(pour.castingDate)}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (pour.membersText.isNotBlank()) Text("Members: ${pour.membersText}")
+            if (pour.notes.isNotBlank()) Text("Notes: ${pour.notes}")
+            Spacer(Modifier.height(8.dp))
+            Row {
+                OutlinedButton(onClick = { editOpen = true }) { Text("Edit") }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = { deleteOpen = true }) { Text("Delete") }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Enter each cube result in MPa. Average uses tested cubes only.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall
+            )
+        }
+        items(samples) { sample ->
+            val specimens = data.specimens.filter { it.sampleId == sample.id }
+            val results = specimens.map { it.resultMpa }
+            val average = Logic.cubeAverage(results)
+            Card(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        "${sample.label} - planned ${formatDate(sample.plannedDate)}",
+                        fontWeight = FontWeight.Bold
+                    )
+                    specimens.forEach { specimen ->
+                        SpecimenRow(vm, specimen)
+                    }
+                    TextButton(onClick = {
+                        vm.addSpecimen(sample.id, "Cube ${specimens.size + 1}")
+                    }) { Text("Add Cube") }
+                    Text(
+                        "Average of tested: " +
+                            (average?.let { String.format(Locale.ENGLISH, "%.2f MPa", it) } ?: "-")
+                    )
+                    if (Logic.isIncomplete(results)) {
+                        Text("Incomplete - some cubes not tested yet.", color = BrandOrange)
+                    }
+                    if (Logic.needsEngineerReview(average, pour.grade)) {
+                        Text(
+                            "Needs engineer review: average is below grade ${pour.grade}.",
+                            color = BrandOrange, fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(12.dp))
+            Text(DISCLAIMER, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+
+    if (editOpen) {
+        PourEditDialog(
+            pour = pour,
+            onDismiss = { editOpen = false },
+            onSave = { vm.savePour(it); editOpen = false }
+        )
+    }
+    if (deleteOpen) {
+        ConfirmDeleteDialog(
+            "this pour and its cube records",
+            onDismiss = { deleteOpen = false },
+            onConfirm = { vm.deletePour(pour); deleteOpen = false }
+        )
+    }
+}
+
+@Composable
+fun SpecimenRow(vm: AppViewModel, specimen: Specimen) {
+    var resultText by remember(specimen.id, specimen.resultMpa) {
+        mutableStateOf(specimen.resultMpa?.toString() ?: "")
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(specimen.label, modifier = Modifier.width(80.dp))
+        OutlinedTextField(
+            value = resultText, onValueChange = { resultText = it },
+            label = { Text("MPa") }, singleLine = true,
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(onClick = {
+            val value = resultText.toDoubleOrNull()
+            vm.saveSpecimen(
+                specimen.copy(
+                    resultMpa = value,
+                    testedDate = if (value != null) startOfToday() else null
+                )
+            )
+        }) {
+            Icon(Icons.Filled.Check, contentDescription = "Save result", tint = BrandBlue)
+        }
+        IconButton(onClick = { vm.deleteSpecimen(specimen) }) {
+            Icon(Icons.Filled.Delete, contentDescription = "Delete cube")
+        }
+    }
+    specimen.testedDate?.let {
+        Text(
+            "Tested ${formatDate(it)}",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+// ---------------- Forms ----------------
+
+@Composable
+fun FormDialog(
+    title: String, saveEnabled: Boolean,
+    onDismiss: () -> Unit, onSave: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val strings = LocalStrings.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) { content() }
+        },
+        confirmButton = {
+            TextButton(onClick = onSave, enabled = saveEnabled) { Text(strings.save) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } }
+    )
+}
+
+@Composable
+fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building) -> Unit) {
+    val strings = LocalStrings.current
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var address by remember { mutableStateOf(existing?.address ?: "") }
+    var type by remember { mutableStateOf(existing?.type ?: "House") }
+    var owner by remember { mutableStateOf(existing?.ownerName ?: "") }
+    var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    FormDialog(
+        title = if (existing == null) strings.addSite else strings.editSite,
+        saveEnabled = name.isNotBlank(), onDismiss = onDismiss,
+        onSave = {
+            onSave(
+                (existing ?: Building(name = name)).copy(
+                    name = name.trim(), address = address.trim(), type = type,
+                    ownerName = owner.trim(), notes = notes.trim()
+                )
+            )
+        }
+    ) {
+        FormField(strings.siteName, name) { name = it }
+        OptionField(
+            strings.type, type,
+            listOf("House", "School", "Office", "Hospital", "Shop", "Other")
+        ) { type = it }
+        FormField(strings.address, address) { address = it }
+        FormField(strings.ownerName, owner) { owner = it }
+        FormField(strings.notes, notes) { notes = it }
+    }
+}
+
+@Composable
+fun MemberFormDialog(
+    buildingId: Long, existing: Member?,
+    onDismiss: () -> Unit, onSave: (Member) -> Unit
+) {
+    val strings = LocalStrings.current
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var type by remember { mutableStateOf(existing?.type ?: "Room") }
+    var block by remember { mutableStateOf(existing?.block ?: "") }
+    var floor by remember { mutableStateOf(existing?.floor ?: "") }
+    var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    FormDialog(
+        title = if (existing == null) strings.addElementMember
+            else strings.editElementMember,
+        saveEnabled = name.isNotBlank(), onDismiss = onDismiss,
+        onSave = {
+            onSave(
+                (existing ?: Member(buildingId = buildingId, name = name)).copy(
+                    name = name.trim(), type = type, block = block.trim(),
+                    floor = floor.trim(), notes = notes.trim()
+                )
+            )
+        }
+    ) {
+        FormField("Name (e.g. Room 101, Column C1) *", name) { name = it }
+        OptionField(
+            strings.type, type,
+            listOf("Room", "Column", "Beam", "Slab", "Wall", "Staircase", "Other")
+        ) { type = it }
+        FormField(strings.buildingBlock, block) { block = it }
+        FormField(strings.floor, floor) { floor = it }
+        FormField(strings.notes, notes) { notes = it }
+    }
+}
+
+/** Site dropdown. Duplicate site names get an id suffix so the right
+ *  site is always selected when many sites exist. */
+@Composable
+fun SitePicker(data: AppData, selectedId: Long?, onSelect: (Long) -> Unit) {
+    val strings = LocalStrings.current
+    val labels = siteLabels(data)
+    val selectedName = labels[selectedId] ?: strings.selectSite
+    OptionField(strings.sites, selectedName, data.buildings.map { labels[it.id] ?: it.name }) { label ->
+        data.buildings.firstOrNull { labels[it.id] == label }?.let { onSelect(it.id) }
+    }
+}
+
+fun siteLabels(data: AppData): Map<Long, String> {
+    val nameCounts = data.buildings.groupingBy { it.name }.eachCount()
+    return data.buildings.associate { site ->
+        site.id to if ((nameCounts[site.name] ?: 0) > 1) {
+            "${site.name} (#${site.id})"
+        } else {
+            site.name
+        }
+    }
+}
+
+@Composable
+fun MemberPicker(data: AppData, buildingId: Long?, selectedId: Long?, onSelect: (Long?) -> Unit) {
+    val strings = LocalStrings.current
+    val members = data.members.filter { it.buildingId == buildingId }
+    // Show Building/Floor with the element so hierarchy stays clear.
+    fun label(member: Member): String {
+        val place = listOf(member.block, member.floor)
+            .filter { it.isNotBlank() }.joinToString(" | ")
+        return if (place.isBlank()) member.name else "${member.name} ($place)"
+    }
+    val labels = members.associate { it.id to label(it) }
+    val selectedName = labels[selectedId] ?: "None"
+    OptionField(
+        strings.elementMemberOptional, selectedName,
+        listOf("None") + members.map { labels[it.id] ?: it.name }
+    ) { chosen ->
+        onSelect(members.firstOrNull { labels[it.id] == chosen }?.id)
+    }
+}
+
+@Composable
+fun PhotoFormDialog(
+    data: AppData, presetBuildingId: Long?,
+    onDismiss: () -> Unit, onSave: (PhotoRecord) -> Unit
+) {
+    var buildingId by remember { mutableStateOf(presetBuildingId ?: data.buildings.firstOrNull()?.id) }
+    var memberId by remember { mutableStateOf<Long?>(null) }
+    var path by remember { mutableStateOf("") }
+    var dateText by remember { mutableStateOf(dateInputText(startOfToday())) }
+    var note by remember { mutableStateOf("") }
+    val date = parseDate(dateText)
+    FormDialog(
+        title = LocalStrings.current.sitePhotoRecord,
+        saveEnabled = buildingId != null && path.isNotBlank() && date != null,
+        onDismiss = onDismiss,
+        onSave = {
+            onSave(
+                PhotoRecord(
+                    buildingId = buildingId!!, memberId = memberId,
+                    photoPath = path, date = date!!, note = note.trim()
+                )
+            )
+        }
+    ) {
+        SitePicker(data, buildingId) { buildingId = it; memberId = null }
+        MemberPicker(data, buildingId, memberId) { memberId = it }
+        PhotoField("Photo *", path) { path = it }
+        FormField("Date (yyyy-MM-dd)", dateText) { dateText = it }
+        FormField("Note", note) { note = it }
+    }
+}
+
+@Composable
+fun CrackFormDialog(
+    data: AppData, presetBuildingId: Long?, existing: CrackRecord? = null,
+    onDismiss: () -> Unit, onSave: (CrackRecord) -> Unit
+) {
+    var buildingId by remember {
+        mutableStateOf(existing?.buildingId ?: presetBuildingId ?: data.buildings.firstOrNull()?.id)
+    }
+    var memberId by remember { mutableStateOf(existing?.memberId) }
+    var title by remember { mutableStateOf(existing?.title ?: "") }
+    var location by remember { mutableStateOf(existing?.location ?: "") }
+    var closePath by remember { mutableStateOf(existing?.closePhotoPath ?: "") }
+    var widePath by remember { mutableStateOf(existing?.widePhotoPath ?: "") }
+    var dateText by remember {
+        mutableStateOf(dateInputText(existing?.date ?: startOfToday()))
+    }
+    var widthText by remember { mutableStateOf(existing?.widthMm?.toString() ?: "") }
+    var note by remember { mutableStateOf(existing?.note ?: "") }
+    var remark by remember { mutableStateOf(existing?.engineerRemark ?: "") }
+    var repeatText by remember {
+        mutableStateOf(existing?.repeatDate?.let { dateInputText(it) } ?: "")
+    }
+    var signs by remember {
+        mutableStateOf(
+            existing?.seriousSigns?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }
+                ?.toSet() ?: emptySet()
+        )
+    }
+    val date = parseDate(dateText)
+    val repeatDate = if (repeatText.isBlank()) null else parseDate(repeatText)
+    val repeatValid = repeatText.isBlank() || repeatDate != null
+
+    FormDialog(
+        title = if (existing == null) "Crack Record" else "Edit Crack Record",
+        saveEnabled = buildingId != null && title.isNotBlank() && date != null && repeatValid,
+        onDismiss = onDismiss,
+        onSave = {
+            val base = existing ?: CrackRecord(
+                buildingId = buildingId!!, title = title, date = date!!
+            )
+            onSave(
+                base.copy(
+                    buildingId = buildingId!!, memberId = memberId,
+                    title = title.trim(), location = location.trim(),
+                    closePhotoPath = closePath, widePhotoPath = widePath,
+                    date = date!!, widthMm = widthText.toDoubleOrNull(),
+                    seriousSigns = signs.joinToString(", "),
+                    note = note.trim(), engineerRemark = remark.trim(),
+                    repeatDate = repeatDate
+                )
+            )
+        }
+    ) {
+        SitePicker(data, buildingId) { buildingId = it; memberId = null }
+        MemberPicker(data, buildingId, memberId) { memberId = it }
+        FormField("Title *", title) { title = it }
+        FormField("Location", location) { location = it }
+        PhotoField("Close photo", closePath) { closePath = it }
+        PhotoField("Wide photo", widePath) { widePath = it }
+        FormField("Date (yyyy-MM-dd)", dateText) { dateText = it }
+        FormField("Measured width (mm, optional)", widthText) { widthText = it }
+        Spacer(Modifier.height(8.dp))
+        Text("Serious signs checklist", fontWeight = FontWeight.Bold)
+        Text(
+            "Tick anything you see. This does not decide safety; " +
+                "it only helps an engineer review faster.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        SERIOUS_SIGNS.forEach { sign ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = signs.contains(sign),
+                    onCheckedChange = { checked ->
+                        signs = if (checked) signs + sign else signs - sign
+                    }
+                )
+                Text(sign)
+            }
+        }
+        FormField("Note", note) { note = it }
+        FormField("Engineer remark", remark) { remark = it }
+        FormField("Repeat check date (yyyy-MM-dd, optional)", repeatText) { repeatText = it }
+    }
+}
+
+@Composable
+fun PourFormDialog(
+    data: AppData, presetBuildingId: Long,
+    onDismiss: () -> Unit, onSave: (Pour) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var grade by remember { mutableStateOf("M25") }
+    var castingText by remember { mutableStateOf(dateInputText(startOfToday())) }
+    var membersText by remember { mutableStateOf("") }
+    var memberId by remember { mutableStateOf<Long?>(null) }
+    var notes by remember { mutableStateOf("") }
+    val casting = parseDate(castingText)
+    FormDialog(
+        title = "Concrete Pour",
+        saveEnabled = title.isNotBlank() && casting != null,
+        onDismiss = onDismiss,
+        onSave = {
+            onSave(
+                Pour(
+                    buildingId = presetBuildingId, title = title.trim(), grade = grade,
+                    castingDate = casting!!, membersText = membersText.trim(),
+                    memberId = memberId, notes = notes.trim()
+                )
+            )
+        }
+    ) {
+        FormField("Title (e.g. Slab S1 pour) *", title) { title = it }
+        OptionField(
+            "Grade", grade,
+            listOf("M10", "M15", "M20", "M25", "M30", "M35", "M40")
+        ) { grade = it }
+        FormField("Casting date (yyyy-MM-dd)", castingText) { castingText = it }
+        Text(
+            "7-day and 28-day cube samples (3 cubes each) will be created automatically.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FormField("Members (e.g. Slab S1, Beam B2)", membersText) { membersText = it }
+        MemberPicker(data, presetBuildingId, memberId) { memberId = it }
+        FormField("Notes", notes) { notes = it }
+    }
+}
+
+@Composable
+fun PourEditDialog(pour: Pour, onDismiss: () -> Unit, onSave: (Pour) -> Unit) {
+    var title by remember { mutableStateOf(pour.title) }
+    var grade by remember { mutableStateOf(pour.grade) }
+    var membersText by remember { mutableStateOf(pour.membersText) }
+    var notes by remember { mutableStateOf(pour.notes) }
+    FormDialog(
+        title = "Edit Pour", saveEnabled = title.isNotBlank(),
+        onDismiss = onDismiss,
+        onSave = {
+            onSave(
+                pour.copy(
+                    title = title.trim(), grade = grade,
+                    membersText = membersText.trim(), notes = notes.trim()
+                )
+            )
+        }
+    ) {
+        FormField("Title *", title) { title = it }
+        OptionField(
+            "Grade", grade,
+            listOf("M10", "M15", "M20", "M25", "M30", "M35", "M40")
+        ) { grade = it }
+        Text("Casting date: ${formatDate(pour.castingDate)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FormField("Members", membersText) { membersText = it }
+        FormField("Notes", notes) { notes = it }
+    }
+}
+
+@Composable
+fun ReminderFormDialog(
+    data: AppData, onDismiss: () -> Unit, onSave: (Reminder) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var dateText by remember { mutableStateOf(dateInputText(startOfToday())) }
+    var note by remember { mutableStateOf("") }
+    var buildingId by remember { mutableStateOf<Long?>(null) }
+    val date = parseDate(dateText)
+    FormDialog(
+        title = "Add Reminder",
+        saveEnabled = title.isNotBlank() && date != null,
+        onDismiss = onDismiss,
+        onSave = {
+            onSave(
+                Reminder(
+                    buildingId = buildingId, title = title.trim(),
+                    date = date!!, note = note.trim()
+                )
+            )
+        }
+    ) {
+        FormField("Title *", title) { title = it }
+        FormField("Date (yyyy-MM-dd)", dateText) { dateText = it }
+        val labels = siteLabels(data)
+        val siteName = labels[buildingId] ?: "None"
+        OptionField(
+            LocalStrings.current.siteOptional, siteName,
+            listOf("None") + data.buildings.map { labels[it.id] ?: it.name }
+        ) { label ->
+            buildingId = data.buildings.firstOrNull { labels[it.id] == label }?.id
+        }
+        FormField("Note", note) { note = it }
+    }
+}
