@@ -15,8 +15,9 @@ working; backup files now write `sites`/`siteId` and import still accepts old
 ## Open and build
 
 1. Open this folder (`insiter/app`) in Android Studio.
-2. Let Gradle sync (first sync downloads dependencies; complete wrapper included: gradlew, gradlew.bat, gradle-wrapper.jar, Gradle 8.7).
-3. Run on a phone/emulator, or Build > Build APK(s).
+2. If `gradle/wrapper/gradle-wrapper.jar` is missing (GitHub connector cannot push binary), restore it first: `base64 -d gradle/wrapper/gradle-wrapper.jar.b64 > gradle/wrapper/gradle-wrapper.jar` (Windows: certutil -decode). Android Studio can also regenerate the wrapper.
+3. Let Gradle sync (first sync downloads dependencies; complete wrapper included: gradlew, gradlew.bat, gradle-wrapper.jar, Gradle 8.7).
+4. Run on a phone/emulator, or Build > Build APK(s).
 
 Versions (known-compatible set): AGP 8.5.2, Kotlin 2.0.20, KSP 2.0.20-1.0.25,
 Compose BOM 2024.09.00, Room 2.6.1. JDK 17. No image/PDF library is used;

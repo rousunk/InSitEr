@@ -1,12 +1,16 @@
 # InSitEr
 
-![InSitEr logo](logo/InSitEr%20Logo%20Final%20Square.png)
+![InSitEr logo](logo/logo.svg)
 
-> Logo note: the final square logo above (`logo/InSitEr Logo Final Square.png`) is the one logo for app, blog, website, and documents. Use this same logo everywhere; do not use different-colour versions.
+> Logo note: the final square logo above (`logo/logo.svg`, vector of the final square logo) is the one logo for app, blog, website, and documents. Use this same logo everywhere; do not use different-colour versions.
 
 **InSitEr** is a simple, light, fast, offline Android app to keep site-wise and member-wise records in one place: site photos, crack photos with history, concrete pour and cube test records, due reminders, remarks, and PDF reports.
 
 Made for site/building/room owners, schools, contractors, site and structural engineers, auditors, and testers — one simple app, no login, records stay on the phone. In the app the top word is **Site** (Add Site, My Sites, Sites, Site Photo), with hierarchy **Site > Building/Floor > Element/Member** everywhere.
+
+![InSitEr final home](design/screenshots/figma-home-final.svg)
+
+![InSitEr design screens](design/screenshots/home-carousel.svg)
 
 **Learn / blog:** https://insiterapp.blogspot.com
 
