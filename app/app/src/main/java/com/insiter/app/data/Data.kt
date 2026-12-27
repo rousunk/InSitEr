@@ -210,6 +210,13 @@ interface InSitErDao {
     @Insert suspend fun insertMember(m: Member): Long
     @Update suspend fun updateMember(m: Member)
     @Delete suspend fun deleteMember(m: Member)
+    // Orphan guard: deleting a member must not leave dangling memberId refs.
+    @Query("UPDATE photo_records SET memberId = NULL WHERE memberId = :memberId")
+    suspend fun clearPhotoMember(memberId: Long)
+    @Query("UPDATE crack_records SET memberId = NULL WHERE memberId = :memberId")
+    suspend fun clearCrackMember(memberId: Long)
+    @Query("UPDATE pours SET memberId = NULL WHERE memberId = :memberId")
+    suspend fun clearPourMember(memberId: Long)
 
     @Query("SELECT * FROM photo_records ORDER BY date DESC")
     fun photos(): Flow<List<PhotoRecord>>

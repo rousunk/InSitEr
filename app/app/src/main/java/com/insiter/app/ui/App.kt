@@ -1,6 +1,7 @@
 package com.insiter.app.ui
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -275,6 +276,18 @@ fun InSitErApp(vm: AppViewModel) {
     }
     val showBack = showSettings || showLearn || showCalculator ||
         crackId != null || pourId != null || buildingId != null
+    fun goBack() {
+        when {
+            showLearn -> showLearn = false
+            showCalculator -> showCalculator = false
+            crackId != null -> crackId = null
+            pourId != null -> pourId = null
+            showSettings -> showSettings = false
+            buildingId != null -> buildingId = null
+            tab != Tab.HOME -> tab = Tab.HOME
+        }
+    }
+    BackHandler(enabled = showBack || tab != Tab.HOME) { goBack() }
 
     CompositionLocalProvider(LocalStrings provides strings) {
     Scaffold(
@@ -283,16 +296,7 @@ fun InSitErApp(vm: AppViewModel) {
                 title = { Text(title, fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     if (showBack) {
-                        IconButton(onClick = {
-                            when {
-                                showLearn -> showLearn = false
-                                showCalculator -> showCalculator = false
-                                crackId != null -> crackId = null
-                                pourId != null -> pourId = null
-                                showSettings -> showSettings = false
-                                else -> buildingId = null
-                            }
-                        }) {
+                        IconButton(onClick = { goBack() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
                         }
                     }
@@ -572,7 +576,7 @@ fun ConfirmDeleteDialog(what: String, onDismiss: () -> Unit, onConfirm: () -> Un
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("${strings.delete}: $what?") },
-        text = { Text("This cannot be undone.") },
+        text = { Text(strings.cannotUndo) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(strings.delete) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } }
     )
@@ -1265,13 +1269,12 @@ fun DueScreen(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Cube tests, crack re-checks and your reminders. " +
-                    "Open a cube test to enter results.",
+strings.dueNote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
             if (dues.isEmpty()) {
-                EmptyText("Nothing due. Add a pour, crack re-check or reminder.")
+                EmptyText(strings.nothingDue)
             }
         }
         items(dues) { due ->
@@ -1330,7 +1333,9 @@ fun ReportsScreen(data: AppData) {
         if (busy) return
         busy = true
         scope.launch {
-            val output = withContext(Dispatchers.IO) { produce() }
+            val output = try {
+                withContext(Dispatchers.IO) { produce() }
+            } catch (e: Exception) { null }
             busy = false
             if (output == null) {
                 Toast.makeText(context, strings.failedTryAgain, Toast.LENGTH_LONG).show()
@@ -1426,7 +1431,7 @@ fun ReportsScreen(data: AppData) {
                                         data.progressNotes.filter { it.buildingId == site.id },
                                         preparedBy, quality
                                     )
-                                    OutputFile(file, "application/pdf", strings.sitePdfReport)
+                                    file?.let { OutputFile(it, "application/pdf", strings.sitePdfReport) }
                                 }
                             },
                             enabled = !busy,
@@ -1454,12 +1459,16 @@ fun ReportsScreen(data: AppData) {
                                         )
                                     }
                                     busy = false
-                                    lastOutput = OutputFile(
-                                        file, "application/pdf", strings.sitePdfReport
-                                    )
-                                    shareFile(
-                                        context, file, "application/pdf", strings.share
-                                    )
+                                    if (file == null) {
+                                        Toast.makeText(context, strings.failedTryAgain, Toast.LENGTH_LONG).show()
+                                    } else {
+                                        lastOutput = OutputFile(
+                                            file, "application/pdf", strings.sitePdfReport
+                                        )
+                                        shareFile(
+                                            context, file, "application/pdf", strings.share
+                                        )
+                                    }
                                 }
                             },
                             enabled = !busy,
@@ -1730,7 +1739,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
             onDismissRequest = { confirmDemo = false },
             title = { Text(strings.loadDemoData) },
             text = {
-                Text("A clearly labelled demo site will be added. You can delete it later.")
+                Text(strings.demoNote)
             },
             confirmButton = {
                 TextButton(onClick = { vm.loadDemoData(); confirmDemo = false }) {
@@ -1746,7 +1755,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmImport = null },
             title = { Text(strings.importBackup) },
-            text = { Text("Current data on this phone will be replaced by the backup.") },
+            text = { Text(strings.importReplaceNote) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmImport = null
@@ -2147,6 +2156,7 @@ val SERIOUS_SIGNS = listOf(
 
 @Composable
 fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord) {
+    val strings = LocalStrings.current
     var editOpen by remember { mutableStateOf(false) }
     var deleteOpen by remember { mutableStateOf(false) }
     var updateNote by remember { mutableStateOf("") }
@@ -2165,17 +2175,17 @@ fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord) {
             )
             Spacer(Modifier.height(8.dp))
             if (crack.closePhotoPath.isNotBlank()) {
-                Text("Close photo", fontWeight = FontWeight.SemiBold)
+                Text(strings.closePhoto, fontWeight = FontWeight.SemiBold)
                 PhotoThumb(crack.closePhotoPath, Modifier.fillMaxWidth().height(220.dp))
                 Spacer(Modifier.height(8.dp))
             }
             if (crack.widePhotoPath.isNotBlank()) {
-                Text("Wide photo", fontWeight = FontWeight.SemiBold)
+                Text(strings.widePhoto, fontWeight = FontWeight.SemiBold)
                 PhotoThumb(crack.widePhotoPath, Modifier.fillMaxWidth().height(220.dp))
                 Spacer(Modifier.height(8.dp))
             }
-            Text("Measured width: ${crack.widthMm?.let { "$it mm" } ?: "not measured"}")
-            Text("Repeat check: ${formatDate(crack.repeatDate)}" +
+            Text("${strings.measuredWidth}: ${crack.widthMm?.let { "$it mm" } ?: strings.notMeasured}")
+            Text("${strings.repeatCheck}: ${formatDate(crack.repeatDate)}" +
                 if (crack.done) " (done)" else "")
             if (crack.seriousSigns.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
@@ -2188,24 +2198,24 @@ fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord) {
                     color = BrandOrange
                 )
             }
-            if (crack.note.isNotBlank()) Text("Note: ${crack.note}")
+            if (crack.note.isNotBlank()) Text("${strings.notes}: ${crack.note}")
             if (crack.engineerRemark.isNotBlank()) {
-                Text("Engineer remark: ${crack.engineerRemark}")
+                Text("${strings.engineerRemark}: ${crack.engineerRemark}")
             }
             Spacer(Modifier.height(8.dp))
             Row {
-                OutlinedButton(onClick = { editOpen = true }) { Text("Edit") }
+                OutlinedButton(onClick = { editOpen = true }) { Text(strings.edit) }
                 Spacer(Modifier.width(8.dp))
                 if (!crack.done) {
                     OutlinedButton(onClick = { vm.saveCrack(crack.copy(done = true)) }) {
-                        Text("Mark Done")
+                        Text(strings.markDone)
                     }
                     Spacer(Modifier.width(8.dp))
                 }
-                OutlinedButton(onClick = { deleteOpen = true }) { Text("Delete") }
+                OutlinedButton(onClick = { deleteOpen = true }) { Text(strings.delete) }
             }
 
-            SectionTitle("History Timeline")
+            SectionTitle(strings.historyTimeline)
             Text("Add an update when you check this crack again.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FormField("Update note", updateNote) { updateNote = it }
             FormField("Width now (mm, optional)", updateWidth) { updateWidth = it }
@@ -2215,15 +2225,15 @@ fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord) {
                     vm.addCrackUpdate(
                         CrackUpdate(
                             crackId = crack.id, date = startOfToday(),
-                            note = updateNote, widthMm = updateWidth.toDoubleOrNull(),
+                            note = updateNote, widthMm = updateWidth.toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() },
                             photoPath = updatePhoto
                         )
                     )
                     updateNote = ""; updateWidth = ""; updatePhoto = ""
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Add Update") }
-            if (updates.isEmpty()) EmptyText("No updates yet.")
+            ) { Text(strings.addUpdate) }
+            if (updates.isEmpty()) EmptyText(strings.noUpdates)
         }
         items(updates) { update ->
             Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -2271,6 +2281,7 @@ fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord) {
 
 @Composable
 fun PourDetailScreen(vm: AppViewModel, data: AppData, pour: Pour) {
+    val strings = LocalStrings.current
     var deleteOpen by remember { mutableStateOf(false) }
     var editOpen by remember { mutableStateOf(false) }
     val samples = data.samples.filter { it.pourId == pour.id }.sortedBy { it.plannedAgeDays }
@@ -2279,20 +2290,20 @@ fun PourDetailScreen(vm: AppViewModel, data: AppData, pour: Pour) {
         item {
             Text(pour.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                "Grade ${pour.grade} | Cast ${formatDate(pour.castingDate)}",
+                "${strings.gradeLabel} ${pour.grade} | ${strings.castLabel} ${formatDate(pour.castingDate)}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (pour.membersText.isNotBlank()) Text("Members: ${pour.membersText}")
-            if (pour.notes.isNotBlank()) Text("Notes: ${pour.notes}")
+            if (pour.membersText.isNotBlank()) Text("${strings.membersLabel}: ${pour.membersText}")
+            if (pour.notes.isNotBlank()) Text("${strings.notes}: ${pour.notes}")
             Spacer(Modifier.height(8.dp))
             Row {
-                OutlinedButton(onClick = { editOpen = true }) { Text("Edit") }
+                OutlinedButton(onClick = { editOpen = true }) { Text(strings.edit) }
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { deleteOpen = true }) { Text("Delete") }
+                OutlinedButton(onClick = { deleteOpen = true }) { Text(strings.delete) }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Enter each cube result in MPa. Average uses tested cubes only.",
+                strings.enterCubeNote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall
             )
         }
@@ -2303,25 +2314,30 @@ fun PourDetailScreen(vm: AppViewModel, data: AppData, pour: Pour) {
             Card(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        "${sample.label} - planned ${formatDate(sample.plannedDate)}",
+                        "${sample.label} - ${strings.plannedLabel} ${formatDate(sample.plannedDate)}",
                         fontWeight = FontWeight.Bold
                     )
                     specimens.forEach { specimen ->
                         SpecimenRow(vm, specimen)
                     }
-                    TextButton(onClick = {
-                        vm.addSpecimen(sample.id, "Cube ${specimens.size + 1}")
-                    }) { Text("Add Cube") }
+                    if (specimens.size < 6) {
+                        TextButton(onClick = {
+                            val next = (specimens.mapNotNull {
+                                it.label.removePrefix("Cube ").toIntOrNull()
+                            }.maxOrNull() ?: specimens.size) + 1
+                            vm.addSpecimen(sample.id, "Cube $next")
+                        }) { Text(strings.addCube) }
+                    }
                     Text(
-                        "Average of tested: " +
+                        "${strings.averageTested}: " +
                             (average?.let { String.format(Locale.ENGLISH, "%.2f MPa", it) } ?: "-")
                     )
                     if (Logic.isIncomplete(results)) {
-                        Text("Incomplete - some cubes not tested yet.", color = BrandOrange)
+                        Text(strings.incompleteCubes, color = BrandOrange)
                     }
-                    if (Logic.needsEngineerReview(average, pour.grade)) {
+                    if (!Logic.isIncomplete(results) && Logic.needsEngineerReview(average, pour.grade, sample.plannedAgeDays)) {
                         Text(
-                            "Needs engineer review: average is below grade ${pour.grade}.",
+                            "${strings.needsReview}: ${strings.averageTested} < ${pour.grade}.",
                             color = BrandOrange, fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -2352,39 +2368,51 @@ fun PourDetailScreen(vm: AppViewModel, data: AppData, pour: Pour) {
 
 @Composable
 fun SpecimenRow(vm: AppViewModel, specimen: Specimen) {
+    val strings = LocalStrings.current
+    val context = LocalContext.current
     var resultText by remember(specimen.id, specimen.resultMpa) {
         mutableStateOf(specimen.resultMpa?.toString() ?: "")
+    }
+    var dateText by remember(specimen.id, specimen.testedDate) {
+        mutableStateOf(dateInputText(specimen.testedDate ?: startOfToday()))
     }
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(specimen.label, modifier = Modifier.width(80.dp))
+        Text(specimen.label, modifier = Modifier.width(64.dp))
         OutlinedTextField(
             value = resultText, onValueChange = { resultText = it },
             label = { Text("MPa") }, singleLine = true,
             modifier = Modifier.weight(1f)
         )
+        Spacer(Modifier.width(6.dp))
+        OutlinedTextField(
+            value = dateText, onValueChange = { dateText = it },
+            label = { Text("yyyy-MM-dd") }, singleLine = true,
+            modifier = Modifier.weight(1.2f)
+        )
         IconButton(onClick = {
-            val value = resultText.toDoubleOrNull()
-            vm.saveSpecimen(
-                specimen.copy(
-                    resultMpa = value,
-                    testedDate = if (value != null) startOfToday() else null
+            val value = if (resultText.isBlank()) null else resultText.toDoubleOrNull()
+            val tested = parseDate(dateText)
+            when {
+                resultText.isNotBlank() && !Logic.isValidCubeResult(value) ->
+                    Toast.makeText(context, strings.invalidMpa, Toast.LENGTH_LONG).show()
+                value != null && tested == null ->
+                    Toast.makeText(context, strings.invalidMpa, Toast.LENGTH_LONG).show()
+                else -> vm.saveSpecimen(
+                    specimen.copy(
+                        resultMpa = value,
+                        testedDate = if (value != null) tested else null
+                    )
                 )
-            )
+            }
         }) {
-            Icon(Icons.Filled.Check, contentDescription = "Save result", tint = BrandBlue)
+            Icon(Icons.Filled.Check, contentDescription = strings.save, tint = BrandBlue)
         }
         IconButton(onClick = { vm.deleteSpecimen(specimen) }) {
-            Icon(Icons.Filled.Delete, contentDescription = "Delete cube")
+            Icon(Icons.Filled.Delete, contentDescription = strings.delete)
         }
-    }
-    specimen.testedDate?.let {
-        Text(
-            "Tested ${formatDate(it)}",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
@@ -2596,7 +2624,7 @@ fun CrackFormDialog(
                     buildingId = buildingId!!, memberId = memberId,
                     title = title.trim(), location = location.trim(),
                     closePhotoPath = closePath, widePhotoPath = widePath,
-                    date = date!!, widthMm = widthText.toDoubleOrNull(),
+                    date = date!!, widthMm = widthText.toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() },
                     seriousSigns = signs.joinToString(", "),
                     note = note.trim(), engineerRemark = remark.trim(),
                     repeatDate = repeatDate
@@ -2613,7 +2641,7 @@ fun CrackFormDialog(
         FormField("Date (yyyy-MM-dd)", dateText) { dateText = it }
         FormField("Measured width (mm, optional)", widthText) { widthText = it }
         Spacer(Modifier.height(8.dp))
-        Text("Serious signs checklist", fontWeight = FontWeight.Bold)
+        Text(LocalStrings.current.seriousSigns, fontWeight = FontWeight.Bold)
         Text(
             "Tick anything you see. This does not decide safety; " +
                 "it only helps an engineer review faster.",
@@ -2701,7 +2729,7 @@ fun PourEditDialog(pour: Pour, onDismiss: () -> Unit, onSave: (Pour) -> Unit) {
             "Grade", grade,
             listOf("M10", "M15", "M20", "M25", "M30", "M35", "M40")
         ) { grade = it }
-        Text("Casting date: ${formatDate(pour.castingDate)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${LocalStrings.current.castingDate}: ${formatDate(pour.castingDate)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         FormField("Members", membersText) { membersText = it }
         FormField("Notes", notes) { notes = it }
     }

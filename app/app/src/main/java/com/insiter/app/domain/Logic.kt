@@ -1,23 +1,30 @@
 package com.insiter.app.domain
 
+import java.util.Calendar
+
 /** Pure Kotlin logic, unit-tested in LogicTest. No Android dependencies. */
 object Logic {
     const val DAY_MS: Long = 86_400_000L
 
-    /** Average of tested specimens only. Null when nothing tested yet. */
+    /** A recorded cube strength must be a real, positive, plausible MPa value. */
+    fun isValidCubeResult(value: Double?): Boolean =
+        value != null && value.isFinite() && value > 0.0 && value <= 200.0
+
+    /** Average of valid tested specimens only. Null when nothing valid yet. */
     fun cubeAverage(results: List<Double?>): Double? {
-        val tested = results.filterNotNull()
+        val tested = results.filter { isValidCubeResult(it) }.filterNotNull()
         if (tested.isEmpty()) return null
         return tested.sum() / tested.size
     }
 
-    fun isIncomplete(results: List<Double?>): Boolean =
-        results.isEmpty() || results.any { it == null }
+    /** Standard sample is 3 specimens; fewer, missing or invalid = incomplete. */
+    fun isIncomplete(results: List<Double?>, expectedSpecimens: Int = 3): Boolean =
+        results.size < expectedSpecimens || results.any { !isValidCubeResult(it) }
 
     /** "M25" -> 25.0, "m20" -> 20.0, anything else -> null. */
     fun parseGradeMpa(grade: String): Double? {
         val digits = grade.trim().removePrefix("M").removePrefix("m").trim()
-        return digits.toDoubleOrNull()
+        return digits.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
     }
 
     /**
@@ -25,20 +32,43 @@ object Logic {
      * it only asks for an engineer review when the average of tested
      * specimens is below the nominal grade value.
      */
-    fun needsEngineerReview(average: Double?, grade: String): Boolean {
+    /**
+     * Age-aware review flag: 7-day cubes are normally about 65% of grade,
+     * 28-day about full grade (linear in between). Flag only, never pass/fail.
+     */
+    fun needsEngineerReview(average: Double?, grade: String, ageDays: Int = 28): Boolean {
         val gradeMpa = parseGradeMpa(grade) ?: return false
-        return average != null && average < gradeMpa
+        if (!isValidCubeResult(average)) return false
+        val ratio = when {
+            ageDays <= 7 -> 0.65
+            ageDays >= 28 -> 1.0
+            else -> 0.65 + (ageDays - 7) * (0.35 / 21.0)
+        }
+        return average!! < gradeMpa * ratio
     }
 
-    fun plannedDate(castingDateMs: Long, ageDays: Int): Long =
-        castingDateMs + ageDays * DAY_MS
+    /** Local calendar day start (timezone/DST safe, unlike epoch division). */
+    fun startOfLocalDay(ms: Long): Long {
+        val c = Calendar.getInstance()
+        c.timeInMillis = ms
+        c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0)
+        c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+        return c.timeInMillis
+    }
+
+    fun plannedDate(castingDateMs: Long, ageDays: Int): Long {
+        val c = Calendar.getInstance()
+        c.timeInMillis = startOfLocalDay(castingDateMs)
+        c.add(Calendar.DAY_OF_YEAR, ageDays)
+        return c.timeInMillis
+    }
 
     enum class DueStatus { OVERDUE, TODAY, UPCOMING, DONE }
 
     fun dueStatus(dueMs: Long, nowMs: Long, done: Boolean): DueStatus {
         if (done) return DueStatus.DONE
-        val dueDay = dueMs / DAY_MS
-        val today = nowMs / DAY_MS
+        val dueDay = startOfLocalDay(dueMs)
+        val today = startOfLocalDay(nowMs)
         return when {
             dueDay < today -> DueStatus.OVERDUE
             dueDay == today -> DueStatus.TODAY

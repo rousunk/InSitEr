@@ -18,7 +18,9 @@ class LogicTest {
     @Test fun incompleteWhenAnyUntested() {
         assertTrue(Logic.isIncomplete(listOf(25.0, null)))
         assertTrue(Logic.isIncomplete(emptyList()))
-        assertFalse(Logic.isIncomplete(listOf(25.0, 26.0)))
+        assertTrue(Logic.isIncomplete(listOf(25.0, 26.0))) // only 2 of 3 specimens
+        assertFalse(Logic.isIncomplete(listOf(25.0, 26.0, 27.0)))
+        assertTrue(Logic.isIncomplete(listOf(25.0, 0.0, 27.0)))
     }
 
     @Test fun gradeParsing() {
@@ -28,19 +30,25 @@ class LogicTest {
     }
 
     @Test fun lowAverageNeedsReviewOnly() {
-        assertTrue(Logic.needsEngineerReview(21.0, "M25"))
-        assertFalse(Logic.needsEngineerReview(27.0, "M25"))
-        assertFalse(Logic.needsEngineerReview(null, "M25"))
+        assertTrue(Logic.needsEngineerReview(21.0, "M25", 28))
+        assertFalse(Logic.needsEngineerReview(27.0, "M25", 28))
+        assertFalse(Logic.needsEngineerReview(null, "M25", 28))
+        // 7-day: ~65% of M25 = 16.25, so 17 is fine, 15 needs review.
+        assertFalse(Logic.needsEngineerReview(17.0, "M25", 7))
+        assertTrue(Logic.needsEngineerReview(15.0, "M25", 7))
+        assertFalse(Logic.isValidCubeResult(0.0))
+        assertFalse(Logic.isValidCubeResult(-5.0))
+        assertTrue(Logic.isValidCubeResult(25.0))
     }
 
     @Test fun plannedDates() {
-        val casting = 1_700_000_000_000L
-        assertEquals(casting + 7 * Logic.DAY_MS, Logic.plannedDate(casting, 7))
-        assertEquals(casting + 28 * Logic.DAY_MS, Logic.plannedDate(casting, 28))
+        val casting = Logic.startOfLocalDay(1_700_000_000_000L)
+        assertEquals(Logic.startOfLocalDay(casting + 7 * Logic.DAY_MS), Logic.plannedDate(casting, 7))
+        assertEquals(Logic.startOfLocalDay(casting + 28 * Logic.DAY_MS), Logic.plannedDate(casting, 28))
     }
 
     @Test fun dueStatusAndHealthCounts() {
-        val today = 100 * Logic.DAY_MS
+        val today = Logic.startOfLocalDay(System.currentTimeMillis())
         assertEquals(Logic.DueStatus.OVERDUE, Logic.dueStatus(today - Logic.DAY_MS, today, false))
         assertEquals(Logic.DueStatus.TODAY, Logic.dueStatus(today, today, false))
         assertEquals(Logic.DueStatus.UPCOMING, Logic.dueStatus(today + Logic.DAY_MS, today, false))

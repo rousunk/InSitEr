@@ -18,6 +18,8 @@ import com.insiter.app.data.Building
 import com.insiter.app.data.CrackRecord
 import com.insiter.app.data.CrackUpdate
 import com.insiter.app.data.InSitErDao
+import com.insiter.app.data.InSitErDatabase
+import androidx.room.withTransaction
 import com.insiter.app.data.Member
 import com.insiter.app.data.PhotoRecord
 import com.insiter.app.data.Pour
@@ -246,11 +248,29 @@ fun decodeSampledUri(context: Context, uri: Uri, maxDimension: Int): Bitmap? {
 }
 
 private fun writeJpeg(bitmap: Bitmap, file: File, quality: Int): Boolean = try {
-    file.outputStream().use { output ->
-        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)
+    val ok = file.outputStream().use { output ->
+        val compressed = bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)
+        output.flush()
+        compressed
     }
+    ok && file.length() > 0
 } catch (e: Exception) {
     false
+}
+
+/** Atomic replace: temp file in same dir, verify, then rename over target. */
+private fun atomicRename(temp: File, target: File): Boolean {
+    if (!temp.exists() || temp.length() == 0L) return false
+    val backup = File(target.parentFile, target.name + ".bak-" + UUID.randomUUID())
+    val hadTarget = target.exists()
+    if (hadTarget && !target.renameTo(backup)) return false
+    if (temp.renameTo(target)) {
+        backup.delete()
+        return true
+    }
+    // Roll back: original file restored, nothing lost.
+    if (hadTarget) backup.renameTo(target)
+    return false
 }
 
 /** Re-encode through JPEG so embedded PDF photos carry the chosen quality. */
@@ -279,21 +299,26 @@ private fun jpegRoundTrip(bitmap: Bitmap, quality: Int): Bitmap {
  * so a record is never silently lost.
  */
 fun copyPhotoToApp(context: Context, uri: Uri): String? {
-    val dest = File(photoDir(context), "${UUID.randomUUID()}.jpg")
+    val dir = photoDir(context)
+    val dest = File(dir, "${UUID.randomUUID()}.jpg")
+    val temp = File(dir, dest.name + ".tmp")
     val bitmap = decodeSampledUri(context, uri, MAX_PHOTO_DIMENSION)
     if (bitmap != null) {
-        val ok = writeJpeg(bitmap, dest, PHOTO_JPEG_QUALITY)
+        val ok = writeJpeg(bitmap, temp, PHOTO_JPEG_QUALITY)
         bitmap.recycle()
-        if (ok) return dest.absolutePath
-        dest.delete()
+        if (ok && atomicRename(temp, dest)) return dest.absolutePath
+        temp.delete(); dest.delete()
         return null
     }
     return try {
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            dest.outputStream().use { output -> input.copyTo(output) }
-        } ?: return null
-        dest.absolutePath
+        val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+            temp.outputStream().use { output -> input.copyTo(output) }
+            true
+        } ?: false
+        if (copied && atomicRename(temp, dest)) dest.absolutePath
+        else { temp.delete(); null }
     } catch (e: Exception) {
+        temp.delete()
         null
     }
 }
@@ -324,25 +349,19 @@ fun compressPhotoFileInPlace(
         }
     }
     val bitmap = decodeSampledFile(path, maxDimension) ?: return path
-    val temp = File(file.parentFile, "${file.name}.tmp.jpg")
+    val temp = File(file.parentFile, "${file.name}.tmp-${UUID.randomUUID()}.jpg")
     val ok = writeJpeg(bitmap, temp, quality)
     bitmap.recycle()
     if (!ok) {
         temp.delete()
         return path
     }
-    // Replace only when the compressed copy is actually smaller or the
-    // original was oversized; never grow a file in the name of compression.
-    if (temp.length() in 1 until file.length() || !onlyIfLarger) {
-        if (file.delete() && temp.renameTo(file)) return path
-        try {
-            temp.inputStream().use { input ->
-                file.outputStream().use { output -> input.copyTo(output) }
-            }
-        } catch (e: Exception) {
-            // Keep whatever is on disk; the record still points at this path.
-        }
-    }
+    // Verify temp decodes before touching original; replace atomically.
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(temp.absolutePath, bounds)
+    val valid = bounds.outWidth > 0 && bounds.outHeight > 0
+    val shouldReplace = valid && (temp.length() in 1 until file.length() || !onlyIfLarger)
+    if (shouldReplace) atomicRename(temp, file)
     temp.delete()
     return path
 }
@@ -406,7 +425,8 @@ fun formatFileSize(bytes: Long): String = when {
 }
 
 private fun timeStamp(): String =
-    SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ENGLISH).format(System.currentTimeMillis())
+    SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ENGLISH).format(System.currentTimeMillis()) +
+        "-" + UUID.randomUUID().toString().take(8)
 
 // ---------------- Site PDF report (text + compressed photos) ----------------
 
@@ -433,7 +453,7 @@ fun generateSitePdf(
     progressNotes: List<ProgressNote>,
     preparedBy: String,
     quality: PdfQuality = PdfQuality.BALANCED
-): File {
+): File? {
     val blocks = mutableListOf<PdfBlock>()
     fun h(text: String) = blocks.add(PdfBlock.Text(text, 18f))
     fun sub(text: String) = blocks.add(PdfBlock.Text(text, 14f))
@@ -481,7 +501,7 @@ fun generateSitePdf(
                 })
             body("  Average of tested: ${average?.let { String.format(Locale.ENGLISH, "%.2f MPa", it) } ?: "-"}" +
                 (if (Logic.isIncomplete(results)) " | Incomplete" else "") +
-                (if (Logic.needsEngineerReview(average, pour.grade)) " | Needs engineer review" else ""))
+                (if (Logic.needsEngineerReview(average, pour.grade, sample.plannedAgeDays)) " | Needs engineer review" else ""))
         }
     }
     blank()
@@ -591,11 +611,22 @@ fun generateSitePdf(
     val dir = File(context.filesDir, "reports").apply { mkdirs() }
     val safeName = site.name.replace(Regex("[^A-Za-z0-9 ]"), "").trim()
         .replace(" ", "-").ifBlank { "site" }
-    val file = File(dir, "InSitEr-Site-Report-$safeName.pdf")
-    file.outputStream().use { document.writeTo(it) }
-    document.close()
-    pruneGeneratedFiles(context)
-    return file
+    // Unique name every time: never overwrite an earlier report.
+    val file = File(dir, "InSitEr-Site-Report-$safeName-${timeStamp()}.pdf")
+    val temp = File(dir, file.name + ".tmp")
+    return try {
+        temp.outputStream().use { document.writeTo(it) }
+        if (atomicRename(temp, file)) {
+            pruneGeneratedFiles(context)
+            file
+        } else {
+            temp.delete(); null
+        }
+    } catch (e: Exception) {
+        temp.delete(); null
+    } finally {
+        document.close()
+    }
 }
 
 private fun wrapText(text: String, paint: Paint, maxWidth: Float): List<String> {
@@ -662,7 +693,9 @@ fun imagesToPdf(context: Context, uris: List<Uri>, quality: PdfQuality): File? {
         }
         val dir = File(context.filesDir, "pdf-tools").apply { mkdirs() }
         val file = File(dir, "InSitEr-Images-${timeStamp()}.pdf")
-        file.outputStream().use { document.writeTo(it) }
+        val temp = File(dir, file.name + ".tmp")
+        temp.outputStream().use { document.writeTo(it) }
+        if (!atomicRename(temp, file)) { temp.delete(); return null }
         pruneGeneratedFiles(context)
         return file
     } catch (e: Exception) {
@@ -761,7 +794,9 @@ fun compressPdf(context: Context, uri: Uri, quality: PdfQuality): File? {
         }
         val dir = File(context.filesDir, "pdf-tools").apply { mkdirs() }
         val file = File(dir, "InSitEr-Compressed-${timeStamp()}.pdf")
-        file.outputStream().use { document.writeTo(it) }
+        val temp = File(dir, file.name + ".tmp")
+        temp.outputStream().use { document.writeTo(it) }
+        if (!atomicRename(temp, file)) { temp.delete(); return null }
         pruneGeneratedFiles(context)
         return file
     } catch (e: Exception) {
@@ -885,8 +920,9 @@ suspend fun exportBackup(context: Context, dao: InSitErDao): File {
         crackUpdates.map { it.photoPath }).filter { it.isNotBlank() }.distinct()
 
     val dir = File(context.filesDir, "backups").apply { mkdirs() }
-    val file = File(dir, "InSitEr-Backup.zip")
-    ZipOutputStream(file.outputStream()).use { zip ->
+    val file = File(dir, "InSitEr-Backup-${timeStamp()}.zip")
+    val temp = File(dir, file.name + ".tmp")
+    ZipOutputStream(temp.outputStream()).use { zip ->
         zip.putNextEntry(ZipEntry("data.json"))
         zip.write(root.toString().toByteArray(Charsets.UTF_8))
         zip.closeEntry()
@@ -899,32 +935,65 @@ suspend fun exportBackup(context: Context, dao: InSitErDao): File {
             }
         }
     }
+    if (!atomicRename(temp, file)) { temp.delete(); throw IllegalStateException("Backup write failed") }
     return file
 }
 
-/** Replaces all local data with the backup contents. Returns true on success. */
+/**
+ * Import backup safely:
+ * 1) extract to staging only (existing data/photos untouched),
+ * 2) validate JSON, ids, references, dates, values and photo files,
+ * 3) copy photos under new unique names,
+ * 4) replace DB rows in ONE transaction.
+ * Any failure before step 4 leaves current data fully intact.
+ */
 suspend fun importBackup(context: Context, dao: InSitErDao, uri: Uri): Boolean {
-    return try {
+    val staging = File(context.cacheDir, "import-${UUID.randomUUID()}").apply { mkdirs() }
+    val copiedPhotos = mutableListOf<File>()
+    try {
         var jsonText: String? = null
-        val dir = photoDir(context)
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            ZipInputStream(input).use { zip ->
+        val stagedPhotos = mutableMapOf<String, File>()
+        var entryCount = 0
+        var totalBytes = 0L
+        val maxEntries = 5000
+        val maxTotalBytes = 500L * 1024 * 1024
+        val input = context.contentResolver.openInputStream(uri) ?: return false
+        input.use {
+            ZipInputStream(it).use { zip ->
                 var entry = zip.nextEntry
                 while (entry != null) {
+                    entryCount++
+                    if (entryCount > maxEntries) return false
+                    val name = entry.name.replace('\\', '/')
                     when {
-                        entry.name == "data.json" ->
-                            jsonText = zip.readBytes().toString(Charsets.UTF_8)
-                        entry.name.startsWith("photos/") -> {
-                            val name = File(entry.name).name
-                            if (name.isNotBlank()) {
-                                val target = File(dir, name)
-                                target.outputStream().use { zip.copyTo(it) }
-                                // Keep imported photos light too.
-                                compressPhotoFileInPlace(
-                                    target.absolutePath, onlyIfLarger = true
-                                )
-                            }
+                        name == "data.json" -> {
+                            if (jsonText != null) return false
+                            val bytes = zip.readBytes()
+                            totalBytes += bytes.size
+                            if (totalBytes > maxTotalBytes) return false
+                            jsonText = bytes.toString(Charsets.UTF_8)
                         }
+                        name.startsWith("photos/") && !entry.isDirectory -> {
+                            val base = File(name).name
+                            // Reject zip-slip / nested paths / duplicates.
+                            if (base.isBlank() || name != "photos/$base" ||
+                                stagedPhotos.containsKey(base)) return false
+                            val target = File(staging, base)
+                            target.outputStream().use { out ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    val read = zip.read(buffer)
+                                    if (read < 0) break
+                                    totalBytes += read
+                                    if (totalBytes > maxTotalBytes) return false
+                                    out.write(buffer, 0, read)
+                                }
+                            }
+                            if (target.length() == 0L) return false
+                            stagedPhotos[base] = target
+                        }
+                        entry.isDirectory -> Unit
+                        else -> return false // unknown entry: not our backup
                     }
                     zip.closeEntry()
                     entry = zip.nextEntry
@@ -932,12 +1001,14 @@ suspend fun importBackup(context: Context, dao: InSitErDao, uri: Uri): Boolean {
             }
         }
         val root = JSONObject(jsonText ?: return false)
+        if (root.optString("app") != "InSitEr") return false
+        val version = root.optInt("version", -1)
+        if (version !in 1..2) return false
 
         fun optLongOrNull(obj: JSONObject, key: String): Long? =
-            if (obj.isNull(key)) null else obj.optLong(key)
+            if (!obj.has(key) || obj.isNull(key)) null else obj.optLong(key)
         fun optDoubleOrNull(obj: JSONObject, key: String): Double? =
-            if (obj.isNull(key)) null else obj.optDouble(key)
-        // New backups: siteId. Old backups: buildingId. Accept both.
+            if (!obj.has(key) || obj.isNull(key)) null else obj.optDouble(key)
         fun siteIdOf(obj: JSONObject): Long =
             if (obj.has("siteId")) obj.optLong("siteId") else obj.optLong("buildingId")
         fun siteIdOrNull(obj: JSONObject): Long? = when {
@@ -945,18 +1016,33 @@ suspend fun importBackup(context: Context, dao: InSitErDao, uri: Uri): Boolean {
             obj.has("buildingId") && !obj.isNull("buildingId") -> obj.optLong("buildingId")
             else -> null
         }
-        fun photoPath(name: String): String =
-            if (name.isBlank()) "" else File(dir, name).absolutePath
         fun array(key: String): JSONArray = root.optJSONArray(key) ?: JSONArray()
+        fun validDate(ms: Long): Boolean = ms in 946684800000L..4102444800000L // 2000..2100
+        fun validIds(ids: List<Long>): Boolean =
+            ids.all { it > 0 } && ids.distinct().size == ids.size
+
+        // Photo names referenced must exist in staging; map to new unique files later.
+        val referencedPhotos = mutableSetOf<String>()
+        fun photoName(name: String): String {
+            if (name.isBlank()) return ""
+            val base = File(name).name
+            if (base != name) return "__invalid__"
+            referencedPhotos.add(base)
+            return base
+        }
 
         val sites = mutableListOf<Building>()
         val sitesArray = if (root.has("sites")) array("sites") else array("buildings")
         for (i in 0 until sitesArray.length()) {
             val o = sitesArray.getJSONObject(i)
+            if (o.optString("name").isBlank()) return false
             sites.add(Building(o.optLong("id"), o.optString("name"), o.optString("address"),
                 o.optString("type", "House"), o.optString("ownerName"), o.optString("notes"),
                 o.optLong("createdAt")))
         }
+        if (!validIds(sites.map { it.id })) return false
+        val siteIds = sites.map { it.id }.toSet()
+
         val members = mutableListOf<Member>()
         array("members").let { arr -> for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
@@ -964,30 +1050,52 @@ suspend fun importBackup(context: Context, dao: InSitErDao, uri: Uri): Boolean {
                 o.optString("type", "Room"), o.optString("floor"), o.optString("notes"),
                 o.optString("block")))
         } }
-        val photos = mutableListOf<PhotoRecord>()
+        if (!validIds(members.map { it.id }) ||
+            members.any { it.buildingId !in siteIds || it.name.isBlank() }) return false
+        val memberIds = members.map { it.id }.toSet()
+        fun memberOk(id: Long?): Boolean = id == null || id in memberIds
+
+        // Raw photo names first; paths assigned after validation.
+        data class RawPhoto(val id: Long, val siteId: Long, val memberId: Long?,
+                            val photo: String, val date: Long, val note: String)
+        val rawPhotos = mutableListOf<RawPhoto>()
         array("photos").let { arr -> for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            photos.add(PhotoRecord(o.optLong("id"), siteIdOf(o),
-                optLongOrNull(o, "memberId"), photoPath(o.optString("photo")),
+            rawPhotos.add(RawPhoto(o.optLong("id"), siteIdOf(o),
+                optLongOrNull(o, "memberId"), photoName(o.optString("photo")),
                 o.optLong("date"), o.optString("note")))
         } }
-        val cracks = mutableListOf<CrackRecord>()
+        if (!validIds(rawPhotos.map { it.id }) || rawPhotos.any {
+                it.siteId !in siteIds || !memberOk(it.memberId) || !validDate(it.date)
+            }) return false
+
+        data class RawCrack(val o: JSONObject, val close: String, val wide: String)
+        val rawCracks = mutableListOf<RawCrack>()
         array("cracks").let { arr -> for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            cracks.add(CrackRecord(o.optLong("id"), siteIdOf(o),
-                optLongOrNull(o, "memberId"), o.optString("title"), o.optString("location"),
-                photoPath(o.optString("closePhoto")), photoPath(o.optString("widePhoto")),
-                o.optLong("date"), optDoubleOrNull(o, "widthMm"), o.optString("seriousSigns"),
-                o.optString("note"), o.optString("engineerRemark"),
-                optLongOrNull(o, "repeatDate"), o.optBoolean("done")))
+            rawCracks.add(RawCrack(o, photoName(o.optString("closePhoto")),
+                photoName(o.optString("widePhoto"))))
         } }
-        val crackUpdates = mutableListOf<CrackUpdate>()
+        if (!validIds(rawCracks.map { it.o.optLong("id") }) || rawCracks.any {
+                val o = it.o
+                siteIdOf(o) !in siteIds || !memberOk(optLongOrNull(o, "memberId")) ||
+                    !validDate(o.optLong("date")) ||
+                    (optDoubleOrNull(o, "widthMm")?.let { w -> !(w > 0 && w.isFinite()) } == true) ||
+                    (optLongOrNull(o, "repeatDate")?.let { d -> !validDate(d) } == true)
+            }) return false
+        val crackIds = rawCracks.map { it.o.optLong("id") }.toSet()
+
+        data class RawUpdate(val o: JSONObject, val photo: String)
+        val rawUpdates = mutableListOf<RawUpdate>()
         array("crackUpdates").let { arr -> for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            crackUpdates.add(CrackUpdate(o.optLong("id"), o.optLong("crackId"),
-                o.optLong("date"), o.optString("note"), optDoubleOrNull(o, "widthMm"),
-                photoPath(o.optString("photo"))))
+            rawUpdates.add(RawUpdate(o, photoName(o.optString("photo"))))
         } }
+        if (!validIds(rawUpdates.map { it.o.optLong("id") }) || rawUpdates.any {
+                it.o.optLong("crackId") !in crackIds || !validDate(it.o.optLong("date")) ||
+                    (optDoubleOrNull(it.o, "widthMm")?.let { w -> !(w > 0 && w.isFinite()) } == true)
+            }) return false
+
         val pours = mutableListOf<Pour>()
         array("pours").let { arr -> for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
@@ -995,18 +1103,38 @@ suspend fun importBackup(context: Context, dao: InSitErDao, uri: Uri): Boolean {
                 o.optString("grade", "M25"), o.optLong("castingDate"),
                 o.optString("membersText"), optLongOrNull(o, "memberId"), o.optString("notes")))
         } }
+        if (!validIds(pours.map { it.id }) || pours.any {
+                it.buildingId !in siteIds || !memberOk(it.memberId) ||
+                    !validDate(it.castingDate) || Logic.parseGradeMpa(it.grade) == null
+            }) return false
+        val pourIds = pours.map { it.id }.toSet()
+
         val samples = mutableListOf<Sample>()
         array("samples").let { arr -> for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             samples.add(Sample(o.optLong("id"), o.optLong("pourId"), o.optString("label"),
                 o.optInt("plannedAgeDays"), o.optLong("plannedDate")))
         } }
+        if (!validIds(samples.map { it.id }) || samples.any {
+                it.pourId !in pourIds || it.plannedAgeDays !in 1..365 ||
+                    !validDate(it.plannedDate)
+            }) return false
+        val sampleIds = samples.map { it.id }.toSet()
+
         val specimens = mutableListOf<Specimen>()
         array("specimens").let { arr -> for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             specimens.add(Specimen(o.optLong("id"), o.optLong("sampleId"), o.optString("label"),
                 optDoubleOrNull(o, "resultMpa"), optLongOrNull(o, "testedDate")))
         } }
+        if (!validIds(specimens.map { it.id }) || specimens.any {
+                it.sampleId !in sampleIds ||
+                    (it.resultMpa != null && !Logic.isValidCubeResult(it.resultMpa)) ||
+                    (it.testedDate?.let { d -> !validDate(d) } == true)
+            }) return false
+        // Specimen count per sample must be sane.
+        if (specimens.groupBy { it.sampleId }.values.any { it.size > 20 }) return false
+
         val reminders = mutableListOf<Reminder>()
         array("reminders").let { arr -> for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
@@ -1014,24 +1142,72 @@ suspend fun importBackup(context: Context, dao: InSitErDao, uri: Uri): Boolean {
                 o.optString("title"), o.optLong("date"), o.optString("note"),
                 o.optBoolean("done")))
         } }
+        if (!validIds(reminders.map { it.id }) || reminders.any {
+                (it.buildingId != null && it.buildingId !in siteIds) || !validDate(it.date)
+            }) return false
+
         val progressNotes = mutableListOf<ProgressNote>()
         array("progressNotes").let { arr -> for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             progressNotes.add(ProgressNote(o.optLong("id"), siteIdOf(o),
                 o.optLong("date"), o.optString("note")))
         } }
+        if (!validIds(progressNotes.map { it.id }) || progressNotes.any {
+                it.buildingId !in siteIds || !validDate(it.date)
+            }) return false
 
-        // Clear children first, then insert parents first (foreign keys).
-        dao.clearReminders(); dao.clearProgressNotes()
-        dao.clearSpecimens(); dao.clearSamples(); dao.clearPours()
-        dao.clearCrackUpdates(); dao.clearCracks(); dao.clearPhotos(); dao.clearMembers()
-        dao.clearBuildings()
-        dao.insertBuildings(sites); dao.insertMembers(members); dao.insertPhotos(photos)
-        dao.insertCracks(cracks); dao.insertCrackUpdates(crackUpdates); dao.insertPours(pours)
-        dao.insertSamples(samples); dao.insertSpecimens(specimens); dao.insertReminders(reminders)
-        dao.insertProgressNotes(progressNotes)
-        true
+        if (referencedPhotos.contains("__invalid__")) return false
+        if (!stagedPhotos.keys.containsAll(referencedPhotos)) return false
+
+        // Copy photos under NEW unique names: existing photos never overwritten.
+        val dir = photoDir(context)
+        val finalPath = mutableMapOf<String, String>()
+        for (name in referencedPhotos) {
+            val staged = stagedPhotos.getValue(name)
+            val dest = File(dir, "${UUID.randomUUID()}.jpg")
+            val temp = File(dir, dest.name + ".tmp")
+            staged.inputStream().use { inp -> temp.outputStream().use { inp.copyTo(it) } }
+            if (!atomicRename(temp, dest)) { temp.delete(); return false }
+            copiedPhotos.add(dest)
+            compressPhotoFileInPlace(dest.absolutePath, onlyIfLarger = true)
+            finalPath[name] = dest.absolutePath
+        }
+        fun pathOf(name: String): String = if (name.isBlank()) "" else finalPath.getValue(name)
+
+        val photos = rawPhotos.map {
+            PhotoRecord(it.id, it.siteId, it.memberId, pathOf(it.photo), it.date, it.note)
+        }
+        val cracks = rawCracks.map { raw ->
+            val o = raw.o
+            CrackRecord(o.optLong("id"), siteIdOf(o), optLongOrNull(o, "memberId"),
+                o.optString("title"), o.optString("location"),
+                pathOf(raw.close), pathOf(raw.wide), o.optLong("date"),
+                optDoubleOrNull(o, "widthMm"), o.optString("seriousSigns"),
+                o.optString("note"), o.optString("engineerRemark"),
+                optLongOrNull(o, "repeatDate"), o.optBoolean("done"))
+        }
+        val crackUpdates = rawUpdates.map { raw ->
+            val o = raw.o
+            CrackUpdate(o.optLong("id"), o.optLong("crackId"), o.optLong("date"),
+                o.optString("note"), optDoubleOrNull(o, "widthMm"), pathOf(raw.photo))
+        }
+
+        // ONE transaction: all-or-nothing replace.
+        InSitErDatabase.get(context).withTransaction {
+            dao.clearReminders(); dao.clearProgressNotes()
+            dao.clearSpecimens(); dao.clearSamples(); dao.clearPours()
+            dao.clearCrackUpdates(); dao.clearCracks(); dao.clearPhotos(); dao.clearMembers()
+            dao.clearBuildings()
+            dao.insertBuildings(sites); dao.insertMembers(members); dao.insertPhotos(photos)
+            dao.insertCracks(cracks); dao.insertCrackUpdates(crackUpdates); dao.insertPours(pours)
+            dao.insertSamples(samples); dao.insertSpecimens(specimens); dao.insertReminders(reminders)
+            dao.insertProgressNotes(progressNotes)
+        }
+        return true
     } catch (e: Exception) {
-        false
+        copiedPhotos.forEach { it.delete() }
+        return false
+    } finally {
+        staging.deleteRecursively()
     }
 }

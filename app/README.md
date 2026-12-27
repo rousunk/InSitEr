@@ -15,8 +15,7 @@ working; backup files now write `sites`/`siteId` and import still accepts old
 ## Open and build
 
 1. Open this folder (`insiter/app`) in Android Studio.
-2. Let Gradle sync (first sync downloads dependencies; wrapper properties point to Gradle 8.7).
-   If Android Studio asks to create the Gradle wrapper, accept.
+2. Let Gradle sync (first sync downloads dependencies; complete wrapper included: gradlew, gradlew.bat, gradle-wrapper.jar, Gradle 8.7).
 3. Run on a phone/emulator, or Build > Build APK(s).
 
 Versions (known-compatible set): AGP 8.5.2, Kotlin 2.0.20, KSP 2.0.20-1.0.25,
@@ -97,3 +96,7 @@ login/cloud sync, notifications scheduling.
 - `app/src/test/java/com/insiter/app/LogicTest.kt` - unit tests for Logic
 
 Run unit tests with `./gradlew testDebugUnitTest` (after wrapper creation).
+
+## Pre-APK fixes (28 Dec 2026)
+
+Backup import validates in staging and replaces data in one transaction (invalid backup leaves current data intact); pour creation and member deletion are transactional with orphan guard; photo/PDF/backup writes are atomic with unique filenames; due/planned dates use local calendar; cube MPa must be positive with tested date, 3-specimen completeness and age-aware (7 vs 28 day) review flag; Hindi main screens, system Back handler.

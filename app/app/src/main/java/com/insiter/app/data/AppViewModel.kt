@@ -12,9 +12,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import androidx.room.withTransaction
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
-    val dao: InSitErDao = InSitErDatabase.get(app).dao()
+    private val db: InSitErDatabase = InSitErDatabase.get(app)
+    val dao: InSitErDao = db.dao()
 
     // Language + theme: persisted in SharedPreferences, applied instantly.
     private val _language = MutableStateFlow(AppSettings.loadLanguage(app))
@@ -54,7 +56,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveMember(m: Member) = viewModelScope.launch {
         if (m.id == 0L) dao.insertMember(m) else dao.updateMember(m)
     }
-    fun deleteMember(m: Member) = viewModelScope.launch { dao.deleteMember(m) }
+    fun deleteMember(m: Member) = viewModelScope.launch {
+        db.withTransaction {
+            dao.clearPhotoMember(m.id); dao.clearCrackMember(m.id)
+            dao.clearPourMember(m.id); dao.deleteMember(m)
+        }
+    }
 
     fun addPhoto(p: PhotoRecord) = viewModelScope.launch { dao.insertPhoto(p) }
     fun deletePhoto(p: PhotoRecord) = viewModelScope.launch { dao.deletePhoto(p) }
@@ -68,6 +75,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Creates a pour plus 7-day and 28-day samples, 3 specimens each. */
     fun addPourWithSamples(pour: Pour) = viewModelScope.launch {
+        db.withTransaction {
         val pourId = dao.insertPour(pour)
         for (age in listOf(7, 28)) {
             val sampleId = dao.insertSample(
@@ -82,13 +90,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 dao.insertSpecimen(Specimen(sampleId = sampleId, label = "Cube $i"))
             }
         }
+        }
     }
     fun savePour(p: Pour) = viewModelScope.launch { dao.updatePour(p) }
     fun deletePour(p: Pour) = viewModelScope.launch { dao.deletePour(p) }
     fun addSpecimen(sampleId: Long, label: String) = viewModelScope.launch {
         dao.insertSpecimen(Specimen(sampleId = sampleId, label = label))
     }
-    fun saveSpecimen(s: Specimen) = viewModelScope.launch { dao.updateSpecimen(s) }
+    fun saveSpecimen(s: Specimen) = viewModelScope.launch {
+        // Guard: never store zero/negative/implausible MPa.
+        if (s.resultMpa == null || Logic.isValidCubeResult(s.resultMpa)) dao.updateSpecimen(s)
+    }
     fun deleteSpecimen(s: Specimen) = viewModelScope.launch { dao.deleteSpecimen(s) }
 
     fun addProgressNote(n: ProgressNote) = viewModelScope.launch { dao.insertProgressNote(n) }
@@ -101,7 +113,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Clearly-labelled demo data for presentation. Safe to delete afterwards. */
     fun loadDemoData() = viewModelScope.launch {
-        val today = System.currentTimeMillis()
+        val today = Logic.startOfLocalDay(System.currentTimeMillis())
         val buildingId = dao.insertBuilding(
             Building(
                 name = "Demo Site (sample data)",
@@ -121,12 +133,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             CrackRecord(
                 buildingId = buildingId, memberId = memberId,
                 title = "Demo crack near window", location = "Room 101, east wall",
-                date = today - 14 * Logic.DAY_MS, widthMm = 0.3,
+                date = Logic.plannedDate(today, -14), widthMm = 0.3,
                 seriousSigns = "Crack is growing",
                 note = "Demo record.", repeatDate = today
             )
         )
-        val casting = today - 28 * Logic.DAY_MS
+        val casting = Logic.plannedDate(today, -28)
         val pourId = dao.insertPour(
             Pour(
                 buildingId = buildingId, title = "Demo slab pour", grade = "M25",

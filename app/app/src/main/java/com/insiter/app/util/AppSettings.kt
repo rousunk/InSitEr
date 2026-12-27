@@ -188,6 +188,33 @@ class UiStrings(private val map: Map<String, String>) {
     val floor get() = s("floor")
     val buildingFloorNotSet get() = s("building_floor_not_set")
     val hierarchyNote get() = s("hierarchy_note")
+    val cannotUndo get() = s("cannot_undo")
+    val nothingDue get() = s("nothing_due")
+    val dueNote get() = s("due_note")
+    val markDone get() = s("mark_done")
+    val closePhoto get() = s("close_photo")
+    val widePhoto get() = s("wide_photo")
+    val measuredWidth get() = s("measured_width")
+    val notMeasured get() = s("not_measured")
+    val repeatCheck get() = s("repeat_check")
+    val engineerRemark get() = s("engineer_remark")
+    val historyTimeline get() = s("history_timeline")
+    val addUpdate get() = s("add_update")
+    val noUpdates get() = s("no_updates")
+    val addCube get() = s("add_cube")
+    val incompleteCubes get() = s("incomplete_cubes")
+    val needsReview get() = s("needs_review")
+    val averageTested get() = s("average_tested")
+    val invalidMpa get() = s("invalid_mpa")
+    val demoNote get() = s("demo_note")
+    val importReplaceNote get() = s("import_replace_note")
+    val seriousSigns get() = s("serious_signs")
+    val castingDate get() = s("casting_date")
+    val membersLabel get() = s("members_label")
+    val gradeLabel get() = s("grade_label")
+    val castLabel get() = s("cast_label")
+    val plannedLabel get() = s("planned_label")
+    val enterCubeNote get() = s("enter_cube_note")
 }
 
 fun uiStrings(language: AppLanguage): UiStrings =
@@ -328,7 +355,34 @@ private val ENGLISH_STRINGS: Map<String, String> = mapOf(
     "building_block" to "Building / Block (e.g. Main Building)",
     "floor" to "Floor (e.g. Ground)",
     "building_floor_not_set" to "Building / Floor not set",
-    "hierarchy_note" to "Site > Building / Floor > Element / Member"
+    "hierarchy_note" to "Site > Building / Floor > Element / Member",
+    "cannot_undo" to "This cannot be undone.",
+    "nothing_due" to "Nothing due. Add a pour, crack re-check or reminder.",
+    "due_note" to "Cube tests, crack re-checks and your reminders. Open a cube test to enter results.",
+    "mark_done" to "Mark Done",
+    "close_photo" to "Close photo",
+    "wide_photo" to "Wide photo",
+    "measured_width" to "Measured width",
+    "not_measured" to "not measured",
+    "repeat_check" to "Repeat check",
+    "engineer_remark" to "Engineer remark",
+    "history_timeline" to "History Timeline",
+    "add_update" to "Add Update",
+    "no_updates" to "No updates yet.",
+    "add_cube" to "Add Cube",
+    "incomplete_cubes" to "Incomplete - some cubes not tested yet (3 needed).",
+    "needs_review" to "Needs engineer review",
+    "average_tested" to "Average of tested",
+    "invalid_mpa" to "Enter a valid result above 0 MPa (max 200).",
+    "demo_note" to "A clearly labelled demo site will be added. You can delete it later.",
+    "import_replace_note" to "Current data on this phone will be replaced by the backup. Invalid backup will not change current data.",
+    "serious_signs" to "Serious signs checklist",
+    "casting_date" to "Casting date",
+    "members_label" to "Members",
+    "grade_label" to "Grade",
+    "cast_label" to "Cast",
+    "planned_label" to "planned",
+    "enter_cube_note" to "Enter each cube result in MPa. Average uses tested cubes only."
 )
 
 private val HINDI_STRINGS: Map<String, String> = mapOf(
@@ -466,5 +520,32 @@ private val HINDI_STRINGS: Map<String, String> = mapOf(
     "building_block" to "बिल्डिंग / ब्लॉक (जैसे Main Building)",
     "floor" to "फ्लोर (जैसे Ground)",
     "building_floor_not_set" to "बिल्डिंग / फ्लोर नहीं लिखा",
-    "hierarchy_note" to "साइट > बिल्डिंग / फ्लोर > एलिमेंट / मेंबर"
+    "hierarchy_note" to "साइट > बिल्डिंग / फ्लोर > एलिमेंट / मेंबर",
+    "cannot_undo" to "यह वापस नहीं होगा।",
+    "nothing_due" to "कुछ बाकी नहीं है। पोर, दरार दोबारा जाँच या रिमाइंडर जोड़ें।",
+    "due_note" to "क्यूब टेस्ट, दरार दोबारा जाँच और आपके रिमाइंडर। रिज़ल्ट डालने के लिए क्यूब टेस्ट खोलें।",
+    "mark_done" to "हो गया लिखें",
+    "close_photo" to "पास की फोटो",
+    "wide_photo" to "दूर की फोटो",
+    "measured_width" to "नापी चौड़ाई",
+    "not_measured" to "नापी नहीं",
+    "repeat_check" to "दोबारा जाँच",
+    "engineer_remark" to "इंजीनियर की टिप्पणी",
+    "history_timeline" to "पुराना रिकॉर्ड",
+    "add_update" to "अपडेट जोड़ें",
+    "no_updates" to "अभी कोई अपडेट नहीं है।",
+    "add_cube" to "क्यूब जोड़ें",
+    "incomplete_cubes" to "अधूरा है - कुछ क्यूब टेस्ट नहीं हुए (3 चाहिए)।",
+    "needs_review" to "इंजीनियर जाँच जरूरी",
+    "average_tested" to "टेस्ट हुए क्यूब का औसत",
+    "invalid_mpa" to "0 से ऊपर सही रिज़ल्ट डालें MPa में (अधिकतम 200)।",
+    "demo_note" to "स्पष्ट लिखा डेमो साइट जुड़ेगा। बाद में हटा सकते हैं।",
+    "import_replace_note" to "फोन का मौजूदा डेटा बैकअप से बदल जाएगा। गलत बैकअप से मौजूदा डेटा नहीं बदलेगा।",
+    "serious_signs" to "गंभीर संकेत सूची",
+    "casting_date" to "कास्टिंग तारीख",
+    "members_label" to "मेंबर",
+    "grade_label" to "ग्रेड",
+    "cast_label" to "कास्ट",
+    "planned_label" to "तय तारीख",
+    "enter_cube_note" to "हर क्यूब का रिज़ल्ट MPa में डालें। औसत सिर्फ टेस्ट हुए क्यूब का होगा।"
 )
