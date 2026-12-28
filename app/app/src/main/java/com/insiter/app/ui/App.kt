@@ -386,9 +386,9 @@ fun InSitErApp(vm: AppViewModel) {
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             key(refreshKey) {
             when {
-                showScanner -> ReportsScreen(data)
+                showScanner -> ReportsScreen(data) { showScanner = false }
                 showLearn -> LearnScreen()
-                showCalculator -> CalculatorScreen()
+                showCalculator -> CalculatorScreen { showCalculator = false }
                 showSettings -> SettingsScreen(
                     vm,
                     onOpenLearn = { showSettings = false; showLearn = true }
@@ -396,12 +396,12 @@ fun InSitErApp(vm: AppViewModel) {
                 crackId != null -> {
                     val crack = data.cracks.firstOrNull { it.id == crackId }
                     if (crack == null) crackId = null
-                    else CrackDetailScreen(vm, data, crack)
+                    else CrackDetailScreen(vm, data, crack) { crackId = null }
                 }
                 pourId != null -> {
                     val pour = data.pours.firstOrNull { it.id == pourId }
                     if (pour == null) pourId = null
-                    else PourDetailScreen(vm, data, pour)
+                    else PourDetailScreen(vm, data, pour) { pourId = null }
                 }
                 buildingId != null -> {
                     val building = data.buildings.firstOrNull { it.id == buildingId }
@@ -414,7 +414,8 @@ fun InSitErApp(vm: AppViewModel) {
                         onAddPour = { pourFormBuildingId = building.id },
                         onOpenCrack = { crackId = it },
                         onOpenPour = { pourId = it },
-                        onOpenReports = { showScanner = true }
+                        onOpenReports = { showScanner = true },
+                        onBack = { buildingId = null }
                     )
                 }
                 tab == Tab.HOME -> HomeScreen(
@@ -603,15 +604,45 @@ fun PhotoField(label: String, path: String, onPath: (String) -> Unit) {
 }
 
 @Composable
-fun ConfirmDeleteDialog(what: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun ConfirmDeleteDialog(
+    what: String, onDismiss: () -> Unit, onConfirm: () -> Unit,
+    permanent: Boolean = false
+) {
     val strings = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${strings.delete}: $what?") },
-        text = { Text(strings.cannotUndo) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(strings.delete) } },
+        title = { Text(trText("Are you sure you want to delete this?",
+            "क्या आप सच में इसे हटाना चाहते हैं?")) },
+        text = {
+            Text(
+                (if (what.isNotBlank()) "$what\n\n" else "") +
+                if (permanent) trText(
+                    "This will be deleted permanently and cannot be restored.",
+                    "यह हमेशा के लिए हट जाएगा और वापस नहीं आएगा।")
+                else trText(
+                    "It will go to the Recycle Bin in Settings. You can restore it within 30 days.",
+                    "यह सेटिंग्स के रीसायकल बिन में जाएगा। आप इसे 30 दिन के अंदर वापस ला सकते हैं।")
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(trText("Yes, delete", "हाँ, हटाएँ"), color = BrandOrange)
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } }
     )
+}
+
+@Composable
+fun BackButtonRow(onBack: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text(trText("Back", "वापस"))
+        }
+    }
+    Spacer(Modifier.height(10.dp))
 }
 
 // ---------------- Home ----------------
@@ -1663,12 +1694,13 @@ fun IsCodesScreen() {
 // ---------------- Calculator (simple, offline, estimate only) ----------------
 
 @Composable
-fun CalculatorScreen() {
+fun CalculatorScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("insiter_calc", android.content.Context.MODE_PRIVATE) }
     var expr by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("0") }
     var showHistory by remember { mutableStateOf(false) }
+    var confirmClearHist by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(prefs.getString("history","")?.split("\n")?.filter{it.isNotBlank()} ?: emptyList()) }
     fun eval(e:String): Double? {
         val m = Regex("""^\s*(-?\d+(?:\.\d+)?)\s*([+\-x*/])\s*(-?\d+(?:\.\d+)?)\s*$""").find(e) ?: return null
@@ -1685,6 +1717,7 @@ fun CalculatorScreen() {
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        BackButtonRow(onBack)
         Row(verticalAlignment=Alignment.CenterVertically){ Column(Modifier.weight(1f)){ Text("Calculator",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold); Text("Simple calculator",color=MaterialTheme.colorScheme.onSurfaceVariant) }
             IconButton(onClick={showHistory=!showHistory}){ Icon(Icons.Filled.Schedule,contentDescription="History") } }
         Spacer(Modifier.height(12.dp))
@@ -1696,8 +1729,19 @@ fun CalculatorScreen() {
                 colors=ButtonDefaults.buttonColors(containerColor=if(k=="=") BrandOrange else MaterialTheme.colorScheme.surfaceVariant,contentColor=if(k=="=") Color.White else MaterialTheme.colorScheme.onSurface)){Text(k,fontWeight=FontWeight.Bold)} } } }
         if(showHistory){ Spacer(Modifier.height(16.dp)); SectionTitle("History"); Text("Recent 12 calculations, saved only on this phone.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(history.isEmpty()) EmptyText("No calculation yet.") else history.forEach{ Text(it,Modifier.padding(vertical=6.dp)) }
-            TextButton(onClick={history=emptyList();prefs.edit().remove("history").apply()}){Text("Clear all")} }
+            TextButton(onClick={confirmClearHist=true}){Text(trText("Clear all","सभी हटाएँ"))} }
         Spacer(Modifier.height(12.dp)); Text("Unit conversion coming soon: m-ft, mm-inch, kg-lb.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (confirmClearHist) {
+        ConfirmDeleteDialog(
+            trText("Calculation history", "गणना हिस्ट्री"),
+            onDismiss = { confirmClearHist = false },
+            onConfirm = {
+                history = emptyList(); prefs.edit().remove("history").apply()
+                confirmClearHist = false
+            },
+            permanent = true
+        )
     }
 }
 
@@ -1783,6 +1827,7 @@ fun DueScreen(
     onOpenPour: (Long) -> Unit
 ) {
     val strings = LocalStrings.current
+    var deleteReminder by remember { mutableStateOf<com.insiter.app.data.Reminder?>(null) }
     val dues = buildDueItems(data)
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         item {
@@ -1829,8 +1874,7 @@ strings.dueNote,
                 }
                 if (due.kind == DueKind.REMINDER) {
                     IconButton(onClick = {
-                        data.reminders.firstOrNull { it.id == due.refId }
-                            ?.let { vm.deleteReminder(it) }
+                        deleteReminder = data.reminders.firstOrNull { it.id == due.refId }
                     }) {
                         Icon(Icons.Filled.Delete, contentDescription = "Delete reminder")
                     }
@@ -1838,12 +1882,17 @@ strings.dueNote,
             }
         }
     }
+    deleteReminder?.let { r ->
+        ConfirmDeleteDialog(r.title,
+            onDismiss = { deleteReminder = null },
+            onConfirm = { vm.deleteReminder(r); deleteReminder = null })
+    }
 }
 
 // ---------------- Reports and PDF tools ----------------
 
 @Composable
-fun ReportsScreen(data: AppData) {
+fun ReportsScreen(data: AppData, onBack: () -> Unit = {}) {
     val strings = LocalStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1899,6 +1948,7 @@ fun ReportsScreen(data: AppData) {
     }
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item { BackButtonRow(onBack) }
         item {
             SectionTitle(strings.sitePdfReport)
             Text(
@@ -2103,6 +2153,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
     var confirmImport by remember { mutableStateOf<android.net.Uri?>(null) }
     var legalPage by remember { mutableStateOf<String?>(null) }
     var showAbout by remember { mutableStateOf(false) }
+    var showBin by remember { mutableStateOf(false) }
     var legalFromAbout by remember { mutableStateOf(false) }
     var dataSize by remember { mutableStateOf<Long?>(null) }
 
@@ -2124,11 +2175,16 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
         }
     }
 
-    BackHandler(enabled = showAbout || legalPage != null) {
+    BackHandler(enabled = showAbout || showBin || legalPage != null) {
         when {
             legalPage != null -> { legalPage = null; if (legalFromAbout) { showAbout = true; legalFromAbout = false } }
+            showBin -> showBin = false
             showAbout -> showAbout = false
         }
+    }
+    if (showBin) {
+        RecycleBinScreen(vm) { showBin = false }
+        return
     }
     if (showAbout) {
         AboutAppScreen(
@@ -2196,6 +2252,27 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
                 }
             )
         }
+
+        Spacer(Modifier.height(16.dp))
+        SectionTitle(trText("🗑️ Recycle Bin", "🗑️ रीसायकल बिन"))
+        val binCount = vm.binBuildings.collectAsState().value.size +
+            vm.binMembers.collectAsState().value.size +
+            vm.binPhotos.collectAsState().value.size +
+            vm.binCracks.collectAsState().value.size +
+            vm.binPours.collectAsState().value.size +
+            vm.binNotes.collectAsState().value.size +
+            vm.binReminders.collectAsState().value.size
+        Text(
+            trText("Deleted items stay here for 30 days. Restore them or delete them permanently.",
+                "हटाई गई चीजें यहाँ 30 दिन रहती हैं। उन्हें वापस लाएँ या हमेशा के लिए हटाएँ।"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = { showBin = true },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)
+        ) { Text(trText("🗑️ Recycle Bin", "🗑️ रीसायकल बिन") + "  ($binCount)") }
 
         Spacer(Modifier.height(16.dp))
         SectionTitle(strings.backup)
@@ -2336,6 +2413,114 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
     }
 }
 
+
+@Composable
+fun RecycleBinScreen(vm: AppViewModel, onBack: () -> Unit) {
+    val buildings = vm.binBuildings.collectAsState().value
+    val members = vm.binMembers.collectAsState().value
+    val photos = vm.binPhotos.collectAsState().value
+    val cracks = vm.binCracks.collectAsState().value
+    val pours = vm.binPours.collectAsState().value
+    val notes = vm.binNotes.collectAsState().value
+    val reminders = vm.binReminders.collectAsState().value
+    var confirmClear by remember { mutableStateOf(false) }
+    var confirmPerm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    val total = buildings.size + members.size + photos.size + cracks.size +
+        pours.size + notes.size + reminders.size
+
+    @Composable
+    fun BinRow(icon: String, name: String, type: String, deletedAt: Long?,
+               onRestore: () -> Unit, onPerm: () -> Unit) {
+        val daysLeft = deletedAt?.let {
+            maxOf(0L, 30L - (System.currentTimeMillis() - it) / 86400000L)
+        } ?: 30L
+        Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            shape = RoundedCornerShape(14.dp)) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text("$icon $name", fontWeight = FontWeight.Bold)
+                Text(
+                    type + " · " + trText("Deleted on", "हटाया गया") + " " +
+                        formatDate(deletedAt) + " · " + daysLeft + " " +
+                        trText("days left", "दिन बाकी"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(Modifier.height(8.dp))
+                Row {
+                    Button(onClick = onRestore, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
+                        Text(trText("Restore", "वापस लाएँ"))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(onClick = onPerm, modifier = Modifier.weight(1f)) {
+                        Text("🗑 " + trText("Delete permanently", "हमेशा के लिए हटाएँ"))
+                    }
+                }
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        BackButtonRow(onBack)
+        SectionTitle(trText("🗑️ Recycle Bin", "🗑️ रीसायकल बिन"))
+        if (total == 0) {
+            EmptyText(trText("Recycle Bin is empty.", "रीसायकल बिन खाली है।"))
+        } else {
+            Button(
+                onClick = { confirmClear = true },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)
+            ) { Text("🗑 " + trText("Clear / Delete All", "सभी साफ़ करें / हटाएँ")) }
+            Spacer(Modifier.height(10.dp))
+            buildings.forEach { b -> BinRow("🏢", b.name,
+                trText("Site", "साइट"), b.deletedAt,
+                { vm.restoreBuilding(b) }, { confirmPerm = b.name to { vm.permDeleteBuilding(b) } }) }
+            cracks.forEach { c -> BinRow("📷", c.title,
+                trText("Crack photo", "क्रैक फ़ोटो"), c.deletedAt,
+                { vm.restoreCrack(c) }, { confirmPerm = c.title to { vm.permDeleteCrack(c) } }) }
+            notes.forEach { n -> BinRow("📝", n.note.take(60),
+                trText("Note / Task", "नोट / कार्य"), n.deletedAt,
+                { vm.restoreNote(n) }, { confirmPerm = n.note.take(60) to { vm.permDeleteNote(n) } }) }
+            photos.forEach { ph -> BinRow("🖼️",
+                trText("Site image", "साइट छवि") + " · " + formatDate(ph.date),
+                trText("Site image", "साइट छवि"), ph.deletedAt,
+                { vm.restorePhoto(ph) }, { confirmPerm = ph.photoPath to { vm.permDeletePhoto(ph) } }) }
+            members.forEach { m -> BinRow("🧱", m.name,
+                trText("Element / Member", "एलिमेंट / मेंबर"), m.deletedAt,
+                { vm.restoreMember(m) }, { confirmPerm = m.name to { vm.permDeleteMember(m) } }) }
+            pours.forEach { pu -> BinRow("🧪", pu.title,
+                trText("Concrete pour", "कंक्रीट डालना"), pu.deletedAt,
+                { vm.restorePour(pu) }, { confirmPerm = pu.title to { vm.permDeletePour(pu) } }) }
+            reminders.forEach { r -> BinRow("⏰", r.title,
+                trText("Reminder", "रिमाइंडर"), r.deletedAt,
+                { vm.restoreReminder(r) }, { confirmPerm = r.title to { vm.permDeleteReminder(r) } }) }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            trText("Note: Recycle Bin will be automatically cleared every 30 days.",
+                "नोट: रीसायकल बिन हर 30 दिन में अपने-आप साफ़ हो जाएगा।"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
+    if (confirmClear) {
+        ConfirmDeleteDialog(
+            trText("All items in the Recycle Bin will be deleted permanently and cannot be restored.",
+                "रीसायकल बिन की सभी चीजें हमेशा के लिए हट जाएँगी और वापस नहीं आएँगी।"),
+            onDismiss = { confirmClear = false },
+            onConfirm = { vm.clearBin(); confirmClear = false },
+            permanent = true
+        )
+    }
+    confirmPerm?.let { (name, action) ->
+        ConfirmDeleteDialog(
+            name,
+            onDismiss = { confirmPerm = null },
+            onConfirm = { action(); confirmPerm = null },
+            permanent = true
+        )
+    }
+}
 
 @Composable
 fun AboutAppScreen(versionName: String, onBack: () -> Unit, onOpenTerms: () -> Unit) {
@@ -2562,7 +2747,8 @@ fun SiteDetailScreen(
     onAddPour: () -> Unit,
     onOpenCrack: (Long) -> Unit,
     onOpenPour: (Long) -> Unit,
-    onOpenReports: () -> Unit
+    onOpenReports: () -> Unit,
+    onBack: () -> Unit = {}
 ) {
     val strings = LocalStrings.current
     var memberFormTarget by remember { mutableStateOf<Member?>(null) }
@@ -2590,6 +2776,7 @@ fun SiteDetailScreen(
     }.toSortedMap()
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item { BackButtonRow(onBack) }
         item {
             Text(
                 building.name, style = MaterialTheme.typography.headlineSmall,
@@ -2905,10 +3092,11 @@ val SERIOUS_SIGNS = listOf(
 )
 
 @Composable
-fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord) {
+fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord, onBack: () -> Unit = {}) {
     val strings = LocalStrings.current
     var editOpen by remember { mutableStateOf(false) }
     var deleteOpen by remember { mutableStateOf(false) }
+    var deleteUpdate by remember { mutableStateOf<com.insiter.app.data.CrackUpdate?>(null) }
     var updateNote by remember { mutableStateOf("") }
     var updateWidth by remember { mutableStateOf("") }
     var updatePhoto by remember { mutableStateOf("") }
@@ -2916,6 +3104,7 @@ fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord) {
     val memberName = data.members.firstOrNull { it.id == crack.memberId }?.name ?: ""
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item { BackButtonRow(onBack) }
         item {
             Text(crack.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
@@ -2993,7 +3182,7 @@ fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord) {
                             formatDate(update.date), fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = { vm.deleteCrackUpdate(update) }) {
+                        IconButton(onClick = { deleteUpdate = update }) {
                             Icon(Icons.Filled.Delete, contentDescription = "Delete update")
                         }
                     }
@@ -3018,6 +3207,14 @@ fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord) {
             onSave = { vm.saveCrack(it); editOpen = false }
         )
     }
+    deleteUpdate?.let { u ->
+        ConfirmDeleteDialog(
+            formatDate(u.date),
+            onDismiss = { deleteUpdate = null },
+            onConfirm = { vm.deleteCrackUpdate(u); deleteUpdate = null },
+            permanent = true
+        )
+    }
     if (deleteOpen) {
         ConfirmDeleteDialog(
             "this crack record",
@@ -3030,13 +3227,14 @@ fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord) {
 // ---------------- Pour detail ----------------
 
 @Composable
-fun PourDetailScreen(vm: AppViewModel, data: AppData, pour: Pour) {
+fun PourDetailScreen(vm: AppViewModel, data: AppData, pour: Pour, onBack: () -> Unit = {}) {
     val strings = LocalStrings.current
     var deleteOpen by remember { mutableStateOf(false) }
     var editOpen by remember { mutableStateOf(false) }
     val samples = data.samples.filter { it.pourId == pour.id }.sortedBy { it.plannedAgeDays }
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item { BackButtonRow(onBack) }
         item {
             Text(pour.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
@@ -3120,6 +3318,7 @@ fun PourDetailScreen(vm: AppViewModel, data: AppData, pour: Pour) {
 fun SpecimenRow(vm: AppViewModel, specimen: Specimen) {
     val strings = LocalStrings.current
     val context = LocalContext.current
+    var deleteOpen by remember { mutableStateOf(false) }
     var resultText by remember(specimen.id, specimen.resultMpa) {
         mutableStateOf(specimen.resultMpa?.toString() ?: "")
     }
@@ -3160,9 +3359,17 @@ fun SpecimenRow(vm: AppViewModel, specimen: Specimen) {
         }) {
             Icon(Icons.Filled.Check, contentDescription = strings.save, tint = BrandBlue)
         }
-        IconButton(onClick = { vm.deleteSpecimen(specimen) }) {
+        IconButton(onClick = { deleteOpen = true }) {
             Icon(Icons.Filled.Delete, contentDescription = strings.delete)
         }
+    }
+    if (deleteOpen) {
+        ConfirmDeleteDialog(
+            specimen.label,
+            onDismiss = { deleteOpen = false },
+            onConfirm = { vm.deleteSpecimen(specimen); deleteOpen = false },
+            permanent = true
+        )
     }
 }
 

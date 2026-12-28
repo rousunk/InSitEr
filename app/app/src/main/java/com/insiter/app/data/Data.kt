@@ -33,7 +33,9 @@ data class Building(
     val notes: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val mapsUrl: String = "",
-    val photoPath: String = ""
+    val photoPath: String = "",
+    /** Recycle Bin: non-null = deleted, auto-purged after 30 days. */
+    val deletedAt: Long? = null
 )
 
 /** A structural member or a room, e.g. "Column C1", "Beam B2", "Room 101". */
@@ -53,7 +55,8 @@ data class Member(
     val floor: String = "",
     val notes: String = "",
     /** Building / block inside the site, e.g. "Main Building". Hierarchy: Site > Building/Floor > Element/Member. */
-    @ColumnInfo(defaultValue = "") val block: String = ""
+    @ColumnInfo(defaultValue = "") val block: String = "",
+    val deletedAt: Long? = null
 )
 
 @Entity(
@@ -70,7 +73,8 @@ data class PhotoRecord(
     val memberId: Long? = null,
     val photoPath: String,
     val date: Long,
-    val note: String = ""
+    val note: String = "",
+    val deletedAt: Long? = null
 )
 
 @Entity(
@@ -96,7 +100,8 @@ data class CrackRecord(
     val note: String = "",
     val engineerRemark: String = "",
     val repeatDate: Long? = null,
-    val done: Boolean = false
+    val done: Boolean = false,
+    val deletedAt: Long? = null
 )
 
 /** One entry in a crack's history timeline. */
@@ -135,7 +140,8 @@ data class Pour(
     /** Free text, e.g. "Slab S1, Beam B2". memberId optionally links one member. */
     val membersText: String = "",
     val memberId: Long? = null,
-    val notes: String = ""
+    val notes: String = "",
+    val deletedAt: Long? = null
 )
 
 /** A cube sample planned for one test age (7 days, 28 days, ...). */
@@ -185,7 +191,8 @@ data class ProgressNote(
     val buildingId: Long,
     val date: Long,
     val note: String,
-    val done: Boolean = false
+    val done: Boolean = false,
+    val deletedAt: Long? = null
 )
 
 @Entity(tableName = "reminders", indices = [Index("buildingId")])
@@ -195,20 +202,21 @@ data class Reminder(
     val title: String,
     val date: Long,
     val note: String = "",
-    val done: Boolean = false
+    val done: Boolean = false,
+    val deletedAt: Long? = null
 )
 
 // ---------- DAO ----------
 
 @Dao
 interface InSitErDao {
-    @Query("SELECT * FROM buildings ORDER BY name")
+    @Query("SELECT * FROM buildings WHERE deletedAt IS NULL ORDER BY name")
     fun buildings(): Flow<List<Building>>
     @Insert suspend fun insertBuilding(b: Building): Long
     @Update suspend fun updateBuilding(b: Building)
     @Delete suspend fun deleteBuilding(b: Building)
 
-    @Query("SELECT * FROM members ORDER BY buildingId, name")
+    @Query("SELECT * FROM members WHERE deletedAt IS NULL ORDER BY buildingId, name")
     fun members(): Flow<List<Member>>
     @Insert suspend fun insertMember(m: Member): Long
     @Update suspend fun updateMember(m: Member)
@@ -221,12 +229,12 @@ interface InSitErDao {
     @Query("UPDATE pours SET memberId = NULL WHERE memberId = :memberId")
     suspend fun clearPourMember(memberId: Long)
 
-    @Query("SELECT * FROM photo_records ORDER BY date DESC")
+    @Query("SELECT * FROM photo_records WHERE deletedAt IS NULL ORDER BY date DESC")
     fun photos(): Flow<List<PhotoRecord>>
     @Insert suspend fun insertPhoto(p: PhotoRecord): Long
     @Delete suspend fun deletePhoto(p: PhotoRecord)
 
-    @Query("SELECT * FROM crack_records ORDER BY date DESC")
+    @Query("SELECT * FROM crack_records WHERE deletedAt IS NULL ORDER BY date DESC")
     fun cracks(): Flow<List<CrackRecord>>
     @Insert suspend fun insertCrack(c: CrackRecord): Long
     @Update suspend fun updateCrack(c: CrackRecord)
@@ -237,7 +245,7 @@ interface InSitErDao {
     @Insert suspend fun insertCrackUpdate(u: CrackUpdate): Long
     @Delete suspend fun deleteCrackUpdate(u: CrackUpdate)
 
-    @Query("SELECT * FROM pours ORDER BY castingDate DESC")
+    @Query("SELECT * FROM pours WHERE deletedAt IS NULL ORDER BY castingDate DESC")
     fun pours(): Flow<List<Pour>>
     @Insert suspend fun insertPour(p: Pour): Long
     @Update suspend fun updatePour(p: Pour)
@@ -254,17 +262,60 @@ interface InSitErDao {
     @Update suspend fun updateSpecimen(s: Specimen)
     @Delete suspend fun deleteSpecimen(s: Specimen)
 
-    @Query("SELECT * FROM progress_notes ORDER BY date DESC")
+    @Query("SELECT * FROM progress_notes WHERE deletedAt IS NULL ORDER BY date DESC")
     fun progressNotes(): Flow<List<ProgressNote>>
     @Insert suspend fun insertProgressNote(n: ProgressNote): Long
     @Update suspend fun updateProgressNote(n: ProgressNote)
     @Delete suspend fun deleteProgressNote(n: ProgressNote)
 
-    @Query("SELECT * FROM reminders ORDER BY date")
+    @Query("SELECT * FROM reminders WHERE deletedAt IS NULL ORDER BY date")
     fun reminders(): Flow<List<Reminder>>
     @Insert suspend fun insertReminder(r: Reminder): Long
     @Update suspend fun updateReminder(r: Reminder)
     @Delete suspend fun deleteReminder(r: Reminder)
+
+    // Recycle Bin (soft-deleted rows, purged after 30 days).
+    @Query("SELECT * FROM buildings WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun binBuildings(): Flow<List<Building>>
+    @Query("SELECT * FROM members WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun binMembers(): Flow<List<Member>>
+    @Query("SELECT * FROM photo_records WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun binPhotos(): Flow<List<PhotoRecord>>
+    @Query("SELECT * FROM crack_records WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun binCracks(): Flow<List<CrackRecord>>
+    @Query("SELECT * FROM pours WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun binPours(): Flow<List<Pour>>
+    @Query("SELECT * FROM progress_notes WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun binNotes(): Flow<List<ProgressNote>>
+    @Query("SELECT * FROM reminders WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun binReminders(): Flow<List<Reminder>>
+    @Update suspend fun updatePhoto(p: PhotoRecord)
+    @Query("DELETE FROM buildings WHERE deletedAt IS NOT NULL AND deletedAt < :cut")
+    suspend fun purgeBuildings(cut: Long)
+    @Query("DELETE FROM members WHERE deletedAt IS NOT NULL AND deletedAt < :cut")
+    suspend fun purgeMembers(cut: Long)
+    @Query("DELETE FROM photo_records WHERE deletedAt IS NOT NULL AND deletedAt < :cut")
+    suspend fun purgePhotos(cut: Long)
+    @Query("DELETE FROM crack_records WHERE deletedAt IS NOT NULL AND deletedAt < :cut")
+    suspend fun purgeCracks(cut: Long)
+    @Query("DELETE FROM pours WHERE deletedAt IS NOT NULL AND deletedAt < :cut")
+    suspend fun purgePours(cut: Long)
+    @Query("DELETE FROM progress_notes WHERE deletedAt IS NOT NULL AND deletedAt < :cut")
+    suspend fun purgeNotes(cut: Long)
+    @Query("DELETE FROM reminders WHERE deletedAt IS NOT NULL AND deletedAt < :cut")
+    suspend fun purgeReminders(cut: Long)
+    @Query("SELECT * FROM crack_records WHERE deletedAt IS NOT NULL") suspend fun binCracksOnce(): List<CrackRecord>
+    @Query("SELECT * FROM photo_records WHERE deletedAt IS NOT NULL") suspend fun binPhotosOnce(): List<PhotoRecord>
+    @Query("SELECT * FROM progress_notes WHERE deletedAt IS NOT NULL") suspend fun binNotesOnce(): List<ProgressNote>
+    @Query("SELECT * FROM members WHERE deletedAt IS NOT NULL") suspend fun binMembersOnce(): List<Member>
+    @Query("SELECT * FROM pours WHERE deletedAt IS NOT NULL") suspend fun binPoursOnce(): List<Pour>
+    @Query("DELETE FROM buildings WHERE deletedAt IS NOT NULL") suspend fun clearBinBuildings()
+    @Query("DELETE FROM members WHERE deletedAt IS NOT NULL") suspend fun clearBinMembers()
+    @Query("DELETE FROM photo_records WHERE deletedAt IS NOT NULL") suspend fun clearBinPhotos()
+    @Query("DELETE FROM crack_records WHERE deletedAt IS NOT NULL") suspend fun clearBinCracks()
+    @Query("DELETE FROM pours WHERE deletedAt IS NOT NULL") suspend fun clearBinPours()
+    @Query("DELETE FROM progress_notes WHERE deletedAt IS NOT NULL") suspend fun clearBinNotes()
+    @Query("DELETE FROM reminders WHERE deletedAt IS NOT NULL") suspend fun clearBinReminders()
 
     // Backup export / import (one-shot reads, replace-all writes).
     @Query("SELECT * FROM buildings") suspend fun allBuildings(): List<Building>
@@ -307,7 +358,7 @@ interface InSitErDao {
         CrackUpdate::class, Pour::class, Sample::class, Specimen::class, Reminder::class,
         ProgressNote::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class InSitErDatabase : RoomDatabase() {
@@ -321,7 +372,7 @@ abstract class InSitErDatabase : RoomDatabase() {
                     context.applicationContext,
                     InSitErDatabase::class.java,
                     "insiter.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
             }
     }
 }
@@ -366,5 +417,15 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
 val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `progress_notes` ADD COLUMN `done` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/** v5 -> v6: Recycle Bin soft-delete column on deletable tables. */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        for (t in listOf("buildings", "members", "photo_records", "crack_records",
+            "pours", "progress_notes", "reminders")) {
+            db.execSQL("ALTER TABLE `$t` ADD COLUMN `deletedAt` INTEGER")
+        }
     }
 }

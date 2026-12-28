@@ -48,28 +48,91 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val reminders = FlowList(dao.reminders())
     val progressNotes = FlowList(dao.progressNotes())
 
+    // Recycle Bin: soft-deleted items, auto-purged after 30 days on app open.
+    val binBuildings = FlowList(dao.binBuildings())
+    val binMembers = FlowList(dao.binMembers())
+    val binPhotos = FlowList(dao.binPhotos())
+    val binCracks = FlowList(dao.binCracks())
+    val binPours = FlowList(dao.binPours())
+    val binNotes = FlowList(dao.binNotes())
+    val binReminders = FlowList(dao.binReminders())
+
+    init { purgeBin() }
+    fun purgeBin() = viewModelScope.launch {
+        val cut = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
+        dao.purgeNotes(cut); dao.purgePhotos(cut); dao.purgeCracks(cut)
+        dao.purgePours(cut); dao.purgeMembers(cut); dao.purgeReminders(cut)
+        dao.purgeBuildings(cut)
+    }
+    fun clearBin() = viewModelScope.launch {
+        dao.clearBinNotes(); dao.clearBinPhotos(); dao.clearBinCracks()
+        dao.clearBinPours(); dao.clearBinMembers(); dao.clearBinReminders()
+        dao.clearBinBuildings()
+    }
+    // Restore / permanent delete from Recycle Bin.
+    fun restoreBuilding(b: Building) = viewModelScope.launch {
+        val ts = b.deletedAt
+        dao.updateBuilding(b.copy(deletedAt = null))
+        // Children deleted together with the site come back with it.
+        dao.binCracksOnce().filter { it.buildingId == b.id && it.deletedAt == ts }
+            .forEach { dao.updateCrack(it.copy(deletedAt = null)) }
+        dao.binPhotosOnce().filter { it.buildingId == b.id && it.deletedAt == ts }
+            .forEach { dao.updatePhoto(it.copy(deletedAt = null)) }
+        dao.binNotesOnce().filter { it.buildingId == b.id && it.deletedAt == ts }
+            .forEach { dao.updateProgressNote(it.copy(deletedAt = null)) }
+        dao.binMembersOnce().filter { it.buildingId == b.id && it.deletedAt == ts }
+            .forEach { dao.updateMember(it.copy(deletedAt = null)) }
+        dao.binPoursOnce().filter { it.buildingId == b.id && it.deletedAt == ts }
+            .forEach { dao.updatePour(it.copy(deletedAt = null)) }
+    }
+    fun permDeleteBuilding(b: Building) = viewModelScope.launch { dao.deleteBuilding(b) }
+    fun restoreMember(m: Member) = viewModelScope.launch { dao.updateMember(m.copy(deletedAt = null)) }
+    fun permDeleteMember(m: Member) = viewModelScope.launch { dao.deleteMember(m) }
+    fun restorePhoto(p: PhotoRecord) = viewModelScope.launch { dao.updatePhoto(p.copy(deletedAt = null)) }
+    fun permDeletePhoto(p: PhotoRecord) = viewModelScope.launch { dao.deletePhoto(p) }
+    fun restoreCrack(c: CrackRecord) = viewModelScope.launch { dao.updateCrack(c.copy(deletedAt = null)) }
+    fun permDeleteCrack(c: CrackRecord) = viewModelScope.launch { dao.deleteCrack(c) }
+    fun restorePour(p: Pour) = viewModelScope.launch { dao.updatePour(p.copy(deletedAt = null)) }
+    fun permDeletePour(p: Pour) = viewModelScope.launch { dao.deletePour(p) }
+    fun restoreNote(n: ProgressNote) = viewModelScope.launch { dao.updateProgressNote(n.copy(deletedAt = null)) }
+    fun permDeleteNote(n: ProgressNote) = viewModelScope.launch { dao.deleteProgressNote(n) }
+    fun restoreReminder(r: Reminder) = viewModelScope.launch { dao.updateReminder(r.copy(deletedAt = null)) }
+    fun permDeleteReminder(r: Reminder) = viewModelScope.launch { dao.deleteReminder(r) }
+
     fun saveBuilding(b: Building) = viewModelScope.launch {
         if (b.id == 0L) dao.insertBuilding(b) else dao.updateBuilding(b)
     }
-    fun deleteBuilding(b: Building) = viewModelScope.launch { dao.deleteBuilding(b) }
+    fun deleteBuilding(b: Building) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            dao.updateBuilding(b.copy(deletedAt = now))
+            dao.allCracks().filter { it.buildingId == b.id && it.deletedAt == null }
+                .forEach { dao.updateCrack(it.copy(deletedAt = now)) }
+            dao.allPhotos().filter { it.buildingId == b.id && it.deletedAt == null }
+                .forEach { dao.updatePhoto(it.copy(deletedAt = now)) }
+            dao.allProgressNotes().filter { it.buildingId == b.id && it.deletedAt == null }
+                .forEach { dao.updateProgressNote(it.copy(deletedAt = now)) }
+            dao.allMembers().filter { it.buildingId == b.id && it.deletedAt == null }
+                .forEach { dao.updateMember(it.copy(deletedAt = now)) }
+            dao.allPours().filter { it.buildingId == b.id && it.deletedAt == null }
+                .forEach { dao.updatePour(it.copy(deletedAt = now)) }
+        }
+    }
 
     fun saveMember(m: Member) = viewModelScope.launch {
         if (m.id == 0L) dao.insertMember(m) else dao.updateMember(m)
     }
     fun deleteMember(m: Member) = viewModelScope.launch {
-        db.withTransaction {
-            dao.clearPhotoMember(m.id); dao.clearCrackMember(m.id)
-            dao.clearPourMember(m.id); dao.deleteMember(m)
-        }
+        dao.updateMember(m.copy(deletedAt = System.currentTimeMillis()))
     }
 
     fun addPhoto(p: PhotoRecord) = viewModelScope.launch { dao.insertPhoto(p) }
-    fun deletePhoto(p: PhotoRecord) = viewModelScope.launch { dao.deletePhoto(p) }
+    fun deletePhoto(p: PhotoRecord) = viewModelScope.launch { dao.updatePhoto(p.copy(deletedAt = System.currentTimeMillis())) }
 
     fun saveCrack(c: CrackRecord) = viewModelScope.launch {
         if (c.id == 0L) dao.insertCrack(c) else dao.updateCrack(c)
     }
-    fun deleteCrack(c: CrackRecord) = viewModelScope.launch { dao.deleteCrack(c) }
+    fun deleteCrack(c: CrackRecord) = viewModelScope.launch { dao.updateCrack(c.copy(deletedAt = System.currentTimeMillis())) }
     fun addCrackUpdate(u: CrackUpdate) = viewModelScope.launch { dao.insertCrackUpdate(u) }
     fun deleteCrackUpdate(u: CrackUpdate) = viewModelScope.launch { dao.deleteCrackUpdate(u) }
 
@@ -93,7 +156,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun savePour(p: Pour) = viewModelScope.launch { dao.updatePour(p) }
-    fun deletePour(p: Pour) = viewModelScope.launch { dao.deletePour(p) }
+    fun deletePour(p: Pour) = viewModelScope.launch { dao.updatePour(p.copy(deletedAt = System.currentTimeMillis())) }
     fun addSpecimen(sampleId: Long, label: String) = viewModelScope.launch {
         dao.insertSpecimen(Specimen(sampleId = sampleId, label = label))
     }
@@ -105,12 +168,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addProgressNote(n: ProgressNote) = viewModelScope.launch { dao.insertProgressNote(n) }
     fun saveProgressNote(n: ProgressNote) = viewModelScope.launch { dao.updateProgressNote(n) }
-    fun deleteProgressNote(n: ProgressNote) = viewModelScope.launch { dao.deleteProgressNote(n) }
+    fun deleteProgressNote(n: ProgressNote) = viewModelScope.launch { dao.updateProgressNote(n.copy(deletedAt = System.currentTimeMillis())) }
 
     fun saveReminder(r: Reminder) = viewModelScope.launch {
         if (r.id == 0L) dao.insertReminder(r) else dao.updateReminder(r)
     }
-    fun deleteReminder(r: Reminder) = viewModelScope.launch { dao.deleteReminder(r) }
+    fun deleteReminder(r: Reminder) = viewModelScope.launch { dao.updateReminder(r.copy(deletedAt = System.currentTimeMillis())) }
 
     /** Clearly-labelled demo data for presentation. Safe to delete afterwards. */
     fun loadDemoData() = viewModelScope.launch {
