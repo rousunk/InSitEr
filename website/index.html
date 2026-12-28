@@ -61,7 +61,7 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 .pill{background:#E3F0FB;color:var(--blue);font-weight:700;font-size:12px;padding:5px 11px;border-radius:99px;white-space:nowrap}
 .pill.o{background:#FFE7D6;color:var(--orange)}
 .del{background:none;border:0;font-size:19px;cursor:pointer}
-.sitemenuwrap{position:relative;flex:none}.dotsbtn{background:none;border:0;font-size:24px;line-height:1;cursor:pointer;color:var(--navy);padding:6px 10px;border-radius:12px}.dotsbtn:hover{background:#EEF4FA}.sitemenu{display:none;position:absolute;right:0;top:42px;z-index:40;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 36px rgba(0,39,78,.18);min-width:230px;padding:6px}.sitemenu.on{display:block}.sitemenu button,.sitemenu a{display:flex;width:100%;gap:10px;align-items:center;background:none;border:0;cursor:pointer;font:inherit;font-weight:600;color:var(--navy);text-align:left;padding:12px;border-radius:11px}.sitemenu button:hover,.sitemenu a:hover{background:#EEF4FA}.sitemenu .danger{color:#D92D20}.sitemenu .off{color:var(--mut)}
+.sitemenuwrap{position:relative;flex:none}.dotsbtn{background:none;border:0;font-size:24px;line-height:1;cursor:pointer;color:var(--navy);padding:6px 10px;border-radius:12px}.dotsbtn:hover{background:#EEF4FA}.sitemenu{display:none;position:absolute;right:0;top:42px;z-index:40;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 36px rgba(0,39,78,.18);min-width:252px;padding:8px}.sitemenu.on{display:block}.sitemenu button,.sitemenu a{display:flex;width:100%;gap:10px;align-items:center;background:none;border:0;cursor:pointer;font:inherit;font-weight:600;color:var(--navy);text-align:left;padding:14px 12px;border-radius:11px;font-size:16px}.sitemenu button:hover,.sitemenu a:hover{background:#EEF4FA}.sitemenu .danger{color:#D92D20}.sitemenu .off{color:var(--mut)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.errwrap{position:fixed;inset:0;z-index:100;background:var(--bg);display:none;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left))}
 .errwrap.on{display:flex}.errcard{background:#fff;border-radius:24px;padding:34px 28px;max-width:440px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,39,78,.16)}
 .errcard img{width:64px;height:64px;border-radius:16px}.errcard h2{font-size:26px;margin:16px 0 8px}
@@ -164,7 +164,12 @@ window.addEventListener('unhandledrejection',function(e){
   <div class="brand" id="topBrand">InSit<b>Er</b><span class="tag">Site records, made simple</span></div>
   <div class="pagetitle" id="topTitle" style="display:none"></div>
   <div class="grow"></div>
-  <button class="gear" id="gearBtn" title="Settings" aria-label="Settings" onclick="go('settings')">⚙️</button>
+  <div class="sitemenuwrap"><button class="gear" id="gearBtn" title="Options" aria-label="Options" onclick="toggleSiteMenu(event,'headerMenu')">⋮</button>
+  <div class="sitemenu" id="headerMenu" onclick="event.stopPropagation()">
+  <button onclick="closeMenus();refreshFeed();renderAll()">🔄 Refresh</button>
+  <button onclick="closeMenus();go('settings')">⚙️ Settings</button>
+  <button onclick="closeMenus();shareApp()">↗ Share App</button>
+  </div></div>
 </header>
 <main class="wrap">
 <section class="view on" id="v-home">
@@ -227,10 +232,10 @@ window.addEventListener('unhandledrejection',function(e){
   <div class="formmodal" id="siteFormModal" onclick="if(event.target===this)closeSiteForm()"><div class="card" id="siteFormCard">
     <div class="row"><h3 class="grow" style="margin:0" id="siteFormTitle">Add New Site</h3>
     <button class="btn ghost" onclick="closeSiteForm()">✕</button></div>
-    <label>Site name *</label><input id="siteName" placeholder="Connaught Place" maxlength="60" autocapitalize="words" oninput="capInput(this)">
+    <label>Site name *</label><input id="siteName" style="padding:9px 12px" placeholder="Connaught Place" maxlength="60" autocapitalize="words" oninput="capInput(this)">
     <div class="grid2">
-      <div><label>Type</label><select id="siteType"><option>Commercial</option><option>Residential</option><option>Personal</option><option>Other</option></select></div>
-      <div><label>Area / City</label><input id="sitePlace" placeholder="Connaught Place, Delhi" maxlength="60" autocapitalize="words" oninput="capInput(this)"></div>
+      <div><label>Type</label><select id="siteType" style="padding:9px 34px 9px 12px;appearance:none;-webkit-appearance:none;background-image:url(&quot;data:image/svg+xml;utf8,<svg xmlns=%27http://www.w3.org/2000/svg%27 width=%2714%27 height=%279%27><path d=%27M1 1l6 6 6-6%27 fill=%27none%27 stroke=%27%2300274E%27 stroke-width=%272%27/></svg>&quot;);background-repeat:no-repeat;background-position:right 12px center"><option>Commercial</option><option>Residential</option><option>Personal</option><option>Other</option></select></div>
+      <div><label>Area name</label><input id="sitePlace" style="padding:9px 12px" placeholder="Connaught Place, Delhi" maxlength="60" autocapitalize="words" oninput="capInput(this)"></div>
     </div>
     <label>Site photo</label><p style="margin:6px 0"><button class="btn ghost" onclick="choosePhoto('sitePhoto')">📷 Add Photo</button></p><input type="file" id="sitePhoto" accept="image/*" style="display:none">
     <img id="sitePhotoPreview" style="display:none;width:100%;max-height:220px;object-fit:cover;border-radius:16px;margin-top:12px" alt="Site photo preview">
@@ -268,6 +273,7 @@ window.addEventListener('unhandledrejection',function(e){
       <div><label>Date (auto)</label><input type="date" id="crackDate"></div>
       <div><label>Remark</label><input id="crackRemark" placeholder="Wall crack, Block A"></div>
     </div>
+    <div id="remarkChips" style="display:none;flex-wrap:wrap;gap:8px;margin-top:10px"><button type="button" class="btn ghost" style="padding:7px 12px;border-radius:999px" onclick="addRemarkChip('Wall crack')">Wall crack</button><button type="button" class="btn ghost" style="padding:7px 12px;border-radius:999px" onclick="addRemarkChip('Column crack')">Column crack</button><button type="button" class="btn ghost" style="padding:7px 12px;border-radius:999px" onclick="addRemarkChip('Beam crack')">Beam crack</button><button type="button" class="btn ghost" style="padding:7px 12px;border-radius:999px" onclick="addRemarkChip('Slab crack')">Slab crack</button><button type="button" class="btn ghost" style="padding:7px 12px;border-radius:999px" onclick="addRemarkChip('Plaster crack')">Plaster crack</button><button type="button" class="btn ghost" style="padding:7px 12px;border-radius:999px" onclick="addRemarkChip('Dampness / Seepage')">Dampness / Seepage</button><button type="button" class="btn ghost" style="padding:7px 12px;border-radius:999px" onclick="addRemarkChip('Honeycombing')">Honeycombing</button><button type="button" class="btn ghost" style="padding:7px 12px;border-radius:999px" onclick="addRemarkChip('No crack observed')">No crack observed</button></div>
     <p class="row"><button class="btn orange" onclick="addCrack()">Save Crack Photo</button>
     <button class="btn navy" onclick="makeReport()">Generate Report PDF</button></p>
   </div>
@@ -466,7 +472,7 @@ window.addEventListener('unhandledrejection',function(e){
   </div></div>
 <div class="formmodal" id="photoChoiceModal" onclick="if(event.target===this)closePhotoChoice()"><div class="card" style="max-width:420px">
     <div class="row"><h3 class="grow" style="margin:0">📷 Add Photo</h3>
-    <button class="btn ghost" onclick="closePhotoChoice()">✕</button></div>
+    <button class="btn ghost" aria-label="Cancel" title="Cancel" style="font-size:18px;padding:8px 14px" onclick="closePhotoChoice()">✕</button></div>
     <p class="row" style="margin-top:16px"><button class="btn orange grow" onclick="photoChoicePick(true)">📷 Camera</button>
     <button class="btn navy grow" onclick="photoChoicePick(false)">🖼️ Gallery</button></p>
   </div></div>
@@ -601,7 +607,7 @@ function applyLang(){
 function setLang(l){lang=l;store.set('insiter_lang',l);applyLang()}
 
 let toastTimer=null;function toast(m){const t=$('toast');t.textContent=tr(m).replace(/[\u2713\u2714\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu,'').replace(/\s+/g,' ').trim();t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200)}
-let viewStack=[],currentView='home';
+let viewStack=[],currentView='home';const scrollPos={};
 let routeSiteId=null,routeArticleUrl='',routeIsIdx=null,pendingArticleUrl='';
 function closeMenus(){document.querySelectorAll('.sitemenu.on').forEach(x=>x.classList.remove('on'))}
 let photoChoiceTarget=null;
@@ -627,17 +633,19 @@ function updateHeader(v){const home=v==='home',mainTab=['home','sites','feed','i
  $('topBack').style.display=mainTab?'none':'flex';
  $('topLogo').style.display=home?'':'none';$('topBrand').style.display=home?'':'none';
  $('topTitle').style.display=home?'none':'block';if(!home)$('topTitle').textContent=tr(VIEW_TITLES[v]||'InSitEr');
- $('gearBtn').style.display=v==='settings'?'none':''}
+ $('gearBtn').style.display=''}
 function showView(v){currentView=v;closeMenus();updateHeader(v);
  document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));$('v-'+v).classList.add('on');
  const navV={dashboard:'sites',crackhistory:'sites',reports:'sites',plan:'sites',article:'feed',pdf:'is'}[v]||v;
  document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.v===navV));
  saveRoute(v)}
-function go(v){if(v!==currentView){viewStack.push(currentView);if(viewStack.length>30)viewStack.shift()}
+function go(v){scrollPos[currentView]=window.scrollY;
+ if(v!==currentView){viewStack.push(currentView);if(viewStack.length>30)viewStack.shift()}
  showView(v);window.scrollTo({top:0,behavior:'smooth'});
  if(v==='scan'&&isPhone()&&!scanImgs.length)setTimeout(()=>choosePhoto('scanPhoto'),120)}
-function goBack(){const prev=viewStack.pop()||'home';showView(prev);
- window.scrollTo({top:0,behavior:'smooth'})}
+function goBack(){scrollPos[currentView]=window.scrollY;
+ const prev=viewStack.pop()||'home';showView(prev);
+ window.scrollTo({top:scrollPos[prev]||0,behavior:'auto'})}
 function navClick(v){
  const same=v===currentView;
  viewStack=[];currentView=v;showView(v);
@@ -939,12 +947,14 @@ function renderDashboard(){const s=sites.find(x=>x.id===currentSiteId);const box
 `}
 
 $('crackDate').value=new Date().toISOString().slice(0,10);
-$('crackPhoto').onchange=e=>{const f=e.target.files[0];if(f)readImg(f,d=>{crackImg=d;$('crackPreview').src=d;$('crackPreview').style.display='block';$('crackRemarkWrap').style.display='grid';setTimeout(()=>$('crackRemark').focus(),150)})};
+$('crackPhoto').onchange=e=>{const f=e.target.files[0];if(f)readImg(f,d=>{crackImg=d;$('crackPreview').src=d;$('crackPreview').style.display='block';$('crackRemarkWrap').style.display='grid';$('remarkChips').style.display='flex';setTimeout(()=>$('crackRemark').focus(),150)})};
+function addRemarkChip(chip){const el=$('crackRemark');const v=el.value.trim();
+ el.value=!v?chip:(v.includes(chip)?v:v.replace(/,\s*$/,'')+', '+chip);el.focus()}
 function addCrack(){const siteId=+$('crackSite').value;if(!siteId)return toast('Add a site first');
  if(!crackImg)return toast('Choose a crack photo');
  cracks.unshift({id:Date.now(),siteId,img:crackImg,date:$('crackDate').value||new Date().toISOString().slice(0,10),remark:$('crackRemark').value.trim()});
  store.set('insiter_cracks',cracks);crackImg='';$('crackPhoto').value='';$('crackRemark').value='';$('crackPreview').style.display='none';
- $('crackRemarkWrap').style.display='none';renderAll();toast('Crack photo saved')}
+ $('crackRemarkWrap').style.display='none';$('remarkChips').style.display='none';renderAll();toast('Crack photo saved')}
 function delCrack(id){const c=cracks.find(x=>x.id===id);if(!c)return;
  const s=sites.find(x=>x.id===c.siteId);
  askDelete((s?s.name+' · ':'')+fmtDate(c.date),()=>{toBin('crack',(s?s.name+' · ':'')+fmtDate(c.date),c);
@@ -1245,21 +1255,25 @@ function recompressImg(d,maxDim,q){return new Promise(r=>{const im=new Image();i
  const s=Math.min(1,maxDim/Math.max(im.width,im.height));const c=document.createElement('canvas');
  c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
  c.getContext('2d').drawImage(im,0,0,c.width,c.height);
- r({img:c.toDataURL('image/jpeg',q),w:c.width,h:c.height})};im.src=d})}
+ r({img:c.toDataURL('image/jpeg',q),w:c.width,h:c.height})};im.onerror=()=>r({img:d,w:595,h:842});im.src=d})}
 function rotateScanPage(i){const im=new Image();im.onload=()=>{const c=document.createElement('canvas');
  c.width=im.height;c.height=im.width;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);
  x.rotate(Math.PI/2);x.drawImage(im,-im.width/2,-im.height/2);
- scanImgs[i]=c.toDataURL('image/jpeg',.92);renderScanPages()};im.src=scanImgs[i]}
-function cropScanPage(i){cropDataUrl(scanImgs[i],'43',1,2400,.92,d=>{scanImgs[i]=d;renderScanPages()})}
+ scanImgs[i]=c.toDataURL('image/jpeg',.92);renderScanPages();toast('Rotated')};im.src=scanImgs[i]}
+function cropScanPage(i){cropDataUrl(scanImgs[i],'43',1,2400,.92,d=>{scanImgs[i]=d;renderScanPages();toast('Cropped')})}
 function delScanPage(i){askDelete(tr('Scan page')+' '+(i+1),()=>{scanImgs.splice(i,1);renderScanPages()},true)}
 function delScan(i){const sc=scanHist[i];if(!sc)return;
  askDelete(sc.name,()=>{toBin('scan',sc.name,sc);scanHist.splice(i,1);
  store.set('insiter_scans',scanHist);renderScanHist()})}
+async function shareApp(){const text='InSitEr – Site records, made simple. Add your site, save crack photos date-wise, generate PDF reports, scan documents and learn with IS Codes. Download: https://play.google.com/store/apps/details?id=com.InSitEr.app';
+ try{if(navigator.share){await navigator.share({title:'InSitEr',text});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(text);toast('Share text copied')}catch(e){toast(text)}}
 async function sharePdfData(name,data){try{const blob=await(await fetch(data)).blob();
  const file=new File([blob],name,{type:'application/pdf'});
  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return true}}catch(e){if(e&&e.name==='AbortError')return true}
  const a=document.createElement('a');a.href=data;a.download=name;a.click();return false}
 async function makeScanPdf(mode){if(!scanImgs.length)return toast('Take a scan photo first');
+ try{
  const qv=mode==='compress'?'small':$('scanQuality').value;
  const [maxDim,q]=qv==='small'?[1200,.62]:qv==='balanced'?[1800,.82]:[2400,.92];
  const stamp=new Date().toISOString().slice(0,16).replace(/[-:T]/g,'');
@@ -1272,7 +1286,7 @@ async function makeScanPdf(mode){if(!scanImgs.length)return toast('Take a scan p
  store.set('insiter_scans',scanHist);scanImgs=[];renderScanPages();renderScanHist();
  $('scanHist').style.display='block';
  if(mode==='share')await sharePdfData(name+'.pdf',data);
- toast(mode==='compress'?'Compressed PDF saved':'PDF saved')}
+ toast(mode==='compress'?'Compressed PDF saved':'PDF saved')}catch(err){toast('PDF failed. Try again.')}}
 function toggleScanList(show){const el=$('scanHist');const on=show===true?true:el.style.display==='none';
  el.style.display=on?'block':'none';if(on)el.scrollIntoView({behavior:'smooth'})}
 function openScanPdf(i){const sc=scanHist[i];if(!sc||!sc.data)return toast('PDF data not saved on this device');

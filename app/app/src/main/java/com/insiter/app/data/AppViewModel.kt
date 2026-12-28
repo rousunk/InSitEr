@@ -112,7 +112,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun permDeleteReport(r: ReportRecord) = viewModelScope.launch {
         runCatching { File(r.filePath).delete() }; dao.deleteReport(r)
     }
-    fun addReport(r: ReportRecord) = viewModelScope.launch { dao.insertReport(r) }
+    fun addReport(r: ReportRecord) = viewModelScope.launch { runCatching { dao.insertReport(r) } }
     fun renameReport(r: ReportRecord, newName: String) = viewModelScope.launch {
         val clean = newName.trim().replace(Regex("[^A-Za-z0-9 _-]"), "").ifBlank { return@launch }
         val fileName = if (clean.endsWith(".pdf", true)) clean else "$clean.pdf"

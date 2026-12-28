@@ -1,10 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="1024" android:viewportHeight="1024">
-    <path android:fillColor="#FFFFFF" android:pathData="M0,0h1024v1024H0z"/>
-    <path android:fillColor="#FF6809" android:pathData="M443,113h138v138H443z"/>
-    <path android:fillColor="#00274E" android:pathData="M347,344h330v586H347z"/>
-    <path android:fillColor="#0176D2" android:pathData="M218,430L806,178v80L218,510z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M434,462h156v156H434zM434,682h156v156H434z"/>
-</vector>
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_launcher_art"
+    android:inset="17%" />

@@ -68,7 +68,7 @@ enum class PdfQuality(
     val jpegQuality: Int,
     val pdfRenderWidth: Int
 ) {
-    HIGH(2400, 90, 1700),
+    HIGH(2000, 90, 1240),
     BALANCED(1600, 80, 1240),
     SMALL(1024, 65, 850)
 }
@@ -288,7 +288,7 @@ private fun jpegRoundTrip(bitmap: Bitmap, quality: Int): Bitmap {
             if (decoded != bitmap) bitmap.recycle()
             decoded
         }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         bitmap
     }
 }
@@ -368,18 +368,18 @@ fun compressPhotoFileInPlace(
 }
 
 /** Centre-crop a stored site image to 4:3, then compress in place. */
-fun rotatePhotoFile(path: String): String {
-    val bitmap = decodeSampledFile(path, 2400) ?: return path
+fun rotatePhotoFile(path: String): String = try {
+    val bitmap = decodeSampledFile(path, 2000) ?: return path
     val rotated = rotateBitmap(bitmap, ExifInterface.ORIENTATION_ROTATE_90)
     val file = File(path); val temp = File(file.parentFile, file.name + ".rot.tmp.jpg")
     val ok = writeJpeg(rotated, temp, 92)
     if (rotated !== bitmap) rotated.recycle()
     if (ok) atomicRename(temp, file); temp.delete()
-    return path
-}
+    path
+} catch (e: Throwable) { path }
 
-fun enhancePhotoFile(path: String): String {
-    val bitmap = decodeSampledFile(path, 2400) ?: return path
+fun enhancePhotoFile(path: String): String = try {
+    val bitmap = decodeSampledFile(path, 2000) ?: return path
     val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(out)
     val paint = Paint().apply {
@@ -395,11 +395,11 @@ fun enhancePhotoFile(path: String): String {
     val ok = writeJpeg(out, temp, 92)
     out.recycle(); bitmap.recycle()
     if (ok) atomicRename(temp, file); temp.delete()
-    return path
-}
+    path
+} catch (e: Throwable) { path }
 
-fun cropPhotoCenter43(path: String): String {
-    val bitmap = decodeSampledFile(path, 2400) ?: return path
+fun cropPhotoCenter43(path: String): String = try {
+    val bitmap = decodeSampledFile(path, 2000) ?: return path
     val target = 4f / 3f
     var w = bitmap.width; var h = bitmap.height
     if (w.toFloat() / h > target) w = (h * target).toInt() else h = (w / target).toInt()
@@ -408,8 +408,8 @@ fun cropPhotoCenter43(path: String): String {
     val ok = writeJpeg(cropped, temp, 92)
     if (cropped !== bitmap) cropped.recycle(); bitmap.recycle()
     if (ok) atomicRename(temp, file); temp.delete()
-    return path
-}
+    path
+} catch (e: Throwable) { path }
 
 /** Decode a stored photo for display (sampled thumbnail); null if unreadable. */
 fun loadBitmap(path: String, maxDimension: Int = THUMBNAIL_MAX_DIMENSION): Bitmap? =
@@ -758,10 +758,10 @@ fun imagesToPdf(context: Context, uris: List<Uri>, quality: PdfQuality): File? {
         if (!atomicRename(temp, file)) { temp.delete(); return null }
         pruneGeneratedFiles(context)
         return file
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         return null
     } finally {
-        document.close()
+        try { document.close() } catch (e: Throwable) { }
     }
 }
 
@@ -799,7 +799,7 @@ fun compressImages(context: Context, uris: List<Uri>, quality: PdfQuality): Outp
         written.forEach { it.delete() }
         pruneGeneratedFiles(context)
         return OutputFile(zipFile, "application/zip", "Compressed images (ZIP)")
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         written.forEach { it.delete() }
         return null
     }
@@ -847,6 +847,7 @@ private fun compressPdfOnce(context: Context, uri: Uri, renderWidth: Int, jpegQu
                 )
                 document.finishPage(pdfPage)
                 compressed.recycle()
+                if (bitmap !== compressed && !bitmap.isRecycled) bitmap.recycle()
             } finally {
                 page.close()
             }
@@ -858,12 +859,10 @@ private fun compressPdfOnce(context: Context, uri: Uri, renderWidth: Int, jpegQu
         if (!atomicRename(temp, file)) { temp.delete(); return null }
         pruneGeneratedFiles(context)
         return file
-    } catch (e: Exception) {
-        return null
-    } catch (e: OutOfMemoryError) {
+    } catch (e: Throwable) {
         return null
     } finally {
-        document.close()
+        try { document.close() } catch (e: Throwable) { }
         try {
             renderer?.close()
         } catch (e: Exception) {
@@ -887,7 +886,7 @@ fun compressPdf(context: Context, uri: Uri, quality: PdfQuality): File? {
             null, null, null)?.use { c -> if (c.moveToFirst()) c.getLong(0) else 0L } ?: 0L
     } catch (e: Exception) { 0L }
     val attempts = listOf(
-        quality.pdfRenderWidth to quality.jpegQuality,
+        minOf(quality.pdfRenderWidth, 1240) to quality.jpegQuality,
         1000 to 62, 800 to 50, 620 to 40, 480 to 32
     ).distinct()
     var best: File? = null

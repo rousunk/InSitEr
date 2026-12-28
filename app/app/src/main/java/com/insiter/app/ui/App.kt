@@ -51,15 +51,24 @@ import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -91,6 +100,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -301,6 +311,7 @@ fun InSitErApp(vm: AppViewModel) {
     var localPdfLabel by rememberSaveable { mutableStateOf("") }
     var homeSlide by rememberSaveable { mutableStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
+    var headerMenu by remember { mutableStateOf(false) }
     var feedRefreshSignal by remember { mutableStateOf(0) }
     val context = LocalContext.current
     LaunchedEffect(refreshing) { if (refreshing) { delay(800); refreshing = false } }
@@ -425,9 +436,35 @@ fun InSitErApp(vm: AppViewModel) {
                     }
                 },
                 actions = {
-                    if (!showSettings) {
-                        IconButton(onClick = { showSettings = true }) {
-                            Icon(Icons.Filled.Settings, contentDescription = strings.settings)
+                    Box {
+                        IconButton(onClick = { headerMenu = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = tt("Options", "विकल्प"))
+                        }
+                        DropdownMenu(expanded = headerMenu, onDismissRequest = { headerMenu = false },
+                            modifier = Modifier.width(240.dp)) {
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                                text = { Text(tt("Refresh", "रिफ़्रेश")) },
+                                onClick = { headerMenu = false; refreshing = true; feedRefreshSignal++ })
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                                text = { Text(strings.settings) },
+                                onClick = { headerMenu = false; showSettings = true })
+                            androidx.compose.material3.HorizontalDivider()
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                                text = { Text(tt("Share App", "ऐप शेयर करें")) },
+                                onClick = {
+                                    headerMenu = false
+                                    try {
+                                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(android.content.Intent.EXTRA_TEXT,
+                                                "InSitEr – Site records, made simple. Add your site, save crack photos date-wise, generate PDF reports, scan documents and learn with IS Codes. Download: https://play.google.com/store/apps/details?id=com.InSitEr.app")
+                                        }
+                                        context.startActivity(android.content.Intent.createChooser(send, "Share App"))
+                                    } catch (e: Throwable) { }
+                                })
                         }
                     }
                 }
@@ -612,8 +649,10 @@ fun EmptyText(text: String) {
 }
 
 @Composable
-fun PhotoThumb(path: String, modifier: Modifier = Modifier) {
-    val bitmap = remember(path) { loadBitmap(path) }
+fun PhotoThumb(path: String, modifier: Modifier = Modifier, version: Int = 0) {
+    // version badalne par file dobara padho: enhance/rotate/crop file ko
+    // wahi path par badalte hain, bina version ke purani photo hi dikhti thi.
+    val bitmap = remember(path, version) { loadBitmap(path) }
     if (bitmap != null) {
         Image(
             bitmap = bitmap.asImageBitmap(), contentDescription = "Photo",
@@ -627,13 +666,17 @@ fun FormField(
     label: String, value: String,
     modifier: Modifier = Modifier.fillMaxWidth(),
     singleLine: Boolean = true,
+    compact: Boolean = false,
     onValueChange: (String) -> Unit
 ) {
     OutlinedTextField(
         value = value, onValueChange = onValueChange, label = { Text(label) },
         singleLine = singleLine,
         minLines = if (singleLine) 1 else 3,
+        textStyle = if (compact) MaterialTheme.typography.bodyMedium
+            else MaterialTheme.typography.bodyLarge,
         modifier = modifier.padding(vertical = 4.dp)
+            .then(if (compact) Modifier.height(54.dp) else Modifier)
     )
 }
 
@@ -646,7 +689,8 @@ fun OptionField(label: String, value: String, options: List<String>, onSelect: (
             onClick = { expanded = true },
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
         ) {
-            Text("$label: $value", modifier = Modifier.fillMaxWidth())
+            Text("$label: $value", modifier = Modifier.weight(1f))
+            Text("▼", fontWeight = FontWeight.Bold)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
@@ -714,7 +758,14 @@ fun PhotoField(label: String, path: String, allowPdf: Boolean = false, autoOpenC
     if (showChoice) {
         AlertDialog(
             onDismissRequest = { showChoice = false },
-            title = { Text(trText("Add Photo", "फ़ोटो जोड़ें")) },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(trText("Add Photo", "फ़ोटो जोड़ें"), modifier = Modifier.weight(1f))
+                    IconButton(onClick = { showChoice = false }) {
+                        Icon(Icons.Filled.Close, contentDescription = trText("Cancel", "रद्द करें"))
+                    }
+                }
+            },
             text = { Text(if (allowPdf) trText("Camera, Gallery or PDF?", "कैमरा, गैलरी या PDF?") else trText("Camera or Gallery?", "कैमरा या गैलरी?")) },
             confirmButton = {
                 TextButton(onClick = {
@@ -1638,12 +1689,14 @@ fun LearnScreen(selected: LearnArticle?, onSelected: (LearnArticle?) -> Unit, fe
                         IconButton(onClick = { menuUrl = a.url }) {
                             Icon(Icons.Filled.MoreVert, contentDescription = trText("Article options", "लेख विकल्प"))
                         }
-                        DropdownMenu(expanded = menuUrl == a.url, onDismissRequest = { menuUrl = null }) {
+                        DropdownMenu(expanded = menuUrl == a.url, onDismissRequest = { menuUrl = null }, modifier = Modifier.width(220.dp)) {
                             DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
                                 text = { Text(if (a.url in pinnedUrls) trText("Unpin", "पिन हटाएँ") else trText("Pin", "पिन करें")) },
                                 onClick = { menuUrl = null; togglePin(a) }
                             )
                             DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
                                 text = { Text(trText("Hide", "छिपाएँ")) },
                                 onClick = { menuUrl = null; toggleHide(a) }
                             )
@@ -1674,8 +1727,9 @@ fun LearnScreen(selected: LearnArticle?, onSelected: (LearnArticle?) -> Unit, fe
                             IconButton(onClick = { menuUrl = a.url }) {
                                 Icon(Icons.Filled.MoreVert, contentDescription = trText("Article options", "लेख विकल्प"))
                             }
-                            DropdownMenu(expanded = menuUrl == a.url, onDismissRequest = { menuUrl = null }) {
+                            DropdownMenu(expanded = menuUrl == a.url, onDismissRequest = { menuUrl = null }, modifier = Modifier.width(220.dp)) {
                                 DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Filled.Visibility, contentDescription = null) },
                                     text = { Text(trText("Unhide", "वापस दिखाएँ")) },
                                     onClick = { menuUrl = null; toggleHide(a) }
                                 )
@@ -1913,6 +1967,9 @@ private val IS_HI = mapOf(
     "Silt % = Silt volume / Sand volume × 100" to "गाद % = गाद आयतन / रेत आयतन × 100"
 )
 
+/** IS detail scroll jagah yaad rakho: PDF se back aane par top par na jaye. */
+object IsScrollHolder { var code: String = ""; var index: Int = 0; var offset: Int = 0 }
+
 /** In-app IS PDF viewer: downloads once to cache, renders pages with
  *  PdfRenderer and scrolls to the requested page. No external viewer. */
 @Composable
@@ -1923,7 +1980,7 @@ fun IsPdfScreen(url: String, label: String, initialPage: Int, localPath: String?
     var pageCount by remember(url) { mutableStateOf(0) }
     var failed by remember(url) { mutableStateOf(false) }
     var loading by remember(url) { mutableStateOf(true) }
-    val listState = rememberLazyListState()
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = maxOf(0, initialPage - 1))
     LaunchedEffect(url) {
         val result = withContext(Dispatchers.IO) {
             try {
@@ -1951,7 +2008,12 @@ fun IsPdfScreen(url: String, label: String, initialPage: Int, localPath: String?
         else {
             descriptor = result.first; renderer = result.second
             pageCount = result.second.pageCount
-            val target = (initialPage - 1).coerceIn(0, maxOf(0, pageCount - 1))
+        }
+    }
+    // Page count aane ke baad sahi page par jao (pehle scroll kho jata tha).
+    LaunchedEffect(pageCount, initialPage) {
+        if (pageCount > 0) {
+            val target = (initialPage - 1).coerceIn(0, pageCount - 1)
             if (target > 0) listState.scrollToItem(target)
         }
     }
@@ -2121,7 +2183,14 @@ fun IsCodesScreen(selectedCode: String?, onSelectedCode: (String?) -> Unit, onOp
             }
         }
     } else {
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        val detailState = rememberLazyListState(
+            initialFirstVisibleItemIndex = if (IsScrollHolder.code == sel.code) IsScrollHolder.index else 0,
+            initialFirstVisibleItemScrollOffset = if (IsScrollHolder.code == sel.code) IsScrollHolder.offset else 0)
+        LaunchedEffect(detailState, sel.code) {
+            snapshotFlow { detailState.firstVisibleItemIndex to detailState.firstVisibleItemScrollOffset }
+                .collect { (i, o) -> IsScrollHolder.code = sel.code; IsScrollHolder.index = i; IsScrollHolder.offset = o }
+        }
+        LazyColumn(state = detailState, modifier = Modifier.fillMaxSize().padding(16.dp)) {
             item {
                 Text(sel.code + " — " + t(sel.name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(t(sel.about), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2169,15 +2238,17 @@ fun CalculatorScreen(onBack: () -> Unit = {}) {
     var confirmClearHist by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(prefs.getString("history","")?.split("\n")?.filter{it.isNotBlank()} ?: emptyList()) }
     fun eval(e:String): Double? {
-        var pos=0; val s=e.replace("x","*")
-        fun peek(): Char? = if(pos<s.length) s[pos] else null
-        fun parseExpr(): Double { var v=parseTerm(); while(peek()=='+'||peek()=='-'){ val op=s[pos++]; val r=parseTerm(); v=if(op=='+')v+r else v-r }; return v }
-        fun parseTerm(): Double { var v=parseFactor(); while(peek()=='*'||peek()=='/'){ val op=s[pos++]; val r=parseFactor(); v=if(op=='*')v*r else v/r }; return v }
-        fun parseFactor(): Double { if(peek()=='-'){pos++; return -parseFactor()}
-            if(peek()=='('){pos++; val v=parseExpr(); if(peek()==')')pos++; return v}
-            val start=pos; while(pos<s.length&&(s[pos].isDigit()||s[pos]=='.'))pos++
-            return s.substring(start,pos).toDouble() }
-        return try{ val v=parseExpr(); if(pos!=s.length||v.isNaN()||v.isInfinite()) null else v }catch(ex:Exception){ null }
+        val parser = object {
+            var pos=0; val s=e.replace("x","*")
+            fun peek(): Char? = if(pos<s.length) s[pos] else null
+            fun parseExpr(): Double { var v=parseTerm(); while(peek()=='+'||peek()=='-'){ val op=s[pos++]; val r=parseTerm(); v=if(op=='+')v+r else v-r }; return v }
+            fun parseTerm(): Double { var v=parseFactor(); while(peek()=='*'||peek()=='/'){ val op=s[pos++]; val r=parseFactor(); v=if(op=='*')v*r else v/r }; return v }
+            fun parseFactor(): Double { if(peek()=='-'){pos++; return -parseFactor()}
+                if(peek()=='('){pos++; val v=parseExpr(); if(peek()==')')pos++; return v}
+                val start=pos; while(pos<s.length&&(s[pos].isDigit()||s[pos]=='.'))pos++
+                return s.substring(start,pos).toDouble() }
+        }
+        return try{ val v=parser.parseExpr(); if(parser.pos!=parser.s.length||v.isNaN()||v.isInfinite()) null else v }catch(ex:Exception){ null }
     }
     fun fmt(v:Double)=if(v%1.0==0.0) v.toLong().toString() else String.format(Locale.ENGLISH,"%.4f",v).trimEnd('0').trimEnd('.')
     fun press(k:String){
@@ -2280,7 +2351,8 @@ fun SitesScreen(
                         }
                         DropdownMenu(
                             expanded = menuSiteId == site.id,
-                            onDismissRequest = { menuSiteId = null }
+                            onDismissRequest = { menuSiteId = null },
+                            modifier = Modifier.width(264.dp)
                         ) {
                             DropdownMenuItem(
                                 text = { Text(trText("Edit Site", "साइट बदलें")) },
@@ -2289,6 +2361,7 @@ fun SitesScreen(
                             )
                             DropdownMenuItem(
                                 text = { Text(trText("Open in Google Maps", "Google Maps में खोलें")) },
+                                leadingIcon = { Icon(Icons.Filled.Place, contentDescription = null) },
                                 enabled = site.mapsUrl.isNotBlank(),
                                 onClick = {
                                     menuSiteId = null
@@ -2404,6 +2477,7 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
     var editName by remember { mutableStateOf("") }
     var showPdfList by remember { mutableStateOf(presetSiteId != null) }
     var scanPages by remember { mutableStateOf<List<String>>(emptyList()) }
+    var scanVersion by remember { mutableStateOf(0) }
     var scanCameraPath by remember { mutableStateOf("") }
     var autoScanned by remember { mutableStateOf(false) }
     val scannerMode = presetSiteId == null
@@ -2420,7 +2494,7 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
         scope.launch {
             val output = try {
                 withContext(Dispatchers.IO) { produce() }
-            } catch (e: Exception) { null }
+            } catch (e: Throwable) { null }
             busy = false
             if (output == null) {
                 Toast.makeText(context, strings.failedTryAgain, Toast.LENGTH_LONG).show()
@@ -2524,25 +2598,46 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
                     scanPages.forEachIndexed { index, path ->
                         Spacer(Modifier.height(10.dp))
                         PhotoThumb(path, Modifier.fillMaxWidth().height(200.dp)
-                            .clip(RoundedCornerShape(14.dp)))
+                            .clip(RoundedCornerShape(14.dp)), version = scanVersion)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(trText("Page", "पेज") + " " + (index + 1),
-                                modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                            TextButton(onClick = {
-                                scope.launch { withContext(Dispatchers.IO) { enhancePhotoFile(path) }
-                                    scanPages = scanPages.toList() }
-                            }) { Text(trText("Enhance", "एन्हांस")) }
-                            TextButton(onClick = {
-                                scope.launch { withContext(Dispatchers.IO) { rotatePhotoFile(path) }
-                                    scanPages = scanPages.toList() }
-                            }) { Text(trText("Rotate", "घुमाएँ")) }
-                            TextButton(onClick = {
-                                scope.launch { withContext(Dispatchers.IO) { cropPhotoCenter43(path) }
-                                    scanPages = scanPages.toList() }
-                            }) { Text("Crop 4:3") }
+                                modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold,
+                                maxLines = 1)
                             IconButton(onClick = { scanPages = scanPages - path }) {
                                 Icon(Icons.Filled.Delete, contentDescription = strings.delete)
                             }
+                        }
+                        val enhancedMsg = trText("Enhanced", "एन्हांस हो गया")
+                        val rotatedMsg = trText("Rotated", "घूम गया")
+                        val croppedMsg = trText("Cropped", "क्रॉप हो गया")
+                        Row(Modifier.fillMaxWidth()) {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try { withContext(Dispatchers.IO) { enhancePhotoFile(path) } }
+                                    catch (e: Throwable) { }
+                                    scanVersion++
+                                    Toast.makeText(context, enhancedMsg, Toast.LENGTH_SHORT).show()
+                                }
+                            }, modifier = Modifier.weight(1f)) {
+                                Text(trText("Enhance", "एन्हांस"), maxLines = 1) }
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try { withContext(Dispatchers.IO) { rotatePhotoFile(path) } }
+                                    catch (e: Throwable) { }
+                                    scanVersion++
+                                    Toast.makeText(context, rotatedMsg, Toast.LENGTH_SHORT).show()
+                                }
+                            }, modifier = Modifier.weight(1f)) {
+                                Text(trText("Rotate", "घुमाएँ"), maxLines = 1) }
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try { withContext(Dispatchers.IO) { cropPhotoCenter43(path) } }
+                                    catch (e: Throwable) { }
+                                    scanVersion++
+                                    Toast.makeText(context, croppedMsg, Toast.LENGTH_SHORT).show()
+                                }
+                            }, modifier = Modifier.weight(1f)) {
+                                Text("Crop 4:3", maxLines = 1) }
                         }
                     }
                     if (scanPages.isNotEmpty()) {
@@ -2558,10 +2653,12 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
                             "हाई क्वालिटी सबसे अच्छी है। छोटा आकार PDF कंप्रेस करता है।"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val scannerLabel = trText("Scanner PDF", "स्कैनर PDF")
+                        val compressedLabel = trText("Compressed PDF", "कंप्रेस PDF")
                         Row(Modifier.fillMaxWidth()) {
                             Button(onClick = {
                                 val pages = scanPages
-                                runTool(trText("Scanner PDF", "स्कैनर PDF")) {
+                                runTool(scannerLabel) {
                                     val uris = pages.map { android.net.Uri.fromFile(java.io.File(it)) }
                                     imagesToPdf(context, uris, quality)?.let { f ->
                                         OutputFile(f, "application/pdf", "Scanner PDF")
@@ -2575,7 +2672,7 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
                             Spacer(Modifier.width(8.dp))
                             Button(onClick = {
                                 val pages = scanPages
-                                runTool(trText("Scanner PDF", "स्कैनर PDF"),
+                                runTool(scannerLabel,
                                     after = { out -> shareFile(context, out.file, out.mimeType, strings.share) }) {
                                     val uris = pages.map { android.net.Uri.fromFile(java.io.File(it)) }
                                     imagesToPdf(context, uris, quality)?.let { f ->
@@ -2590,7 +2687,7 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
                             Spacer(Modifier.width(8.dp))
                             OutlinedButton(onClick = {
                                 val pages = scanPages
-                                runTool(trText("Compressed PDF", "कंप्रेस PDF")) {
+                                runTool(compressedLabel) {
                                     val uris = pages.map { android.net.Uri.fromFile(java.io.File(it)) }
                                     imagesToPdf(context, uris, PdfQuality.SMALL)?.let { f ->
                                         OutputFile(f, "application/pdf", "Compressed PDF")
@@ -2802,8 +2899,10 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
                                     contentDescription = trText("PDF options", "PDF विकल्प"))
                             }
                             DropdownMenu(expanded = menuReportId == report.id,
-                                onDismissRequest = { menuReportId = null }) {
+                                onDismissRequest = { menuReportId = null },
+                                modifier = Modifier.width(240.dp)) {
                                 DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Filled.FolderOpen, contentDescription = null) },
                                     text = { Text(strings.open) },
                                     onClick = { menuReportId = null
                                         onOpenPdf(report.filePath, report.fileName) })
@@ -2813,6 +2912,7 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
                                     onClick = { menuReportId = null; editReport = report
                                         editName = report.fileName.removeSuffix(".pdf") })
                                 DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
                                     text = { Text(strings.share) },
                                     onClick = { menuReportId = null
                                         shareFile(context, java.io.File(report.filePath),
@@ -2920,6 +3020,7 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
             onConfirm = { vm.deleteReport(report); deleteReport = null })
     }
     editReport?.let { report ->
+        val savedLabel = trText("Saved", "सेव हो गया")
         AlertDialog(
             onDismissRequest = { editReport = null },
             title = { Text(trText("Edit PDF name", "PDF नाम बदलें")) },
@@ -2927,7 +3028,7 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
             confirmButton = {
                 TextButton(onClick = {
                     vm.renameReport(report, editName); editReport = null
-                    showToast(context, trText("Saved", "सेव हो गया"))
+                    showToast(context, savedLabel)
                 }, enabled = editName.isNotBlank()) { Text(strings.save) }
             },
             dismissButton = {
@@ -4271,12 +4372,12 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
             )
         }
     ) {
-        FormField("Site name (e.g. Connaught Place) *", name) { name = capWords(it).take(60) }
+        FormField("Site name *", name, compact = true) { name = capWords(it).take(60) }
         OptionField(
             strings.type, type,
             listOf("Commercial", "Residential", "Personal", "Other")
         ) { type = it }
-        FormField(trText("Area / City (e.g. Connaught Place, Delhi)", "क्षेत्र / शहर (जैसे कनॉट प्लेस, दिल्ली)"), city) { city = capWords(it).take(60) }
+        FormField(trText("Area name", "क्षेत्र का नाम"), city, compact = true) { city = capWords(it).take(60) }
         PhotoField(trText("Site photo", "साइट फ़ोटो"), photoPath) { photoPath = it }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = {
@@ -4488,6 +4589,26 @@ fun CrackFormDialog(
         PhotoField(trText("Crack photo", "क्रैक फ़ोटो"), closePath, autoOpenChoice = existing == null) { closePath = it }
         if (closePath.isNotBlank()) {
             FormField(trText("Remark", "टिप्पणी"), remark) { remark = it }
+            val remarkChips = listOf("Wall crack", "Column crack", "Beam crack",
+                "Slab crack", "Plaster crack", "Dampness / Seepage",
+                "Honeycombing", "No crack observed")
+            remarkChips.chunked(3).forEach { rowChips ->
+                Row(Modifier.fillMaxWidth()) {
+                    rowChips.forEach { chip ->
+                        AssistChip(
+                            onClick = {
+                                remark = when {
+                                    remark.isBlank() -> chip
+                                    remark.contains(chip) -> remark
+                                    else -> remark.trimEnd().removeSuffix(",") + ", " + chip
+                                }
+                            },
+                            label = { Text(chip, style = MaterialTheme.typography.bodySmall) },
+                            modifier = Modifier.padding(end = 6.dp, top = 4.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }
