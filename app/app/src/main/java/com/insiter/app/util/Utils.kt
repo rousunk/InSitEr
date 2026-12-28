@@ -1241,3 +1241,22 @@ suspend fun importBackup(context: Context, dao: InSitErDao, uri: Uri): Boolean {
         staging.deleteRecursively()
     }
 }
+
+/** Copy a picked plan document (PDF) into app-private storage as-is. */
+fun copyDocumentToApp(context: Context, uri: Uri): String? {
+    val dir = photoDir(context)
+    val dest = File(dir, "${UUID.randomUUID()}.pdf")
+    val temp = File(dir, dest.name + ".tmp")
+    return try {
+        val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+            temp.outputStream().use { output -> input.copyTo(output) }
+            true
+        } ?: false
+        if (copied && temp.length() in 1..(8L * 1024 * 1024) && atomicRename(temp, dest))
+            dest.absolutePath
+        else { temp.delete(); null }
+    } catch (e: Exception) {
+        temp.delete()
+        null
+    }
+}
