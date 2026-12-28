@@ -229,7 +229,7 @@ fun uiStrings(language: AppLanguage): UiStrings = UiStrings(
 
 /** Hindi (Devanagari) text -> Hinglish (Roman letters), meaning unchanged. */
 fun hinglishText(text: String): String =
-    text.replace('।', '.').split(Regex("(?<=\s)|(?=\s)")).joinToString("") { part ->
+    text.replace('।', '.').split(Regex("(?<=\\s)|(?=\\s)")).joinToString("") { part ->
         if (part.any { it in '\u0900'..'\u097F' })
             part.replace(Regex("[\u0900-\u097F]+")) { hinglishWord(it.value) }
         else part

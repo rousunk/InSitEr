@@ -21,7 +21,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Size compress: R8 minify + resource shrink (16 MB debug -> chhota release).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Test install ke liye debug key se sign; Play Store keystore baad me.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

@@ -587,9 +587,10 @@ fun PhotoThumb(path: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun FormField(
-    label: String, value: String, onValueChange: (String) -> Unit,
+    label: String, value: String,
     modifier: Modifier = Modifier.fillMaxWidth(),
-    singleLine: Boolean = true
+    singleLine: Boolean = true,
+    onValueChange: (String) -> Unit
 ) {
     OutlinedTextField(
         value = value, onValueChange = onValueChange, label = { Text(label) },
@@ -1438,9 +1439,10 @@ fun LearnScreen() {
     var feedDone by remember { mutableStateOf(false) }
     val pinPrefs = remember { context.getSharedPreferences("insiter_pins", Context.MODE_PRIVATE) }
     var pinnedUrls by remember { mutableStateOf(pinPrefs.getStringSet("urls", emptySet())?.toList() ?: emptyList()) }
+    val maxPinMsg = trText("Pehle ek article unpin karo (max 3 pin)", "पहले एक लेख अनपिन करो (अधिकतम 3 पिन)")
     fun togglePin(article: LearnArticle) {
         pinnedUrls = if (article.url in pinnedUrls) pinnedUrls - article.url
-            else if (pinnedUrls.size >= 3) { Toast.makeText(context, trText("Pehle ek article unpin karo (max 3 pin)", "पहले एक लेख अनपिन करो (अधिकतम 3 पिन)"), Toast.LENGTH_LONG).show(); pinnedUrls }
+            else if (pinnedUrls.size >= 3) { Toast.makeText(context, maxPinMsg, Toast.LENGTH_LONG).show(); pinnedUrls }
             else pinnedUrls + article.url
         pinPrefs.edit().putStringSet("urls", pinnedUrls.toSet()).apply()
         if (!(pinnedUrls.size >= 3 && article.url !in pinnedUrls))
@@ -3865,6 +3867,8 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
     var photoPath by remember { mutableStateOf(existing?.photoPath ?: "") }
     var locStatus by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val locSavedMsg = trText("Location saved ✓ — edit the Area / City box above if needed.", "स्थान सेव हो गया ✓ — ज़रूरत हो तो ऊपर क्षेत्र / शहर बॉक्स बदल लें।")
+    val locFailMsg = trText("Location not available. You can still create the site.", "स्थान उपलब्ध नहीं है। आप फिर भी साइट बना सकते हैं।")
     fun saveDeviceLocation() {
         try {
             val lm = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
@@ -3872,7 +3876,7 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
                 .firstNotNullOfOrNull { provider -> try { lm.getLastKnownLocation(provider) } catch (_: Exception) { null } }
             if (loc != null) {
                 mapsUrl = "https://www.google.com/maps?q=" + loc.latitude + "," + loc.longitude
-                locStatus = trText("Location saved ✓ — edit the Area / City box above if needed.", "स्थान सेव हो गया ✓ — ज़रूरत हो तो ऊपर क्षेत्र / शहर बॉक्स बदल लें।")
+                locStatus = locSavedMsg
                 // Reverse-geocode on a background thread; detected area/city
                 // fills the editable Area / City box, user can change it.
                 Thread {
@@ -3889,15 +3893,15 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
                         }
                     } catch (_: Exception) { }
                 }.start()
-            } else locStatus = trText("Location not available. You can still create the site.", "स्थान उपलब्ध नहीं है। आप फिर भी साइट बना सकते हैं।")
+            } else locStatus = locFailMsg
         } catch (_: Exception) {
-            locStatus = trText("Location not available. You can still create the site.", "स्थान उपलब्ध नहीं है। आप फिर भी साइट बना सकते हैं।")
+            locStatus = locFailMsg
         }
     }
     val locPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> if (granted) saveDeviceLocation()
-        else locStatus = trText("Location not available. You can still create the site.", "स्थान उपलब्ध नहीं है। आप फिर भी साइट बना सकते हैं।") }
+        else locStatus = locFailMsg }
     FormDialog(
         title = if (existing == null) strings.addSite else strings.editSite,
         saveEnabled = name.isNotBlank(), onDismiss = onDismiss,
