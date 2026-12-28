@@ -996,6 +996,7 @@ suspend fun exportBackup(context: Context, dao: InSitErDao): File {
         progressNotes.forEach { put(JSONObject().apply {
             put("id", it.id); put("siteId", it.buildingId)
             put("date", it.date); put("note", it.note)
+            put("done", it.done); put("pinned", it.pinned)
         }) }
     })
 
@@ -1234,7 +1235,8 @@ suspend fun importBackup(context: Context, dao: InSitErDao, uri: Uri): Boolean {
         array("progressNotes").let { arr -> for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             progressNotes.add(ProgressNote(o.optLong("id"), siteIdOf(o),
-                o.optLong("date"), o.optString("note")))
+                o.optLong("date"), o.optString("note"),
+                o.optBoolean("done"), o.optBoolean("pinned")))
         } }
         if (!validIds(progressNotes.map { it.id }) || progressNotes.any {
                 it.buildingId !in siteIds || !validDate(it.date)

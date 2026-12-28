@@ -108,6 +108,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -312,6 +313,8 @@ fun InSitErApp(vm: AppViewModel) {
     var homeSlide by rememberSaveable { mutableStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
     var headerMenu by remember { mutableStateOf(false) }
+    var settingsBack by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var settingsTitle by remember { mutableStateOf<String?>(null) }
     var feedRefreshSignal by remember { mutableStateOf(0) }
     val context = LocalContext.current
     LaunchedEffect(refreshing) { if (refreshing) { delay(800); refreshing = false } }
@@ -324,6 +327,7 @@ fun InSitErApp(vm: AppViewModel) {
         pourId = null; showSettings = false; showLearn = false; homeArticle = null
         showCalculator = false; showScanner = false; feedArticle = null
         isSelectedCode = null; isPdfUrl = null; localPdfPath = null
+        settingsBack = null; settingsTitle = null
         if (sameTab) { refreshing = true; feedRefreshSignal++ }
     }
 
@@ -359,6 +363,7 @@ fun InSitErApp(vm: AppViewModel) {
         !showSettings && crackId == null && pourId == null && buildingId == null &&
         tab == Tab.HOME
     val title = when {
+        showSettings -> settingsTitle ?: strings.settings
         localPdfPath != null -> localPdfLabel.ifBlank { "PDF" }
         isPdfUrl != null -> isPdfLabel.ifBlank { "IS Codes" }
         isSelectedCode != null -> isSelectedCode!!
@@ -366,7 +371,6 @@ fun InSitErApp(vm: AppViewModel) {
         showLearn -> strings.learn
         showScanner -> "Scanner PDF"
         showCalculator -> strings.calculator
-        showSettings -> strings.settings
         crackId != null -> strings.crackRecord
         pourId != null -> strings.concretePour
         buildingId != null -> when (dashSection) {
@@ -389,6 +393,8 @@ fun InSitErApp(vm: AppViewModel) {
     val showBack = !isMainTab
     fun goBack() {
         when {
+            showSettings && settingsBack != null -> settingsBack?.invoke()
+            showSettings -> showSettings = false
             localPdfPath != null -> localPdfPath = null
             isPdfUrl != null -> isPdfUrl = null
             isSelectedCode != null -> isSelectedCode = null
@@ -399,7 +405,6 @@ fun InSitErApp(vm: AppViewModel) {
             showCalculator -> showCalculator = false
             crackId != null -> crackId = null
             pourId != null -> pourId = null
-            showSettings -> showSettings = false
             buildingId != null && dashSection != "home" -> dashSection = "home"
             buildingId != null -> buildingId = null
             tab != Tab.HOME -> tab = Tab.HOME
@@ -503,6 +508,11 @@ fun InSitErApp(vm: AppViewModel) {
         Box(modifier = Modifier.padding(padding).fillMaxSize()
             .graphicsLayer { translationY = pullY }) {
             when {
+                showSettings -> SettingsScreen(
+                    vm,
+                    onOpenLearn = { showSettings = false; showLearn = true },
+                    onSubNav = { back, subTitle -> settingsBack = back; settingsTitle = subTitle }
+                )
                 localPdfPath != null -> IsPdfScreen("", localPdfLabel, 1, localPdfPath)
                 isPdfUrl != null -> IsPdfScreen(isPdfUrl!!, isPdfLabel, isPdfPage)
                 feedArticle != null -> ArticleScreen(feedArticle!!) { feedArticle = null }
@@ -513,10 +523,6 @@ fun InSitErApp(vm: AppViewModel) {
                 }
                 showLearn -> LearnScreen(feedArticle, { feedArticle = it }, feedRefreshSignal)
                 showCalculator -> CalculatorScreen { showCalculator = false }
-                showSettings -> SettingsScreen(
-                    vm,
-                    onOpenLearn = { showSettings = false; showLearn = true }
-                )
                 crackId != null -> {
                     val crack = data.cracks.firstOrNull { it.id == crackId }
                     if (crack == null) crackId = null
@@ -669,15 +675,28 @@ fun FormField(
     compact: Boolean = false,
     onValueChange: (String) -> Unit
 ) {
-    OutlinedTextField(
-        value = value, onValueChange = onValueChange, label = { Text(label) },
-        singleLine = singleLine,
-        minLines = if (singleLine) 1 else 3,
-        textStyle = if (compact) MaterialTheme.typography.bodyMedium
-            else MaterialTheme.typography.bodyLarge,
-        modifier = modifier.padding(vertical = 4.dp)
-            .then(if (compact) Modifier.height(54.dp) else Modifier)
-    )
+    if (compact) {
+        // Clean box: label above the field, never overlapping the text.
+        Column(modifier = modifier.padding(vertical = 6.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(
+                value = value, onValueChange = onValueChange,
+                singleLine = singleLine,
+                textStyle = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    } else {
+        OutlinedTextField(
+            value = value, onValueChange = onValueChange, label = { Text(label) },
+            singleLine = singleLine,
+            minLines = if (singleLine) 1 else 3,
+            textStyle = MaterialTheme.typography.bodyLarge,
+            modifier = modifier.padding(vertical = 4.dp)
+        )
+    }
 }
 
 /** Simple dropdown over string options (button, so clicks are never swallowed). */
@@ -835,17 +854,6 @@ fun ConfirmDeleteDialog(
     )
 }
 
-@Composable
-fun BackButtonRow(onBack: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        OutlinedButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text(trText("Back", "वापस"))
-        }
-    }
-    Spacer(Modifier.height(10.dp))
-}
 
 // ---------------- Home ----------------
 // Layout (owner preference, less clutter):
@@ -3046,7 +3054,8 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
 // ---------------- Settings ----------------
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
+fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit,
+    onSubNav: ((() -> Unit)?, String?) -> Unit = { _, _ -> }) {
     val strings = LocalStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -3078,6 +3087,26 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
         }
     }
 
+    val subBack: (() -> Unit)? = when {
+        legalPage != null -> ({ legalPage = null
+            if (legalFromAbout) { showAbout = true; legalFromAbout = false } })
+        showBin -> ({ showBin = false })
+        showAbout -> ({ showAbout = false })
+        else -> null
+    }
+    val subTitle = when {
+        legalPage == "privacy" -> strings.privacyPolicy
+        legalPage != null -> strings.terms
+        showBin -> trText("Recycle Bin", "रीसायकल बिन")
+        showAbout -> trText("About App", "ऐप के बारे में")
+        else -> null
+    }
+    LaunchedEffect(legalPage, showBin, showAbout, legalFromAbout, subTitle) {
+        onSubNav(subBack, subTitle)
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { onSubNav(null, null) }
+    }
     BackHandler(enabled = showAbout || showBin || legalPage != null) {
         when {
             legalPage != null -> { legalPage = null; if (legalFromAbout) { showAbout = true; legalFromAbout = false } }
@@ -3366,7 +3395,6 @@ fun RecycleBinScreen(vm: AppViewModel, onBack: () -> Unit) {
     }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        BackButtonRow(onBack)
         SectionTitle(trText("🗑️ Recycle Bin", "🗑️ रीसायकल बिन"))
         if (total == 0) {
             EmptyText(trText("Recycle Bin is empty.", "रीसायकल बिन खाली है।"))
@@ -3438,10 +3466,6 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit, onOpenTerms: () -> U
             .verticalScroll(rememberScrollState()).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text(trText("← Settings","← सेटिंग्स")) }
-        }
-        Spacer(Modifier.height(8.dp))
         Image(
             painter = painterResource(R.drawable.insiter_logo),
             contentDescription = "InSitEr logo",
@@ -3557,10 +3581,6 @@ fun LegalScreen(title: String, body: String, blogUrl: String, onBack: () -> Unit
             onClick = { openUrl(context, blogUrl) },
             modifier = Modifier.fillMaxWidth()
         ) { Text(strings.openFullPageOnline) }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-            Text(strings.back)
-        }
     }
 }
 
@@ -3672,6 +3692,7 @@ fun SiteDetailScreen(
     var deleteProgress by remember { mutableStateOf<ProgressNote?>(null) }
     var progressText by remember(building.id) { mutableStateOf("") }
     var editingNote by remember { mutableStateOf<ProgressNote?>(null) }
+    var menuNoteId by remember { mutableStateOf<Long?>(null) }
     var previewPhoto by remember { mutableStateOf<PhotoRecord?>(null) }
     var deleteCrack by remember { mutableStateOf<CrackRecord?>(null) }
 
@@ -3861,14 +3882,35 @@ fun SiteDetailScreen(
                         Checkbox(checked = note.done,
                             onCheckedChange = { vm.saveProgressNote(note.copy(done = it)) })
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(formatDate(note.date), fontWeight = FontWeight.SemiBold)
-                            Text(note.note)
+                            Text((if (note.pinned) "📌 " else "") + formatDate(note.date),
+                                fontWeight = FontWeight.SemiBold)
+                            Text(note.note,
+                                textDecoration = if (note.done) TextDecoration.LineThrough else null)
                         }
-                        IconButton(onClick = { editingNote = note; progressText = note.note }) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Edit note")
-                        }
-                        IconButton(onClick = { deleteProgress = note }) {
-                            Icon(Icons.Filled.Delete, contentDescription = strings.delete)
+                        Box {
+                            IconButton(onClick = { menuNoteId = note.id }) {
+                                Icon(Icons.Filled.MoreVert,
+                                    contentDescription = trText("Task options", "काम के विकल्प"))
+                            }
+                            DropdownMenu(expanded = menuNoteId == note.id,
+                                onDismissRequest = { menuNoteId = null },
+                                modifier = Modifier.width(240.dp)) {
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                                    text = { Text(trText("Edit", "बदलें")) },
+                                    onClick = { menuNoteId = null; editingNote = note; progressText = note.note })
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
+                                    text = { Text(if (note.pinned)
+                                        trText("Unpin from Dashboard", "डैशबोर्ड से पिन हटाएँ")
+                                        else trText("Pin to Dashboard", "डैशबोर्ड पर पिन करें")) },
+                                    onClick = { menuNoteId = null
+                                        vm.saveProgressNote(note.copy(pinned = !note.pinned)) })
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                                    text = { Text(strings.delete) },
+                                    onClick = { menuNoteId = null; deleteProgress = note })
+                            }
                         }
                     }
                 }
@@ -3955,7 +3997,33 @@ fun SiteDetailScreen(
                 }
             }
             Spacer(Modifier.height(12.dp))
-
+            val pinnedTasks = progressNotes.filter { it.pinned }
+            if (pinnedTasks.isNotEmpty()) {
+                Text("📌 " + trText("Pinned Tasks", "पिन किए गए काम"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                pinnedTasks.forEach { note ->
+                    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        shape = RoundedCornerShape(14.dp)) {
+                        Row(modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = note.done,
+                                onCheckedChange = { vm.saveProgressNote(note.copy(done = it)) })
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(note.note,
+                                    textDecoration = if (note.done) TextDecoration.LineThrough else null)
+                                Text(formatDate(note.date),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = {
+                                vm.saveProgressNote(note.copy(pinned = false))
+                            }) { Text(trText("Unpin", "पिन हटाएँ")) }
+                        }
+                    }
+                }
+            }
         }
     }
 

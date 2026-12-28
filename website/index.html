@@ -27,6 +27,7 @@ a{color:var(--blue);text-decoration:none}
 .dot.on{background:var(--orange);width:28px;border-radius:99px}
 .fab{position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(92px + env(safe-area-inset-bottom));z-index:30;border:0;cursor:pointer;background:var(--orange);color:#fff;font-weight:800;border-radius:99px;padding:15px 20px;box-shadow:0 10px 24px rgba(255,104,9,.4);font-size:15px}
 .dashhead{overflow:hidden;padding:0}.dashhead img{width:100%;height:300px;object-fit:cover;display:block;background:#E3F0FB}.dashbody{padding:20px}
+.pinnedcard{border-left:5px solid var(--orange)}.pinnedtask{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0;background:#FFF7F0}.pinnedtask input{width:auto;margin-top:4px}.unpinbtn{background:none;border:0;cursor:pointer;font:inherit;font-weight:700;color:var(--orange);padding:6px 4px;white-space:nowrap}
 .note{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}.note input{width:auto;margin-top:4px}.done{text-decoration:line-through;color:var(--mut)}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}.thumb{position:relative}.thumb img{width:100%;height:96px;object-fit:cover;border-radius:14px;cursor:pointer}.thumb button{position:absolute;top:6px;right:6px;border:0;border-radius:50%;width:30px;height:30px;cursor:pointer;background:#fff}
 .dlg{display:none;position:fixed;inset:0;background:rgba(0,39,78,.55);z-index:70;place-items:center;padding:calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left))}.dlg.on{display:grid}.dlgcard{background:#fff;border-radius:22px;padding:26px 22px;max-width:400px;width:100%;text-align:center;box-shadow:0 16px 44px rgba(0,39,78,.25)}.dlgcard .dic{font-size:40px}.dlgcard h3{margin:10px 0 6px;font-size:19px}.dlgcard p{color:var(--mut);margin:0 0 18px;line-height:1.55}.dlgcard .row{justify-content:center}.btn.danger{background:#D92D20}
@@ -49,6 +50,7 @@ a{color:var(--blue);text-decoration:none}
 .card{background:#fff;border-radius:20px;padding:20px;margin:14px 0;box-shadow:0 4px 16px rgba(0,39,78,.07)}
 h2{margin:6px 0 4px;font-size:24px}.sub{color:var(--mut);margin:0 0 14px}
 label{font-weight:700;font-size:13px;display:block;margin:14px 0 6px}
+.siteform label{margin:16px 0 6px;line-height:1.3}.siteform input,.siteform select{height:48px;padding:10px 12px;line-height:1.3}.siteform .grid2{align-items:start}.siteform .grid2 label{margin-top:16px}
 input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:13px;font-size:16px;font-family:inherit;background:#FBFDFF}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .item{flex-wrap:wrap;display:flex;gap:14px;align-items:center;background:#fff;border-radius:18px;padding:14px;margin:10px 0;box-shadow:0 3px 12px rgba(0,39,78,.06);cursor:pointer}
@@ -229,13 +231,13 @@ window.addEventListener('unhandledrejection',function(e){
   <div class="row"><div class="grow"><p class="sub" id="sitesSub">Tap a site to open its dashboard.</p></div>
   <button class="btn orange" onclick="openSiteForm()">＋ Add New Site</button></div>
   <div id="siteList"></div>
-  <div class="formmodal" id="siteFormModal" onclick="if(event.target===this)closeSiteForm()"><div class="card" id="siteFormCard">
+  <div class="formmodal" id="siteFormModal" onclick="if(event.target===this)closeSiteForm()"><div class="card siteform" id="siteFormCard">
     <div class="row"><h3 class="grow" style="margin:0" id="siteFormTitle">Add New Site</h3>
     <button class="btn ghost" onclick="closeSiteForm()">✕</button></div>
-    <label>Site name *</label><input id="siteName" style="padding:9px 12px" placeholder="Connaught Place" maxlength="60" autocapitalize="words" oninput="capInput(this)">
+    <label>Site name *</label><input id="siteName" placeholder="Connaught Place" maxlength="60" autocapitalize="words" oninput="capInput(this)">
     <div class="grid2">
-      <div><label>Type</label><select id="siteType" style="padding:9px 34px 9px 12px;appearance:none;-webkit-appearance:none;background-image:url(&quot;data:image/svg+xml;utf8,<svg xmlns=%27http://www.w3.org/2000/svg%27 width=%2714%27 height=%279%27><path d=%27M1 1l6 6 6-6%27 fill=%27none%27 stroke=%27%2300274E%27 stroke-width=%272%27/></svg>&quot;);background-repeat:no-repeat;background-position:right 12px center"><option>Commercial</option><option>Residential</option><option>Personal</option><option>Other</option></select></div>
-      <div><label>Area name</label><input id="sitePlace" style="padding:9px 12px" placeholder="Connaught Place, Delhi" maxlength="60" autocapitalize="words" oninput="capInput(this)"></div>
+      <div><label>Type</label><select id="siteType" style="padding:10px 34px 10px 12px;appearance:none;-webkit-appearance:none;background-image:url(&quot;data:image/svg+xml;utf8,<svg xmlns=%27http://www.w3.org/2000/svg%27 width=%2714%27 height=%279%27><path d=%27M1 1l6 6 6-6%27 fill=%27none%27 stroke=%27%2300274E%27 stroke-width=%272%27/></svg>&quot;);background-repeat:no-repeat;background-position:right 12px center"><option>Commercial</option><option>Residential</option><option>Personal</option><option>Other</option></select></div>
+      <div><label>Area name</label><input id="sitePlace" placeholder="Connaught Place, Delhi" maxlength="60" autocapitalize="words" oninput="capInput(this)"></div>
     </div>
     <label>Site photo</label><p style="margin:6px 0"><button class="btn ghost" onclick="choosePhoto('sitePhoto')">📷 Add Photo</button></p><input type="file" id="sitePhoto" accept="image/*" style="display:none">
     <img id="sitePhotoPreview" style="display:none;width:100%;max-height:220px;object-fit:cover;border-radius:16px;margin-top:12px" alt="Site photo preview">
@@ -459,7 +461,7 @@ window.addEventListener('unhandledrejection',function(e){
 <div class="refreshbar" id="refreshBar"></div><div class="refreshspin" id="refreshSpin">↻</div>
 <div class="toast" id="toast"></div>
 <div class="formmodal" id="sitePhotoModal" onclick="if(event.target===this)closeSitePhoto()"><div class="card">
-    <div class="row"><button class="btn ghost" onclick="closeSitePhoto()">← Back</button><h3 class="grow" style="margin:0">Site Photo Update</h3></div>
+    <div class="row"><h3 class="grow" style="margin:0">Site Photo Update</h3><button class="btn ghost" aria-label="Cancel" title="Cancel" style="font-size:18px;padding:8px 14px" onclick="closeSitePhoto()">✕</button></div>
     <img id="sitePhotoUpdatePreview" style="display:none;width:100%;max-height:300px;object-fit:cover;border-radius:16px;margin-top:12px" alt="Site photo preview">
     <p style="margin:6px 0"><button class="btn ghost" onclick="choosePhoto('sitePhotoInput')">📷 Add Photo</button></p>
     <input type="file" id="sitePhotoInput" accept="image/*" style="display:none">
@@ -560,6 +562,7 @@ Object.assign(HI,{'Complete English':'पूरी अंग्रेज़ी',
 Object.assign(HI,{'Report PDFs':'रिपोर्ट PDF','Generated reports':'बनाई गई रिपोर्ट','No report PDF yet.':'अभी कोई रिपोर्ट PDF नहीं है।','Download':'डाउनलोड','Clear All':'सभी साफ़ करें','Plan / Photos':'योजना / फ़ोटो','Add Plan':'योजना जोड़ें','+ Add Plan / Photo':'+ योजना / फ़ोटो जोड़ें','Add Plan / Photo':'योजना / फ़ोटो जोड़ें','Plan photo':'योजना फ़ोटो','Plan text':'योजना का विवरण','Write about this plan / photo':'इस योजना / फ़ोटो के बारे में लिखें','Save Plan':'योजना सेव करें','No plan / photo yet.':'अभी कोई योजना / फ़ोटो नहीं है।','Choose a plan photo':'योजना फ़ोटो चुनें','Plan saved':'योजना सेव हो गई','Camera':'कैमरा','Gallery':'गैलरी','Save Photo':'फ़ोटो सेव करें','Site photo saved':'साइट फ़ोटो सेव हो गई','Choose a site photo':'साइट फ़ोटो चुनें','Add Location':'स्थान जोड़ें','Use my location':'मेरा स्थान उपयोग करें','Report PDF':'रिपोर्ट PDF','Plan / Photo':'योजना / फ़ोटो'});
 Object.assign(HI,{'Learn and IS Codes':'सीखें और IS कोड','Feed articles and important IS codes, open inside the app':'फ़ीड लेख और ज़रूरी IS कोड, ऐप के अंदर खोलें','Open Feed':'फ़ीड खोलें','Tools for site work':'साइट काम के टूल','Calculator and Scanner PDF in one tap':'कैलकुलेटर और स्कैनर PDF एक टैप में','Tap a site to open its dashboard.':'डैशबोर्ड खोलने के लिए साइट पर टैप करें।','＋ Add New Site':'＋ नई साइट जोड़ें','Add New Site':'नई साइट जोड़ें','Site Dashboard':'साइट डैशबोर्ड','Crack photos':'क्रैक फ़ोटो','Reports':'रिपोर्ट','Notes':'नोट्स','This is a record status only, not a safety certificate. Final decision by qualified engineer.':'यह केवल रिकॉर्ड स्थिति है, सुरक्षा प्रमाणपत्र नहीं। अंतिम निर्णय योग्य इंजीनियर लेगा।','Crack History':'क्रैक हिस्ट्री','Date-wise crack photos':'तारीख़ के हिसाब से क्रैक फ़ोटो','Site Photo / Update':'साइट फ़ोटो / अपडेट','Location':'स्थान','Edit Site':'साइट बदलें','Save Changes':'बदलाव सेव करें','No crack photo yet':'अभी कोई क्रैक फ़ोटो नहीं','Record started':'रिकॉर्ड शुरू हो गया','crack photos saved':'क्रैक फ़ोटो सेव हैं','Open in Google Maps':'Google Maps में खोलें','No sites added yet.':'अभी कोई साइट नहीं जोड़ी गई।','Create your first site to start recording crack photos and reports.':'क्रैक फ़ोटो और रिपोर्ट शुरू करने के लिए अपनी पहली साइट बनाएँ।'});
 Object.assign(HI,{'Notes & Tasks':'नोट्स और काम','Notes and tasks':'नोट्स और काम','Write an important note or plan for this site':'इस साइट के लिए ज़रूरी नोट या योजना लिखें','Add Note':'नोट जोड़ें','No notes yet.':'अभी कोई नोट नहीं।','Site Images':'साइट छवियाँ','Add site image':'साइट छवि जोड़ें','Crop':'क्रॉप','Square':'वर्ग','Original':'मूल','Zoom':'ज़ूम','Save Image':'छवि सेव करें','No site image yet.':'अभी कोई साइट छवि नहीं।','Image saved':'छवि सेव हो गई','Note saved':'नोट सेव हो गया','Edit note':'नोट बदलें'});
+Object.assign(HI,{'Pin to Dashboard':'डैशबोर्ड पर पिन करें','Unpin from Dashboard':'डैशबोर्ड से पिन हटाएँ','Pinned Tasks':'पिन किए गए काम','Pinned to Dashboard':'डैशबोर्ड पर पिन किया गया','Unpinned':'पिन हटाया गया','Edit':'बदलें','Task options':'काम के विकल्प'});
 Object.assign(HI,{'Dashboard':'डैशबोर्ड','Article':'लेख','Recycle Bin':'रीसायकल बिन','Pin':'पिन करें','Unpin':'पिन हटाएँ','Hide':'छिपाएँ','Unhide':'वापस दिखाएँ','Hidden':'छिपाए गए','Hide hidden':'छिपाए गए बंद करें','Pinned':'पिन किए गए','Recent':'हाल के','Unpin one article first (max 3 pins)':'पहले एक लेख अनपिन करो (अधिकतम 3 पिन)','Delete':'हटाएँ','Add location from Edit Site':'Edit Site से स्थान जोड़ें','Latest Blog':'ताज़ा ब्लॉग',"Today's articles":'आज के लेख','Recent articles':'हाल के लेख','View All':'सभी देखें','Article pinned':'लेख पिन किया गया','Article unpinned':'लेख का पिन हटाया गया','Article hidden':'लेख छिपाया गया','Article unhidden':'लेख वापस दिखाया गया','Moved to Recycle Bin':'रीसायकल बिन में भेजा गया','Restored':'वापस लाया गया','Permanently deleted':'हमेशा के लिए हटाया गया'});
 /* Hinglish = same Hindi meaning, written in English (Roman) letters.
    Generated from the Hindi text above, so meaning never changes. */
@@ -607,7 +610,8 @@ function applyLang(){
 function setLang(l){lang=l;store.set('insiter_lang',l);applyLang()}
 
 let toastTimer=null;function toast(m){const t=$('toast');t.textContent=tr(m).replace(/[\u2713\u2714\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu,'').replace(/\s+/g,' ').trim();t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200)}
-let viewStack=[],currentView='home';const scrollPos={};
+let viewStack=[],currentView='home',dashNotesOpen=false;const scrollPos={};
+const PARENT_VIEW={bin:'settings',about:'settings',terms:'settings',dashboard:'sites',crackhistory:'sites',plan:'sites',reports:'sites',article:'feed',pdf:'is',calc:'home',scan:'home',crack:'home',settings:'home'};
 let routeSiteId=null,routeArticleUrl='',routeIsIdx=null,pendingArticleUrl='';
 function closeMenus(){document.querySelectorAll('.sitemenu.on').forEach(x=>x.classList.remove('on'))}
 let photoChoiceTarget=null;
@@ -639,12 +643,13 @@ function showView(v){currentView=v;closeMenus();updateHeader(v);
  const navV={dashboard:'sites',crackhistory:'sites',reports:'sites',plan:'sites',article:'feed',pdf:'is'}[v]||v;
  document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.v===navV));
  saveRoute(v)}
-function go(v){scrollPos[currentView]=window.scrollY;
+function go(v){scrollPos[currentView]=window.scrollY;if(v!=='dashboard')dashNotesOpen=false;
  if(v!==currentView){viewStack.push(currentView);if(viewStack.length>30)viewStack.shift()}
  showView(v);window.scrollTo({top:0,behavior:'smooth'});
  if(v==='scan'&&isPhone()&&!scanImgs.length)setTimeout(()=>choosePhoto('scanPhoto'),120)}
 function goBack(){scrollPos[currentView]=window.scrollY;
- const prev=viewStack.pop()||'home';showView(prev);
+ if(currentView==='dashboard'&&dashNotesOpen){dashNotesOpen=false;renderDashboard();updateHeader('dashboard');window.scrollTo({top:0,behavior:'auto'});return}
+ const prev=viewStack.pop()||PARENT_VIEW[currentView]||'home';showView(prev);
  window.scrollTo({top:scrollPos[prev]||0,behavior:'auto'})}
 function navClick(v){
  const same=v===currentView;
@@ -678,7 +683,7 @@ function restoreRoute(){
   if(IS[i]){viewStack=['is'];currentView='pdf';openIS(i);return}
   viewStack=[];currentView='is';showView('is');return}
  const views=['home','sites','crack','feed','is','calc','scan','settings','bin','about','terms'];
- if(views.includes(name)){viewStack=[];currentView=name;showView(name)}}
+ if(views.includes(name)){viewStack=PARENT_VIEW[name]?[PARENT_VIEW[name]]:[];currentView=name;showView(name)}}
 window.addEventListener('hashchange',()=>{if(location.hash&&location.hash!==routeHash(currentView))restoreRoute()});
 let slideIdx=0,slideTimer=null,editingSiteId=null,currentSiteId=null;
 function setSlide(i,manual){slideIdx=(i+3)%3;const el=$('homeSlides');if(el)el.style.transform='translateX(-'+(slideIdx*100)+'%)';
@@ -774,15 +779,24 @@ function renderSites(){$('siteList').innerHTML=sites.length?sites.map(s=>{
 function openSite(id){currentSiteId=id;routeSiteId=id;renderDashboard();go('dashboard')}
 function siteCrack(id){currentSiteId=id;routeSiteId=id;go('crack');$('crackSite').value=id;renderCracks();setTimeout(()=>choosePhoto('crackPhoto'),80)}
 function openCrackFlow(){go('crack');renderCracks();setTimeout(()=>choosePhoto('crackPhoto'),80)}
-function renderNotes(siteId){const list=siteNotes.filter(n=>n.siteId===siteId).sort((a,b)=>b.date.localeCompare(a.date));
+function renderNotes(siteId){const list=siteNotes.filter(n=>n.siteId===siteId).sort((a,b)=>((b.pinned?1:0)-(a.pinned?1:0))||b.date.localeCompare(a.date));
  return list.length?list.map(n=>`<div class="note"><input type="checkbox" ${n.done?'checked':''} onchange="toggleNote(${n.id},this.checked)">
- <div class="grow"><div class="${n.done?'done':''}">${esc(n.text)}</div><div class="mut">${fmtDate(n.date)}</div></div>
- <button class="del" onclick="editNote(${n.id})">✏️</button><button class="del" onclick="delNote(${n.id})">🗑</button></div>`).join('')
+ <div class="grow"><div class="${n.done?'done':''}">${n.pinned?'📌 ':''}${esc(n.text)}</div><div class="mut">${fmtDate(n.date)}</div></div>
+ <div class="sitemenuwrap"><button class="dotsbtn" aria-label="${tr('Task options')}" onclick="toggleSiteMenu(event,'notemenu-${n.id}')">⋮</button>
+ <div class="sitemenu" id="notemenu-${n.id}" onclick="event.stopPropagation()">
+ <button onclick="editNote(${n.id})">✏️ ${tr('Edit')}</button>
+ <button onclick="togglePinNote(${n.id})">📌 ${tr(n.pinned?'Unpin from Dashboard':'Pin to Dashboard')}</button>
+ <button class="danger" onclick="delNote(${n.id})">🗑 ${tr('Delete')}</button>
+ </div></div></div>`).join('')
  :'<p class="sub" style="margin:0">'+tr('No notes yet.')+'</p>'}
+function togglePinNote(id,fromDash){const n=siteNotes.find(x=>x.id===id);if(!n)return;
+ n.pinned=!n.pinned;store.set('insiter_notes',siteNotes);
+ if(fromDash)renderDashboard();else openNotes();
+ toast(n.pinned?'Pinned to Dashboard':'Unpinned')}
 function addNote(siteId){const t=$('noteText').value.trim();if(!t)return toast('Write an important note or plan for this site');
- siteNotes.unshift({id:Date.now(),siteId,text:t.slice(0,600),date:new Date().toISOString().slice(0,10),done:false});
+ siteNotes.unshift({id:Date.now(),siteId,text:t.slice(0,600),date:new Date().toISOString().slice(0,10),done:false,pinned:false});
  store.set('insiter_notes',siteNotes);openNotes();toast('Note saved')}
-function toggleNote(id,done){const n=siteNotes.find(x=>x.id===id);if(n){n.done=done;store.set('insiter_notes',siteNotes);openNotes()}}
+function toggleNote(id,done,fromDash){const n=siteNotes.find(x=>x.id===id);if(n){n.done=done;store.set('insiter_notes',siteNotes);if(fromDash)renderDashboard();else openNotes()}}
 function editNote(id){const n=siteNotes.find(x=>x.id===id);if(!n)return;const t=prompt(tr('Edit note'),n.text);
  if(t&&t.trim()){n.text=t.trim().slice(0,600);store.set('insiter_notes',siteNotes);openNotes()}}
 function delNote(id){const n=siteNotes.find(x=>x.id===id);if(!n)return;
@@ -920,13 +934,19 @@ function renderPlanPage(){const s=sites.find(x=>x.id===currentSiteId);const box=
   </div>
   <div id="planList">${renderPlans(s.id)}</div>`}
 function openPlanAdd(){const f=document.getElementById('planForm');if(f){f.style.display='block';f.scrollIntoView({behavior:'smooth'})}}
-function openNotes(){const s=sites.find(x=>x.id===currentSiteId);if(!s)return;const box=$('dashboardBody');
+function openNotes(){const s=sites.find(x=>x.id===currentSiteId);if(!s)return;dashNotesOpen=true;$('topTitle').textContent=tr('Notes & Tasks');$('topBack').style.display='flex';const box=$('dashboardBody');
  box.innerHTML=`<div class="card"><h3 style="margin:0 0 10px">📝 ${tr('Notes & Tasks')}</h3>
  <textarea id="noteText" rows="3" maxlength="600" placeholder="${tr('Write an important note or plan for this site')}"></textarea>
  <p><button class="btn orange" onclick="addNote(${s.id})">${tr('Add Note')}</button></p>
  <div id="noteList">${renderNotes(s.id)}</div></div>`;
  window.scrollTo(0,0);setTimeout(()=>{const t=$('noteText');if(t)t.focus()},200)}
-function renderDashboard(){const s=sites.find(x=>x.id===currentSiteId);const box=$('dashboardBody');if(!box)return;if(currentView==='reports')renderReportsPage();
+function renderPinnedTasks(siteId){const list=siteNotes.filter(n=>n.siteId===siteId&&n.pinned).sort((a,b)=>b.date.localeCompare(a.date));
+ if(!list.length)return '';
+ return `<div class="card pinnedcard"><h3 style="margin:0 0 6px">📌 ${tr('Pinned Tasks')}</h3>`+
+ list.map(n=>`<div class="pinnedtask"><input type="checkbox" ${n.done?'checked':''} onchange="toggleNote(${n.id},this.checked,true)">
+ <div class="grow"><div class="${n.done?'done':''}">${esc(n.text)}</div><div class="mut">${fmtDate(n.date)}</div></div>
+ <button class="unpinbtn" onclick="togglePinNote(${n.id},true)">${tr('Unpin')}</button></div>`).join('')+'</div>'}
+function renderDashboard(){dashNotesOpen=false;const s=sites.find(x=>x.id===currentSiteId);const box=$('dashboardBody');if(!box)return;if(currentView==='reports')renderReportsPage();
  if(!s){box.innerHTML='<div class="empty">'+tr('No sites added yet.')+'</div>';return}
  const list=cracks.filter(c=>c.siteId===s.id).sort((a,b)=>b.date.localeCompare(a.date));
  const counts=tr('Crack photos')+' '+list.length+' · '+tr('Reports')+' '+reportHist.filter(r=>r.siteId===s.id).length+' · '+tr('Notes')+' '+siteNotes.filter(n=>n.siteId===s.id).length;
@@ -944,7 +964,7 @@ function renderDashboard(){const s=sites.find(x=>x.id===currentSiteId);const box
    <div class="ic o">🗺️</div><h3>${tr('Add Plan')}</h3><p>${tr('Plan photo')} / PDF + ${tr('Plan text')}</p></div>
   <div class="tile" onclick="openNotes()"><div class="ic">📝</div><h3>${tr('Notes & Tasks')}</h3><p>${tr('Notes and tasks')}</p></div>
  </div>
-`}
+ ${renderPinnedTasks(s.id)}`}
 
 $('crackDate').value=new Date().toISOString().slice(0,10);
 $('crackPhoto').onchange=e=>{const f=e.target.files[0];if(f)readImg(f,d=>{crackImg=d;$('crackPreview').src=d;$('crackPreview').style.display='block';$('crackRemarkWrap').style.display='grid';$('remarkChips').style.display='flex';setTimeout(()=>$('crackRemark').focus(),150)})};
