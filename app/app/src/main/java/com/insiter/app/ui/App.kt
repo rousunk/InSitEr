@@ -1224,35 +1224,35 @@ data class IsCodeInfo(val code:String,val name:String,val about:String,val point
 fun IsCodesScreen() {
     val context = LocalContext.current
     val codes = listOf(
-        IsCodeInfo("IS 456","Plain and Reinforced Concrete","RCC design aur construction ka main code.",
-            listOf("RCC ke liye minimum M20 grade, exposure ke hisaab se grade/cover badhega.","Crack width normal condition me 0.3 mm se zyada nahi.","Curing kam se kam 7 din (OPC), blended cement 10 din.","Cover, development length, lap length check karo."),
+        IsCodeInfo("IS 456","Plain and Reinforced Concrete","The main code for RCC design and construction.",
+            listOf("Use minimum M20 grade for RCC; grade and cover increase with exposure condition.","Crack width should not exceed 0.3 mm in normal conditions.","Cure for at least 7 days (OPC) and 10 days with blended cement.","Check cover, development length and lap length for the member and exposure condition."),
             listOf("Development length: Ld = φ × σs / (4 × τbd)","Cube strength (MPa) = Failure load (N) / Area (mm²)"),
             listOf("Concrete grades" to 29,"Durability" to 30,"Curing" to 41,"Acceptance criteria" to 42,"Beams" to 49,"Development length" to 55,"Deflection" to 88,"Cracking" to 89),
             "IS 456 : 2000 PDF","https://law.resource.org/pub/in/bis/S03/is.456.2000.pdf"),
-        IsCodeInfo("IS 516","Methods of Tests for Strength of Concrete","Cube, UPV aur rebound test ka method. PDF purana 1959 edition hai, current BIS se verify karo.",
-            listOf("Cube result 3 specimen ke average se banta hai.","7-day early idea hai, final acceptance 28-day par.","UPV uniformity batata hai, strength certificate nahi.","Rebound surface hardness hai, seedha strength mat banao."),
+        IsCodeInfo("IS 516","Methods of Tests for Strength of Concrete","Methods for cube, UPV and rebound hammer tests. The PDF below is the old 1959 edition; verify the current part-wise edition with BIS.",
+            listOf("A cube result is the average of three specimens.","The 7-day result is only an early indication; final acceptance is based on the 28-day result.","UPV indicates concrete uniformity and quality; it is not a direct strength certificate.","The rebound hammer indicates surface hardness; do not convert it directly into strength."),
             listOf("Cube MPa = Load (kN) × 1000 / 22,500","UPV velocity = Path length / Time"),
             listOf("Test specimen" to 12,"Specimen curing" to 14,"Compressive strength" to 16,"Flexural strength" to 21,"Age at test / report" to 23),
             "IS 516 : 1959 PDF","https://law.resource.org/pub/in/bis/S03/is.516.1959.pdf"),
-        IsCodeInfo("IS 1893","Earthquake Resistant Design","Seismic zone aur earthquake force. PDF Part 1 : 2002 hai, current 2016 BIS se verify karo.",
-            listOf("Site ka seismic zone (II–V) confirm karo.","School/hospital ke liye importance factor zyada.","Soft storey, irregular shape, short column pehle pakdo."),
+        IsCodeInfo("IS 1893","Earthquake Resistant Design","Seismic zones, earthquake forces and design. The PDF below is Part 1, 2002 edition; verify the current 2016 edition with BIS.",
+            listOf("First confirm the seismic zone of the site (II to V).","Importance factor is higher for important buildings such as hospitals and schools.","Identify weak points first, such as soft storeys, irregular shapes and short columns."),
             listOf("Base shear: VB = Ah × W","Ah = (Z/2) × (I/R) × (Sa/g)","Period approx: T ≈ 0.075 × h^0.75"),
             listOf("Zone / importance factor" to 17,"Irregular building" to 22,"Base shear" to 28,"Fundamental period" to 28,"Storey drift" to 31),
             "IS 1893 (Part 1) : 2002 PDF","https://law.resource.org/pub/in/bis/S03/is.1893.1.2002.pdf"),
-        IsCodeInfo("IS 13920","Ductile Detailing of RC Structures","Earthquake area me beam-column detailing. PDF 1993 hai, current 2016 BIS se verify karo.",
-            listOf("Strong column, weak beam.","Joint me confinement ties zaroor do.","Lap splice hinge zone me mat rakho."),
-            listOf("Hinge zone ties spacing ≤ min(d/4, 8φ, 100 mm) — current edition se confirm karo"),
+        IsCodeInfo("IS 13920","Ductile Detailing of RC Structures","Beam and column detailing rules for earthquake areas. The PDF below is the 1993 edition; verify the current 2016 edition and amendments with BIS.",
+            listOf("Strong column, weak beam.","Always provide confinement ties (close stirrups) in beam-column joints.","Do not place lap splices in hinge zones."),
+            listOf("Hinge zone ties spacing ≤ min(d/4, 8φ, 100 mm) — confirm with the current edition"),
             listOf("Scope" to 6,"Beam detailing" to 8,"Column detailing" to 10,"Special confining reinforcement" to 13,"Shear wall" to 17),
             "IS 13920 : 1993 PDF","https://law.resource.org/pub/in/bis/S03/is.13920.1993.pdf"),
-        IsCodeInfo("IS 875","Design Loads for Buildings","Dead, live aur wind load (Part 1/2/3).",
-            listOf("Part 1 dead load, Part 2 live load, Part 3 wind load.","Load combination sahi chuno."),
+        IsCodeInfo("IS 875","Design Loads for Buildings","Dead load, imposed load and wind load (Parts 1, 2 and 3).",
+            listOf("Part 1: dead load. Part 2: imposed or live load. Part 3: wind load.","Choose the correct load combination; do not design for only one load."),
             listOf("Wind pressure: pz = 0.6 × Vz²","Vz = Vb × k1 × k2 × k3 × k4","Example: 1.5 × (DL + LL)"),
             listOf("Dead load unit weight (Part 1)" to 9,"Basic wind speed (Part 3)" to 12,"Design wind pressure (Part 3)" to 16,"Pressure coefficients (Part 3)" to 17),
             "IS 875 (Part 3) Wind PDF","https://law.resource.org/pub/in/bis/S03/is.875.3.1987.pdf"),
-        IsCodeInfo("IS 15988","Seismic Evaluation and Retrofitting","Purani building ki earthquake safety check aur strengthening.",
-            listOf("Pehle screening: crack, soft storey, record dekho.","Detailed evaluation qualified engineer se karao.","Jacketing/bracing/shear wall se strong karo."),
-            listOf("DCR = Demand / Capacity (DCR > 1 = retrofit chahiye)"),
-            listOf("Scope" to 6,"Preliminary evaluation" to 9,"Detailed evaluation" to 13,"Strengthening / jacketing" to 15,"Irregularity hatana" to 16),
+        IsCodeInfo("IS 15988","Seismic Evaluation and Retrofitting","Earthquake safety evaluation and strengthening of existing buildings.",
+            listOf("First screen the building: cracks, soft storeys, irregularities and old drawings or records.","Then carry out detailed evaluation by a qualified engineer.","Weak members can be strengthened by jacketing, bracing or shear walls."),
+            listOf("DCR = Demand / Capacity (DCR above 1 means retrofitting is needed)"),
+            listOf("Scope" to 6,"Preliminary evaluation" to 9,"Detailed evaluation" to 13,"Strengthening / jacketing" to 15,"Removing irregularity" to 16),
             "IS 15988 : 2013 PDF","https://law.resource.org/pub/in/bis/S03/is.15988.2013.pdf")
     )
     var selected by remember { mutableStateOf<IsCodeInfo?>(null) }
@@ -1261,7 +1261,7 @@ fun IsCodesScreen() {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             item {
                 Text("Important IS Codes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Code par tap karo — pehle important points, formula aur table of contents. PDF uske baad button se khulega.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text("Tap a code to see important points, formulas and the table of contents first. Open the PDF with the button below.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(12.dp))
             }
             items(codes) { c ->
@@ -1269,7 +1269,7 @@ fun IsCodesScreen() {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(c.code, fontWeight = FontWeight.Bold, color = BrandOrange)
                         Text(c.name)
-                        Text("⭐ Important points + formula pehle", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("⭐ Important points and formulas first", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -1288,7 +1288,7 @@ fun IsCodesScreen() {
                 sel.formulas.forEach { Text(it, Modifier.padding(vertical = 3.dp), fontWeight = FontWeight.SemiBold) }
                 Spacer(Modifier.height(12.dp))
                 Text("📑 Table of Contents", fontWeight = FontWeight.Bold)
-                Text("Topic par tap karo, PDF seedha usi page par khulega. Page number PDF viewer wala hai.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Tap an important topic to open the PDF directly on that page. Page numbers are PDF viewer page numbers.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(sel.toc) { (topic, page) ->
                 Row(modifier = Modifier.fillMaxWidth().clickable { openUrl(context, sel.pdfUrl + "#page=" + page) }.padding(vertical = 10.dp)) {
@@ -1299,9 +1299,9 @@ fun IsCodesScreen() {
             item {
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = { openUrl(context, sel.pdfUrl) }, modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) { Text("📄 " + sel.pdfLabel + " kholo") }
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) { Text("📄 Open " + sel.pdfLabel) }
                 Spacer(Modifier.height(8.dp))
-                Text("PDF BIS ka published standard hai, copyright BIS. InSitEr host nahi karta. Current edition BIS (bis.gov.in) se verify karo.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Source: a standard published by BIS; copyright belongs to BIS. InSitEr does not host it. Verify the current edition and amendments with BIS (bis.gov.in).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

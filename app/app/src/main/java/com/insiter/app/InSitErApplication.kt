@@ -18,6 +18,10 @@ class InSitErApplication : Application() {
                 if (now - last > 5000) {
                     val intent = Intent(this, CrashActivity::class.java).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        putExtra(
+                            CrashActivity.EXTRA_ERROR_TEXT,
+                            error.stackTraceToString().take(4000)
+                        )
                     }
                     startActivity(intent)
                 }

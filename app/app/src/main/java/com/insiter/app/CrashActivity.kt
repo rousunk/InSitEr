@@ -1,6 +1,8 @@
 package com.insiter.app
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -39,12 +41,20 @@ private val Muted = Color(0xFF5B7186)
 private val Bg = Color(0xFFEEF4FA)
 
 class CrashActivity : ComponentActivity() {
+
+    companion object {
+        const val EXTRA_ERROR_TEXT = "extra_error_text"
+        const val DEVELOPER_EMAIL = "info.insiter@gmail.com"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val errorText = intent.getStringExtra(EXTRA_ERROR_TEXT) ?: "Unknown error"
         setContent {
             InSitErTheme(darkTheme = false) {
                 ErrorScreen(
+                    onSendToDeveloper = { sendErrorToDeveloper(errorText) },
                     onRestart = {
                         val intent = Intent(this, MainActivity::class.java).apply {
                             addFlags(
@@ -60,10 +70,38 @@ class CrashActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun sendErrorToDeveloper(errorText: String) {
+        val body = buildString {
+            appendLine("Hello InSitEr Team,")
+            appendLine()
+            appendLine("The app showed an error screen. Details are below.")
+            appendLine()
+            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+            appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine()
+            appendLine("Error:")
+            append(errorText)
+        }
+        val intent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("mailto:$DEVELOPER_EMAIL")
+            putExtra(Intent.EXTRA_SUBJECT, "InSitEr error report")
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        try {
+            startActivity(Intent.createChooser(intent, "Send this to developer"))
+        } catch (_: Exception) {
+            // No email app on this phone; stay on the error screen.
+        }
+    }
 }
 
 @Composable
-private fun ErrorScreen(onRestart: () -> Unit, onClose: () -> Unit) {
+private fun ErrorScreen(
+    onSendToDeveloper: () -> Unit,
+    onRestart: () -> Unit,
+    onClose: () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -143,6 +181,28 @@ private fun ErrorScreen(onRestart: () -> Unit, onClose: () -> Unit) {
             ) {
                 Text("Close App", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = onSendToDeveloper,
+                colors = ButtonDefaults.buttonColors(containerColor = Navy),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                Text(
+                    "✉️ Send this to developer",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Error details will be sent to info.insiter@gmail.com",
+                color = Muted,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
