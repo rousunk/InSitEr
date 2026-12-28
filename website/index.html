@@ -55,6 +55,7 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 .reader img{max-width:100%;height:auto;border-radius:14px}
 .reader h2{font-size:22px}.reader table{max-width:100%}
 .pdfview{width:100%;height:72vh;border:1.5px solid var(--line);border-radius:18px;background:#fff}
+#siteList{max-height:55vh;overflow-y:auto;padding-right:2px}
 .tocrow{display:flex;justify-content:space-between;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.tocrow:last-child{border-bottom:0}.tocrow b{color:var(--orange);white-space:nowrap}
 .points{margin:8px 0;padding-left:22px;line-height:1.7}.formula{background:#EEF4FA;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;font-weight:700;line-height:1.6}.formula small{display:block;color:var(--mut);font-weight:500}
 .src{background:#FFF2E8;border:1px solid #FFD9BE;border-radius:14px;padding:12px 14px;font-size:13px;margin:12px 0}
@@ -90,15 +91,14 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 </section>
 
 <section class="view" id="v-sites">
-  <h2>My Sites</h2><p class="sub">Site add karo, data isi device par save hoga. No login.</p>
+  <h2>My Sites</h2><p class="sub">Site banao, data isi device par save hoga.</p>
   <div class="card">
-    <label>Site name *</label><input id="siteName" placeholder="Govt. Senior Secondary School">
+    <label>Site name *</label><input id="siteName" placeholder="Connaught Place" maxlength="60" autocapitalize="words" oninput="capInput(this)">
     <div class="grid2">
-      <div><label>Type</label><select id="siteType"><option>School</option><option>Home</option><option>Hospital</option><option>Office</option><option>Other</option></select></div>
-      <div><label>Place</label><input id="sitePlace" placeholder="Village / City, District"></div>
+      <div><label>Type</label><select id="siteType"><option>Home</option><option>School</option><option>Office</option><option>Hospital</option><option>Shop</option><option>Other</option></select></div>
+      <div><label>City</label><input id="sitePlace" placeholder="Delhi" maxlength="40" autocapitalize="words" oninput="capInput(this)"></div>
     </div>
-    <label>Site photo (optional)</label><input type="file" id="sitePhoto" accept="image/*">
-    <p><button class="btn orange" onclick="addSite()">Save Site</button></p>
+    <p><button class="btn orange" onclick="addSite()">Create Site</button></p>
   </div>
   <div id="siteList"></div>
 </section>
@@ -212,6 +212,8 @@ let crackImg='',scanImgs=[];
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
 function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));$('v-'+v).classList.add('on');
  document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo({top:0,behavior:'smooth'})}
+function capWords(v){return v.replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase())}
+function capInput(el){const p=el.selectionStart;el.value=capWords(el.value);try{el.setSelectionRange(p,p)}catch(e){}}
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function fmtDate(d){return new Date(d+'T00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}
 function readImg(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
@@ -219,17 +221,16 @@ function readImg(file,cb){const r=new FileReader();r.onload=()=>{const im=new Im
  c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
  cb(c.toDataURL('image/jpeg',.72))};im.src=r.result};r.readAsDataURL(file)}
 
-function addSite(){const name=$('siteName').value.trim();if(!name)return toast('Site name likho');
- const save=photo=>{sites.unshift({id:Date.now(),name,type:$('siteType').value,place:$('sitePlace').value.trim(),photo:photo||''});
-  store.set('insiter_sites',sites);$('siteName').value=$('sitePlace').value='';$('sitePhoto').value='';
-  renderAll();toast('Site save ho gaya ✓');go('crack')};
- const f=$('sitePhoto').files[0];f?readImg(f,save):save('')}
+function addSite(){const name=capWords($('siteName').value.trim()).slice(0,60);if(!name)return toast('Site name likho');
+ sites.unshift({id:Date.now(),name,type:$('siteType').value,place:capWords($('sitePlace').value.trim()).slice(0,40),photo:''});
+ store.set('insiter_sites',sites);$('siteName').value=$('sitePlace').value='';
+ renderAll();toast('Site ban gaya ✓');go('crack')}
 function delSite(id){if(!confirm('Site aur uske crack photo delete karein?'))return;
  sites=sites.filter(s=>s.id!==id);cracks=cracks.filter(c=>c.siteId!==id);
  store.set('insiter_sites',sites);store.set('insiter_cracks',cracks);renderAll();toast('Delete ho gaya')}
 function renderSites(){$('siteList').innerHTML=sites.length?sites.map(s=>{
  const n=cracks.filter(c=>c.siteId===s.id).length;return `
- <div class="item" onclick="openSite(${s.id})">${s.photo?`<img src="${s.photo}">`:'<div class="ic" style="margin:0">🏢</div>'}
+ <div class="item" onclick="openSite(${s.id})"><div class="ic" style="margin:0">🏢</div>
  <div class="grow"><b>${esc(s.name)}</b><div class="mut">${esc(s.type)}${s.place?' · '+esc(s.place):''}</div></div>
  <span class="pill">${n} crack photo</span><button class="del" onclick="event.stopPropagation();delSite(${s.id})">🗑</button></div>`}).join('')
  :'<div class="empty">🏢<br>Abhi koi site nahi hai.<br>Upar se pehla site add karo.</div>';

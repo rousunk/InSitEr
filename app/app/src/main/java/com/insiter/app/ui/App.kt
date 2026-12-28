@@ -603,7 +603,7 @@ fun HomeScreen(
 ) {
     val strings = LocalStrings.current
     val allDues = buildDueItems(data)
-    // Site health area: first site (e.g. Govt School) with its own counts.
+    // Site health area: first site with its own counts.
     val healthSite = data.buildings.firstOrNull()
     val siteDues = if (healthSite == null) allDues
         else allDues.filter { it.buildingId == healthSite.id }
@@ -2419,34 +2419,32 @@ fun FormDialog(
     )
 }
 
+fun capWords(v: String): String =
+    v.split(" ").joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+
 @Composable
 fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building) -> Unit) {
     val strings = LocalStrings.current
     var name by remember { mutableStateOf(existing?.name ?: "") }
-    var address by remember { mutableStateOf(existing?.address ?: "") }
+    var city by remember { mutableStateOf(existing?.address ?: "") }
     var type by remember { mutableStateOf(existing?.type ?: "House") }
-    var owner by remember { mutableStateOf(existing?.ownerName ?: "") }
-    var notes by remember { mutableStateOf(existing?.notes ?: "") }
     FormDialog(
         title = if (existing == null) strings.addSite else strings.editSite,
         saveEnabled = name.isNotBlank(), onDismiss = onDismiss,
         onSave = {
             onSave(
                 (existing ?: Building(name = name)).copy(
-                    name = name.trim(), address = address.trim(), type = type,
-                    ownerName = owner.trim(), notes = notes.trim()
+                    name = capWords(name.trim()).take(60), address = capWords(city.trim()).take(40), type = type
                 )
             )
         }
     ) {
-        FormField(strings.siteName, name) { name = it }
+        FormField("Site name (e.g. Connaught Place) *", name) { name = capWords(it).take(60) }
         OptionField(
             strings.type, type,
             listOf("House", "School", "Office", "Hospital", "Shop", "Other")
         ) { type = it }
-        FormField(strings.address, address) { address = it }
-        FormField(strings.ownerName, owner) { owner = it }
-        FormField(strings.notes, notes) { notes = it }
+        FormField("City (e.g. Delhi)", city) { city = capWords(it).take(40) }
     }
 }
 
