@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 import androidx.room.withTransaction
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -47,6 +48,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val specimens = FlowList(dao.specimens())
     val reminders = FlowList(dao.reminders())
     val progressNotes = FlowList(dao.progressNotes())
+    val reports = FlowList(dao.reports())
 
     // Recycle Bin: soft-deleted items, auto-purged after 30 days on app open.
     val binBuildings = FlowList(dao.binBuildings())
@@ -56,17 +58,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val binPours = FlowList(dao.binPours())
     val binNotes = FlowList(dao.binNotes())
     val binReminders = FlowList(dao.binReminders())
+    val binReports = FlowList(dao.binReports())
 
     init { purgeBin() }
     fun purgeBin() = viewModelScope.launch {
         val cut = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
         dao.purgeNotes(cut); dao.purgePhotos(cut); dao.purgeCracks(cut)
         dao.purgePours(cut); dao.purgeMembers(cut); dao.purgeReminders(cut)
+        dao.binReportsOnce().filter { (it.deletedAt ?: Long.MAX_VALUE) < cut }
+            .forEach { runCatching { File(it.filePath).delete() } }
+        dao.purgeReports(cut)
         dao.purgeBuildings(cut)
     }
     fun clearBin() = viewModelScope.launch {
         dao.clearBinNotes(); dao.clearBinPhotos(); dao.clearBinCracks()
         dao.clearBinPours(); dao.clearBinMembers(); dao.clearBinReminders()
+        dao.binReportsOnce().forEach { runCatching { File(it.filePath).delete() } }
+        dao.clearBinReports()
         dao.clearBinBuildings()
     }
     // Restore / permanent delete from Recycle Bin.
@@ -84,6 +92,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             .forEach { dao.updateMember(it.copy(deletedAt = null)) }
         dao.binPoursOnce().filter { it.buildingId == b.id && it.deletedAt == ts }
             .forEach { dao.updatePour(it.copy(deletedAt = null)) }
+        dao.binReportsOnce().filter { it.buildingId == b.id && it.deletedAt == ts }
+            .forEach { dao.updateReport(it.copy(deletedAt = null)) }
     }
     fun permDeleteBuilding(b: Building) = viewModelScope.launch { dao.deleteBuilding(b) }
     fun restoreMember(m: Member) = viewModelScope.launch { dao.updateMember(m.copy(deletedAt = null)) }
@@ -98,6 +108,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun permDeleteNote(n: ProgressNote) = viewModelScope.launch { dao.deleteProgressNote(n) }
     fun restoreReminder(r: Reminder) = viewModelScope.launch { dao.updateReminder(r.copy(deletedAt = null)) }
     fun permDeleteReminder(r: Reminder) = viewModelScope.launch { dao.deleteReminder(r) }
+    fun restoreReport(r: ReportRecord) = viewModelScope.launch { dao.updateReport(r.copy(deletedAt = null)) }
+    fun permDeleteReport(r: ReportRecord) = viewModelScope.launch {
+        runCatching { File(r.filePath).delete() }; dao.deleteReport(r)
+    }
+    fun addReport(r: ReportRecord) = viewModelScope.launch { dao.insertReport(r) }
+    fun deleteReport(r: ReportRecord) = viewModelScope.launch {
+        dao.updateReport(r.copy(deletedAt = System.currentTimeMillis()))
+    }
+    /** Clear all generated reports of one site into the Recycle Bin. */
+    fun clearReportsForSite(buildingId: Long) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        dao.allReports().filter { it.buildingId == buildingId && it.deletedAt == null }
+            .forEach { dao.updateReport(it.copy(deletedAt = now)) }
+    }
 
     fun saveBuilding(b: Building) = viewModelScope.launch {
         if (b.id == 0L) dao.insertBuilding(b) else dao.updateBuilding(b)
@@ -116,6 +140,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .forEach { dao.updateMember(it.copy(deletedAt = now)) }
             dao.allPours().filter { it.buildingId == b.id && it.deletedAt == null }
                 .forEach { dao.updatePour(it.copy(deletedAt = now)) }
+            dao.allReports().filter { it.buildingId == b.id && it.deletedAt == null }
+                .forEach { dao.updateReport(it.copy(deletedAt = now)) }
         }
     }
 

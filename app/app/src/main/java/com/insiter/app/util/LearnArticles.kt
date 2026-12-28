@@ -12,7 +12,8 @@ data class LearnArticle(
     val shortTitle: String,
     val keywords: String,
     val url: String,
-    val imageUrl: String
+    val imageUrl: String,
+    val published: String = ""
 )
 
 val LEARN_ARTICLES: List<LearnArticle> = listOf(

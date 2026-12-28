@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
@@ -103,6 +104,7 @@ import com.insiter.app.data.PhotoRecord
 import com.insiter.app.data.Pour
 import com.insiter.app.data.ProgressNote
 import com.insiter.app.data.Reminder
+import com.insiter.app.data.ReportRecord
 import com.insiter.app.data.Sample
 import com.insiter.app.data.Specimen
 import com.insiter.app.domain.Logic
@@ -149,7 +151,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Calendar
 import java.util.Locale
+import java.text.SimpleDateFormat
 import org.json.JSONObject
 
 enum class Tab { HOME, SITES, FEED, IS_CODES }
@@ -179,7 +183,8 @@ data class AppData(
     val samples: List<Sample>,
     val specimens: List<Specimen>,
     val reminders: List<Reminder>,
-    val progressNotes: List<ProgressNote>
+    val progressNotes: List<ProgressNote>,
+    val reports: List<ReportRecord> = emptyList()
 )
 
 enum class DueKind { CUBE, CRACK, REMINDER }
@@ -244,7 +249,8 @@ fun InSitErApp(vm: AppViewModel) {
         samples = vm.samples.collectAsState().value,
         specimens = vm.specimens.collectAsState().value,
         reminders = vm.reminders.collectAsState().value,
-        progressNotes = vm.progressNotes.collectAsState().value
+        progressNotes = vm.progressNotes.collectAsState().value,
+        reports = vm.reports.collectAsState().value
     )
     val language by vm.language.collectAsState()
     val strings = uiStrings(language)
@@ -255,6 +261,7 @@ fun InSitErApp(vm: AppViewModel) {
     var pourId by remember { mutableStateOf<Long?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showLearn by remember { mutableStateOf(false) }
+    var homeArticle by remember { mutableStateOf<LearnArticle?>(null) }
     var showCalculator by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -268,7 +275,7 @@ fun InSitErApp(vm: AppViewModel) {
         lastNavTab = target
         lastNavTime = now
         tab = target; buildingId = null; crackId = null
-        pourId = null; showSettings = false; showLearn = false
+        pourId = null; showSettings = false; showLearn = false; homeArticle = null
         showCalculator = false; showScanner = false
         if (isDouble) {
             refreshKey++
@@ -287,6 +294,8 @@ fun InSitErApp(vm: AppViewModel) {
     var crackFormOpen by remember { mutableStateOf(false) }
     var pourFormBuildingId by remember { mutableStateOf<Long?>(null) }
     var reminderFormOpen by remember { mutableStateOf(false) }
+    var reportSiteId by remember { mutableStateOf<Long?>(null) }
+    var sitePhotoUpdateTarget by remember { mutableStateOf<Building?>(null) }
  
     // Keep cache/generated files within limits; site data itself is untouched.
     LaunchedEffect(Unit) {
@@ -307,6 +316,7 @@ fun InSitErApp(vm: AppViewModel) {
     }
 
     val title = when {
+        homeArticle != null -> "Feed"
         showLearn -> strings.learn
         showScanner -> "Scanner PDF"
         showCalculator -> strings.calculator
@@ -317,10 +327,11 @@ fun InSitErApp(vm: AppViewModel) {
             ?: strings.sites
         else -> "InSitEr"
     }
-    val showBack = showSettings || showLearn || showCalculator || showScanner ||
+    val showBack = homeArticle != null || showSettings || showLearn || showCalculator || showScanner ||
         crackId != null || pourId != null || buildingId != null
     fun goBack() {
         when {
+            homeArticle != null -> homeArticle = null
             showLearn -> showLearn = false
             showScanner -> showScanner = false
             showCalculator -> showCalculator = false
@@ -386,7 +397,8 @@ fun InSitErApp(vm: AppViewModel) {
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             key(refreshKey) {
             when {
-                showScanner -> ReportsScreen(data) { showScanner = false }
+                homeArticle != null -> ArticleScreen(homeArticle!!) { homeArticle = null }
+                showScanner -> ReportsScreen(vm, data, reportSiteId) { showScanner = false; reportSiteId = null }
                 showLearn -> LearnScreen()
                 showCalculator -> CalculatorScreen { showCalculator = false }
                 showSettings -> SettingsScreen(
@@ -410,11 +422,12 @@ fun InSitErApp(vm: AppViewModel) {
                         vm, data, building,
                         onRenameSite = { buildingFormTarget = building; buildingFormOpen = true },
                         onAddPhoto = { photoFormBuildingId = building.id; photoFormOpen = true },
+                        onUpdateSitePhoto = { sitePhotoUpdateTarget = building },
                         onAddCrack = { crackFormBuildingId = building.id; crackFormOpen = true },
                         onAddPour = { pourFormBuildingId = building.id },
                         onOpenCrack = { crackId = it },
                         onOpenPour = { pourId = it },
-                        onOpenReports = { showScanner = true },
+                        onOpenReports = { reportSiteId = building.id; showScanner = true },
                         onBack = { buildingId = null }
                     )
                 }
@@ -433,7 +446,8 @@ fun InSitErApp(vm: AppViewModel) {
                     onOpenLearn = { showLearn = true },
                     onOpenIsCodes = { tab = Tab.IS_CODES },
                     onOpenCalculator = { showCalculator = true },
-                    onOpenSite = { buildingId = it }
+                    onOpenSite = { buildingId = it },
+                    onOpenArticle = { homeArticle = it }
                 )
                 tab == Tab.SITES -> SitesScreen(
                     data = data,
@@ -441,7 +455,8 @@ fun InSitErApp(vm: AppViewModel) {
                     onOpenSite = { buildingId = it },
                     onRenameSite = { site ->
                         buildingFormTarget = site; buildingFormOpen = true
-                    }
+                    },
+                    onDeleteSite = { site -> vm.deleteBuilding(site) }
                 )
                 tab == Tab.FEED -> LearnScreen()
                 tab == Tab.IS_CODES -> IsCodesScreen()
@@ -462,6 +477,16 @@ fun InSitErApp(vm: AppViewModel) {
             data = data, presetBuildingId = photoFormBuildingId,
             onDismiss = { photoFormOpen = false },
             onSave = { vm.addPhoto(it); photoFormOpen = false }
+        )
+    }
+    sitePhotoUpdateTarget?.let { target ->
+        SitePhotoUpdateDialog(
+            building = target,
+            onDismiss = { sitePhotoUpdateTarget = null },
+            onSave = { path ->
+                vm.saveBuilding(target.copy(photoPath = path))
+                sitePhotoUpdateTarget = null
+            }
         )
     }
     if (crackFormOpen) {
@@ -664,7 +689,8 @@ fun HomeScreen(
     onOpenLearn: () -> Unit,
     onOpenIsCodes: () -> Unit,
     onOpenCalculator: () -> Unit,
-    onOpenSite: (Long) -> Unit
+    onOpenSite: (Long) -> Unit,
+    onOpenArticle: (LearnArticle) -> Unit
 ) {
     val strings = LocalStrings.current
     val allDues = buildDueItems(data)
@@ -798,6 +824,8 @@ fun HomeScreen(
                     Modifier.weight(1f), onOpenReports
                 )
             }
+            Spacer(Modifier.height(16.dp))
+            LatestBlogSection(onOpenLearn = onOpenLearn, onOpenArticle = onOpenArticle)
             Spacer(Modifier.height(16.dp))
         }
         item {
@@ -1144,7 +1172,8 @@ object FeedCache {
                     topic = title, title = title, shortTitle = title,
                     keywords = title.lowercase(), url = href,
                     imageUrl = thumb.replaceFirst("http://", "https://")
-                        .replace(Regex("/(s\\d+(-c)?|w\\d+)/"), "/w640/")
+                        .replace(Regex("/(s\\d+(-c)?|w\\d+)/"), "/w640/"),
+                    published = e.optJSONObject("published")?.optString("\$t") ?: ""
                 ))
             }
             articles = map
@@ -1229,6 +1258,86 @@ fun FeedHeroImage(article: LearnArticle) {
             Icon(Icons.Filled.MenuBook, contentDescription = null, tint = BrandOrange)
         }
         else -> { /* broken image: no blank space */ }
+    }
+}
+
+private fun parseBlogDate(iso: String): java.util.Date? {
+    if (iso.isBlank()) return null
+    for (pattern in listOf("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ssXXX")) {
+        try { return SimpleDateFormat(pattern, Locale.US).parse(iso) } catch (e: Exception) { }
+    }
+    return null
+}
+
+private fun isTodayBlog(iso: String): Boolean {
+    val date = parseBlogDate(iso) ?: return false
+    val a = Calendar.getInstance().apply { time = date }
+    val b = Calendar.getInstance()
+    return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
+        a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+}
+
+private fun blogDateText(iso: String): String =
+    parseBlogDate(iso)?.let { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).format(it) } ?: ""
+
+/** Home Latest Blog: today's 3-4 articles, else most recent 4. */
+@Composable
+fun LatestBlogSection(onOpenLearn: () -> Unit, onOpenArticle: (LearnArticle) -> Unit) {
+    val context = LocalContext.current
+    var articles by remember { mutableStateOf<List<LearnArticle>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        val page = withContext(Dispatchers.IO) { FeedCache.loadPage(context, 1) }
+        articles = page.ifEmpty { LEARN_ARTICLES }
+        loading = false
+    }
+    val todays = articles.filter { isTodayBlog(it.published) }
+    val list = (if (todays.isNotEmpty()) todays else articles).take(4)
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(trText("Latest Blog", "ताज़ा ब्लॉग"),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        trText(if (todays.isNotEmpty()) "Today's articles" else "Recent articles",
+                            if (todays.isNotEmpty()) "आज के लेख" else "हाल के लेख"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                OutlinedButton(onClick = onOpenLearn) { Text(trText("View All", "सभी देखें")) }
+            }
+            if (loading && list.isEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(trText("Loading article…", "लेख लोड हो रहा है…"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            list.forEach { article ->
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenArticle(article) },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FeedCardImage(article)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            article.title.substringBefore(":").trim().take(58),
+                            fontWeight = FontWeight.SemiBold, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val dateText = blogDateText(article.published)
+                        if (dateText.isNotEmpty()) Text(
+                            dateText, color = BrandOrange,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text("›")
+                }
+            }
+        }
     }
 }
 
@@ -1752,9 +1861,13 @@ fun SitesScreen(
     data: AppData,
     onAddSite: () -> Unit,
     onOpenSite: (Long) -> Unit,
-    onRenameSite: (Building) -> Unit
+    onRenameSite: (Building) -> Unit,
+    onDeleteSite: (Building) -> Unit = {}
 ) {
     val strings = LocalStrings.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var menuSiteId by remember { mutableStateOf<Long?>(null) }
+    var deleteSiteTarget by remember { mutableStateOf<Building?>(null) }
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1777,9 +1890,7 @@ fun SitesScreen(
             }
         }
         items(data.buildings) { site ->
-            val photoCount = data.photos.count { it.buildingId == site.id }
             val crackCount = data.cracks.count { it.buildingId == site.id }
-            val pourCount = data.pours.count { it.buildingId == site.id }
             Card(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                     .clickable { onOpenSite(site.id) },
@@ -1797,23 +1908,50 @@ fun SitesScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            "${strings.photos}: $photoCount | " +
-                                "${strings.cracks}: $crackCount | " +
-                                "${strings.pours}: $pourCount",
+                            "$crackCount " + trText("crack photos", "क्रैक फ़ोटो"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    IconButton(onClick = { onRenameSite(site) }) {
-                        Icon(
-                            Icons.Filled.Edit,
-                            contentDescription = strings.renameSite,
-                            tint = BrandOrange
-                        )
+                    Box {
+                        IconButton(onClick = { menuSiteId = site.id }) {
+                            Icon(
+                                Icons.Filled.MoreVert,
+                                contentDescription = trText("Site options", "साइट विकल्प")
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuSiteId == site.id,
+                            onDismissRequest = { menuSiteId = null }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(trText("Edit Site", "साइट बदलें")) },
+                                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                                onClick = { menuSiteId = null; onRenameSite(site) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(trText("Open in Google Maps", "Google Maps में खोलें")) },
+                                enabled = site.mapsUrl.isNotBlank(),
+                                onClick = {
+                                    menuSiteId = null
+                                    if (site.mapsUrl.isNotBlank()) openUrl(context, site.mapsUrl)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(trText("Delete", "हटाएँ")) },
+                                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                                onClick = { menuSiteId = null; deleteSiteTarget = site }
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+    deleteSiteTarget?.let { site ->
+        ConfirmDeleteDialog(site.name,
+            onDismiss = { deleteSiteTarget = null },
+            onConfirm = { onDeleteSite(site); deleteSiteTarget = null })
     }
 }
 
@@ -1892,7 +2030,7 @@ strings.dueNote,
 // ---------------- Reports and PDF tools ----------------
 
 @Composable
-fun ReportsScreen(data: AppData, onBack: () -> Unit = {}) {
+fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null, onBack: () -> Unit = {}) {
     val strings = LocalStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1900,6 +2038,13 @@ fun ReportsScreen(data: AppData, onBack: () -> Unit = {}) {
     var quality by remember { mutableStateOf(PdfQuality.BALANCED) }
     var busy by remember { mutableStateOf(false) }
     var lastOutput by remember { mutableStateOf<OutputFile?>(null) }
+    var deleteReport by remember { mutableStateOf<ReportRecord?>(null) }
+    var clearReportsSite by remember { mutableStateOf<Building?>(null) }
+    val shownSites = if (presetSiteId != null)
+        data.buildings.filter { it.id == presetSiteId } else data.buildings
+    val shownReports = data.reports
+        .filter { presetSiteId == null || it.buildingId == presetSiteId }
+        .sortedByDescending { it.createdAt }
 
     fun runTool(label: String, produce: suspend () -> OutputFile?) {
         if (busy) return
@@ -2004,7 +2149,11 @@ fun ReportsScreen(data: AppData, onBack: () -> Unit = {}) {
                                         data.progressNotes.filter { it.buildingId == site.id },
                                         preparedBy, quality
                                     )
-                                    file?.let { OutputFile(it, "application/pdf", strings.sitePdfReport) }
+                                    file?.also {
+                                        vm.addReport(ReportRecord(
+                                            buildingId = site.id, siteName = site.name,
+                                            fileName = it.name, filePath = it.absolutePath))
+                                    }?.let { OutputFile(it, "application/pdf", strings.sitePdfReport) }
                                 }
                             },
                             enabled = !busy,
@@ -2035,6 +2184,9 @@ fun ReportsScreen(data: AppData, onBack: () -> Unit = {}) {
                                     if (file == null) {
                                         Toast.makeText(context, strings.failedTryAgain, Toast.LENGTH_LONG).show()
                                     } else {
+                                        vm.addReport(ReportRecord(
+                                            buildingId = site.id, siteName = site.name,
+                                            fileName = file.name, filePath = file.absolutePath))
                                         lastOutput = OutputFile(
                                             file, "application/pdf", strings.sitePdfReport
                                         )
@@ -2047,6 +2199,50 @@ fun ReportsScreen(data: AppData, onBack: () -> Unit = {}) {
                             enabled = !busy,
                             modifier = Modifier.weight(1f)
                         ) { Text(strings.share) }
+                    }
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(16.dp))
+            SectionTitle(trText("Report PDFs", "रिपोर्ट PDF"))
+            Text(trText("Generated reports", "बनाई गई रिपोर्ट"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (shownReports.isEmpty())
+                EmptyText(trText("No report PDF yet.", "अभी कोई रिपोर्ट PDF नहीं है।"))
+            if (presetSiteId != null && shownReports.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { clearReportsSite = shownSites.firstOrNull() },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(trText("Clear All", "सभी साफ़ करें")) }
+            }
+        }
+        items(shownReports) { report ->
+            Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                shape = RoundedCornerShape(14.dp)) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text("📄 " + report.fileName, fontWeight = FontWeight.Bold)
+                    Text(report.siteName + " · " + formatDate(report.createdAt) + " " +
+                        java.text.SimpleDateFormat("hh:mm a", java.util.Locale.ENGLISH)
+                            .format(report.createdAt),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                    Row {
+                        Button(onClick = {
+                            if (!openPdf(context, java.io.File(report.filePath)))
+                                Toast.makeText(context, strings.noViewer, Toast.LENGTH_LONG).show()
+                        }, modifier = Modifier.weight(1f)) {
+                            Text(trText("Download", "डाउनलोड"))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(onClick = {
+                            shareFile(context, java.io.File(report.filePath),
+                                "application/pdf", strings.share)
+                        }, modifier = Modifier.weight(1f)) { Text(strings.share) }
+                        IconButton(onClick = { deleteReport = report }) {
+                            Icon(Icons.Filled.Delete, contentDescription = strings.delete)
+                        }
                     }
                 }
             }
@@ -2137,6 +2333,16 @@ fun ReportsScreen(data: AppData, onBack: () -> Unit = {}) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+    deleteReport?.let { report ->
+        ConfirmDeleteDialog(report.fileName,
+            onDismiss = { deleteReport = null },
+            onConfirm = { vm.deleteReport(report); deleteReport = null })
+    }
+    clearReportsSite?.let { site ->
+        ConfirmDeleteDialog(site.name + " · " + shownReports.size + " PDF",
+            onDismiss = { clearReportsSite = null },
+            onConfirm = { vm.clearReportsForSite(site.id); clearReportsSite = null })
     }
 }
 
@@ -2261,7 +2467,8 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
             vm.binCracks.collectAsState().value.size +
             vm.binPours.collectAsState().value.size +
             vm.binNotes.collectAsState().value.size +
-            vm.binReminders.collectAsState().value.size
+            vm.binReminders.collectAsState().value.size +
+            vm.binReports.collectAsState().value.size
         Text(
             trText("Deleted items stay here for 30 days. Restore them or delete them permanently.",
                 "हटाई गई चीजें यहाँ 30 दिन रहती हैं। उन्हें वापस लाएँ या हमेशा के लिए हटाएँ।"),
@@ -2423,10 +2630,11 @@ fun RecycleBinScreen(vm: AppViewModel, onBack: () -> Unit) {
     val pours = vm.binPours.collectAsState().value
     val notes = vm.binNotes.collectAsState().value
     val reminders = vm.binReminders.collectAsState().value
+    val reports = vm.binReports.collectAsState().value
     var confirmClear by remember { mutableStateOf(false) }
     var confirmPerm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     val total = buildings.size + members.size + photos.size + cracks.size +
-        pours.size + notes.size + reminders.size
+        pours.size + notes.size + reminders.size + reports.size
 
     @Composable
     fun BinRow(icon: String, name: String, type: String, deletedAt: Long?,
@@ -2491,6 +2699,9 @@ fun RecycleBinScreen(vm: AppViewModel, onBack: () -> Unit) {
             pours.forEach { pu -> BinRow("🧪", pu.title,
                 trText("Concrete pour", "कंक्रीट डालना"), pu.deletedAt,
                 { vm.restorePour(pu) }, { confirmPerm = pu.title to { vm.permDeletePour(pu) } }) }
+            reports.forEach { r -> BinRow("📄", r.fileName,
+                trText("Report PDF", "रिपोर्ट PDF"), r.deletedAt,
+                { vm.restoreReport(r) }, { confirmPerm = r.fileName to { vm.permDeleteReport(r) } }) }
             reminders.forEach { r -> BinRow("⏰", r.title,
                 trText("Reminder", "रिमाइंडर"), r.deletedAt,
                 { vm.restoreReminder(r) }, { confirmPerm = r.title to { vm.permDeleteReminder(r) } }) }
@@ -2743,6 +2954,7 @@ fun SiteDetailScreen(
     vm: AppViewModel, data: AppData, building: Building,
     onRenameSite: () -> Unit,
     onAddPhoto: () -> Unit,
+    onUpdateSitePhoto: () -> Unit = {},
     onAddCrack: () -> Unit,
     onAddPour: () -> Unit,
     onOpenCrack: (Long) -> Unit,
@@ -2760,6 +2972,8 @@ fun SiteDetailScreen(
     var progressText by remember(building.id) { mutableStateOf("") }
     var editingNote by remember { mutableStateOf<ProgressNote?>(null) }
     var previewPhoto by remember { mutableStateOf<PhotoRecord?>(null) }
+    var dashSection by remember(building.id) { mutableStateOf("home") }
+    var deleteCrack by remember { mutableStateOf<CrackRecord?>(null) }
 
     val members = data.members.filter { it.buildingId == building.id }
     val photos = data.photos.filter { it.buildingId == building.id }
@@ -2775,68 +2989,243 @@ fun SiteDetailScreen(
             .ifBlank { strings.buildingFloorNotSet }
     }.toSortedMap()
 
+    if (dashSection == "cracks") {
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            item { BackButtonRow { dashSection = "home" } }
+            item { SectionTitle(trText("Crack History", "क्रैक हिस्ट्री")) }
+            if (cracks.isEmpty()) item {
+                EmptyText(trText("No crack photo yet", "अभी कोई क्रैक फ़ोटो नहीं"))
+            }
+            items(cracks.sortedByDescending { it.date }) { crack ->
+                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    .clickable { onOpenCrack(crack.id) },
+                    shape = RoundedCornerShape(14.dp)) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        if (crack.closePhotoPath.isNotBlank())
+                            PhotoThumb(crack.closePhotoPath,
+                                Modifier.fillMaxWidth().height(180.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(formatDate(crack.date), fontWeight = FontWeight.SemiBold)
+                                Text(listOf(crack.title, crack.location, crack.note)
+                                    .filter { it.isNotBlank() }.joinToString(" | "),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            IconButton(onClick = { deleteCrack = crack }) {
+                                Icon(Icons.Filled.Delete, contentDescription = strings.delete)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        deleteCrack?.let { crack ->
+            ConfirmDeleteDialog(crack.title,
+                onDismiss = { deleteCrack = null },
+                onConfirm = { vm.deleteCrack(crack); deleteCrack = null })
+        }
+        return
+    }
+    if (dashSection == "plans") {
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            item { BackButtonRow { dashSection = "home" } }
+            item {
+                SectionTitle(trText("Plan / Photos", "योजना / फ़ोटो"))
+                Button(onClick = onAddPhoto, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
+                    Text(trText("+ Add Plan / Photo", "+ योजना / फ़ोटो जोड़ें"))
+                }
+                if (photos.isEmpty())
+                    EmptyText(trText("No plan / photo yet.", "अभी कोई योजना / फ़ोटो नहीं है।"))
+            }
+            items(photos.sortedByDescending { it.date }) { photo ->
+                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    shape = RoundedCornerShape(14.dp)) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Box(Modifier.clickable { previewPhoto = photo }) {
+                            PhotoThumb(photo.photoPath, Modifier.fillMaxWidth().height(200.dp))
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(formatDate(photo.date), fontWeight = FontWeight.SemiBold)
+                                if (photo.note.isNotBlank()) Text(photo.note,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = { cropPhotoCenter43(photo.photoPath) }) {
+                                Text("Crop 4:3")
+                            }
+                            IconButton(onClick = { deletePhoto = photo }) {
+                                Icon(Icons.Filled.Delete, contentDescription = strings.delete)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        previewPhoto?.let { photo ->
+            AlertDialog(onDismissRequest = { previewPhoto = null },
+                title = { Text(trText("Plan / Photo", "योजना / फ़ोटो")) },
+                text = { PhotoThumb(photo.photoPath, Modifier.fillMaxWidth().height(320.dp)) },
+                confirmButton = {
+                    TextButton(onClick = { previewPhoto = null }) { Text("Close") }
+                })
+        }
+        deletePhoto?.let { photo ->
+            ConfirmDeleteDialog(formatDate(photo.date),
+                onDismiss = { deletePhoto = null },
+                onConfirm = { vm.deletePhoto(photo); deletePhoto = null })
+        }
+        return
+    }
+    if (dashSection == "notes") {
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+            item { BackButtonRow { dashSection = "home" } }
+            item {
+                SectionTitle("📝 Notes & Tasks")
+                FormField(strings.progressNote, progressText,
+                    onValueChange = { progressText = it }, singleLine = false)
+                Button(onClick = {
+                    val editing = editingNote
+                    if (editing != null) vm.saveProgressNote(editing.copy(note = progressText.trim()))
+                    else vm.addProgressNote(ProgressNote(buildingId = building.id,
+                        date = startOfToday(), note = progressText.trim()))
+                    editingNote = null; progressText = ""
+                }, enabled = progressText.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
+                    Text(if (editingNote != null) "Save Changes" else "Add Note")
+                }
+                if (progressNotes.isEmpty()) EmptyText(strings.noProgressNotes)
+            }
+            items(progressNotes) { note ->
+                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    shape = RoundedCornerShape(14.dp)) {
+                    Row(modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = note.done,
+                            onCheckedChange = { vm.saveProgressNote(note.copy(done = it)) })
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(formatDate(note.date), fontWeight = FontWeight.SemiBold)
+                            Text(note.note)
+                        }
+                        IconButton(onClick = { editingNote = note; progressText = note.note }) {
+                            Icon(Icons.Filled.Edit, contentDescription = "Edit note")
+                        }
+                        IconButton(onClick = { deleteProgress = note }) {
+                            Icon(Icons.Filled.Delete, contentDescription = strings.delete)
+                        }
+                    }
+                }
+            }
+        }
+        deleteProgress?.let { note ->
+            ConfirmDeleteDialog(note.note.take(60),
+                onDismiss = { deleteProgress = null },
+                onConfirm = { vm.deleteProgressNote(note); deleteProgress = null })
+        }
+        return
+    }
+    if (dashSection == "location") {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(16.dp)) {
+            BackButtonRow { dashSection = "home" }
+            SectionTitle(trText("Location", "स्थान"))
+            Text(building.address.ifBlank {
+                trText("Add Location", "स्थान जोड़ें")
+            }, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
+            if (building.mapsUrl.isNotBlank()) {
+                Button(onClick = { openUrl(ctx, building.mapsUrl) },
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text(trText("📍 Open in Google Maps", "📍 Google Maps में खोलें"))
+                }
+            } else {
+                Button(onClick = onRenameSite, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
+                    Text(trText("📍 Add Location", "📍 स्थान जोड़ें"))
+                }
+            }
+        }
+        return
+    }
+
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         item { BackButtonRow(onBack) }
         item {
-            Text(
-                building.name, style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(building.name, style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = onRenameSite) {
+                    Icon(Icons.Filled.Edit, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(trText("Edit", "बदलें"))
+                }
+            }
             Text(
                 listOf(building.type, building.address, building.ownerName)
                     .filter { it.isNotBlank() }.joinToString(" | "),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (building.photoPath.isNotBlank()) {
-                PhotoThumb(building.photoPath, Modifier.fillMaxWidth().height(200.dp).padding(vertical = 8.dp))
+                PhotoThumb(building.photoPath, Modifier.fillMaxWidth().height(240.dp).padding(vertical = 8.dp))
             }
             if (building.notes.isNotBlank()) Text(building.notes)
-            if (building.mapsUrl.isNotBlank()) {
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                TextButton(onClick = { openUrl(ctx, building.mapsUrl) }) {
-                    Text(trText("📍 Open in Google Maps", "📍 Google Maps में खोलें"))
-                }
-            }
             Spacer(Modifier.height(8.dp))
-            Row {
-                OutlinedButton(
-                    onClick = onRenameSite, modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.Edit, contentDescription = null)
-                    Spacer(Modifier.width(6.dp)); Text(strings.renameSite)
-                }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(
-                    onClick = { deleteSite = true }, modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.Delete, contentDescription = null)
-                    Spacer(Modifier.width(6.dp)); Text(strings.deleteSite)
-                }
+            OutlinedButton(
+                onClick = { deleteSite = true }, modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Filled.Delete, contentDescription = null)
+                Spacer(Modifier.width(6.dp)); Text(strings.deleteSite)
             }
 
             Spacer(Modifier.height(12.dp))
             Text("Site Dashboard", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("Record Status: " + if (cracks.isEmpty()) "No crack photo yet" else "Record started · ${cracks.size} crack photos saved",
-                color = BrandOrange, fontWeight = FontWeight.SemiBold)
-            Text("This is a record status only, not a safety certificate. Final decision by qualified engineer.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                trText("Crack photos", "क्रैक फ़ोटो") + " ${cracks.size} · " +
+                    trText("Reports", "रिपोर्ट") + " ${data.reports.count { it.buildingId == building.id }} · " +
+                    trText("Notes", "नोट्स") + " ${progressNotes.size}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
                 HomeTile(Icons.Filled.CameraAlt, "Add Crack Photo", Modifier.weight(1f), onAddCrack)
                 Spacer(Modifier.width(10.dp))
-                HomeTile(Icons.Filled.Schedule, "Crack History", Modifier.weight(1f), onAddCrack)
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(modifier = Modifier.fillMaxWidth()) {
-                HomeTile(Icons.Filled.PhotoLibrary, "Site Photo / Update", Modifier.weight(1f), onAddPhoto)
-                Spacer(Modifier.width(10.dp))
-                HomeTile(Icons.Filled.Edit, "Edit Site", Modifier.weight(1f), onRenameSite)
+                HomeTile(Icons.Filled.Schedule, "Crack History", Modifier.weight(1f)) {
+                    dashSection = "cracks"
+                }
             }
             Spacer(Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
                 HomeTile(Icons.Filled.Assignment, "Generate Report PDF", Modifier.weight(1f), onOpenReports)
                 Spacer(Modifier.width(10.dp))
-                HomeTile(Icons.Filled.Apartment, "Location", Modifier.weight(1f), onRenameSite)
+                HomeTile(Icons.Filled.PhotoLibrary, "Site Photo / Update", Modifier.weight(1f), onUpdateSitePhoto)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically) {
+                HomeTile(Icons.Filled.PhotoLibrary, "Plan / Photos", Modifier.weight(1f)) {
+                    dashSection = "plans"
+                }
+                Spacer(Modifier.width(6.dp))
+                Button(onClick = onAddPhoto,
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
+                    Text("+", fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(10.dp))
+                HomeTile(Icons.Filled.Edit, "Notes & Tasks", Modifier.weight(1f)) {
+                    dashSection = "notes"
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                HomeTile(Icons.Filled.Apartment, "Location", Modifier.weight(1f)) {
+                    dashSection = "location"
+                }
+                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.weight(1f))
             }
 
             SectionTitle(strings.elementsMembers)
@@ -2917,125 +3306,6 @@ fun SiteDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
-                }
-            }
-        }
-        item {
-            SectionTitle("📝 Notes & Tasks")
-            FormField(
-                strings.progressNote, progressText,
-                onValueChange = { progressText = it }, singleLine = false
-            )
-            Button(
-                onClick = {
-                    val editing = editingNote
-                    if (editing != null) vm.saveProgressNote(editing.copy(note = progressText.trim()))
-                    else vm.addProgressNote(ProgressNote(buildingId = building.id, date = startOfToday(), note = progressText.trim()))
-                    editingNote = null; progressText = ""
-                },
-                enabled = progressText.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (editingNote != null) "Save Changes" else "Add Note") }
-            if (progressNotes.isEmpty()) EmptyText(strings.noProgressNotes)
-        }
-        items(progressNotes) { note ->
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(checked = note.done, onCheckedChange = { vm.saveProgressNote(note.copy(done = it)) })
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(formatDate(note.date), fontWeight = FontWeight.SemiBold)
-                        Text(note.note)
-                    }
-                    IconButton(onClick = { editingNote = note; progressText = note.note }) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Edit note")
-                    }
-                    IconButton(onClick = { deleteProgress = note }) {
-                        Icon(Icons.Filled.Delete, contentDescription = strings.delete)
-                    }
-                }
-            }
-        }
-        item {
-            SectionTitle("🖼️ Site Images")
-            Button(onClick = onAddPhoto, modifier = Modifier.fillMaxWidth()) {
-                Text(strings.addSitePhoto)
-            }
-            if (photos.isEmpty()) EmptyText(strings.noPhotoRecords)
-        }
-        items(photos) { photo ->
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Box(Modifier.clickable { previewPhoto = photo }) { PhotoThumb(photo.photoPath, Modifier.fillMaxWidth().height(180.dp)) }
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(formatDate(photo.date), fontWeight = FontWeight.SemiBold)
-                            if (photo.note.isNotBlank()) {
-                                Text(
-                                    photo.note,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        TextButton(onClick = { cropPhotoCenter43(photo.photoPath) }) { Text("Crop 4:3") }
-                        IconButton(onClick = { deletePhoto = photo }) {
-                            Icon(Icons.Filled.Delete, contentDescription = strings.delete)
-                        }
-                    }
-                }
-            }
-        }
-        item {
-            previewPhoto?.let { photo ->
-                AlertDialog(onDismissRequest = { previewPhoto = null }, title = { Text("Site Image") },
-                    text = { PhotoThumb(photo.photoPath, Modifier.fillMaxWidth().height(320.dp)) },
-                    confirmButton = { TextButton(onClick = { previewPhoto = null }) { Text("Close") } })
-            }
-            SectionTitle(strings.crackRecords)
-            Button(onClick = onAddCrack, modifier = Modifier.fillMaxWidth()) {
-                Text(strings.addCrackRecord)
-            }
-            if (cracks.isEmpty()) EmptyText(strings.noCrackRecords)
-        }
-        items(cracks) { crack ->
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                    .clickable { onOpenCrack(crack.id) },
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (crack.closePhotoPath.isNotBlank()) {
-                        PhotoThumb(crack.closePhotoPath, Modifier.size(56.dp))
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(crack.title, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            listOf(crack.location, formatDate(crack.date))
-                                .filter { it.isNotBlank() }.joinToString(" | "),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        if (crack.seriousSigns.isNotBlank()) {
-                            Text(
-                                "Serious signs ticked - engineer review advised",
-                                color = BrandOrange,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -3466,7 +3736,7 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
             locPermission.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
         }, modifier = Modifier.fillMaxWidth()) {
             Text(if (mapsUrl.isBlank()) trText("📍 Use my location", "📍 मेरा स्थान उपयोग करें")
-                 else trText("📍 Relocate", "📍 स्थान फिर लें"))
+                 else trText("📍 Use my location", "📍 मेरा स्थान उपयोग करें"))
         }
         if (locStatus.isNotBlank()) Text(locStatus, style = MaterialTheme.typography.bodySmall)
         if (mapsUrl.isNotBlank()) TextButton(onClick = { openUrl(context, mapsUrl) }) {
@@ -3554,6 +3824,26 @@ fun MemberPicker(data: AppData, buildingId: Long?, selectedId: Long?, onSelect: 
 }
 
 @Composable
+fun SitePhotoUpdateDialog(building: Building, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var path by remember(building.id) { mutableStateOf(building.photoPath) }
+    FormDialog(
+        title = trText("Site Photo / Update", "साइट फ़ोटो / अपडेट"),
+        saveEnabled = path.isNotBlank(),
+        onDismiss = onDismiss,
+        onSave = { onSave(cropPhotoCenter43(path)) }
+    ) {
+        Text(trText("Camera / Gallery, crop and compress, saved on this device.",
+            "कैमरा / गैलरी, क्रॉप और कंप्रेस, इसी डिवाइस पर सेव।"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall)
+        PhotoField(trText("Site photo", "साइट फ़ोटो"), path) { path = it }
+        if (path.isNotBlank()) {
+            TextButton(onClick = { cropPhotoCenter43(path) }) { Text("Crop 4:3") }
+        }
+    }
+}
+
+@Composable
 fun PhotoFormDialog(
     data: AppData, presetBuildingId: Long?,
     onDismiss: () -> Unit, onSave: (PhotoRecord) -> Unit
@@ -3565,7 +3855,7 @@ fun PhotoFormDialog(
     var note by remember { mutableStateOf("") }
     val date = parseDate(dateText)
     FormDialog(
-        title = LocalStrings.current.sitePhotoRecord,
+        title = trText("Add Plan / Photo", "योजना / फ़ोटो जोड़ें"),
         saveEnabled = buildingId != null && path.isNotBlank() && date != null,
         onDismiss = onDismiss,
         onSave = {
@@ -3579,9 +3869,9 @@ fun PhotoFormDialog(
     ) {
         SitePicker(data, buildingId) { buildingId = it; memberId = null }
         MemberPicker(data, buildingId, memberId) { memberId = it }
-        PhotoField("Photo *", path) { path = it }
+        PhotoField(trText("Plan photo *", "योजना फ़ोटो *"), path) { path = it }
         FormField("Date (yyyy-MM-dd)", dateText) { dateText = it }
-        FormField("Note", note) { note = it }
+        FormField(trText("Plan text", "योजना का विवरण"), note) { note = it }
     }
 }
 

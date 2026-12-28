@@ -206,6 +206,25 @@ data class Reminder(
     val deletedAt: Long? = null
 )
 
+/** One generated report PDF kept in local history (file in app-private reports/). */
+@Entity(
+    tableName = "report_records",
+    foreignKeys = [ForeignKey(
+        entity = Building::class, parentColumns = ["id"],
+        childColumns = ["buildingId"], onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index("buildingId")]
+)
+data class ReportRecord(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val buildingId: Long,
+    val siteName: String,
+    val fileName: String,
+    val filePath: String,
+    val createdAt: Long = System.currentTimeMillis(),
+    val deletedAt: Long? = null
+)
+
 // ---------- DAO ----------
 
 @Dao
@@ -274,6 +293,12 @@ interface InSitErDao {
     @Update suspend fun updateReminder(r: Reminder)
     @Delete suspend fun deleteReminder(r: Reminder)
 
+    @Query("SELECT * FROM report_records WHERE deletedAt IS NULL ORDER BY createdAt DESC")
+    fun reports(): Flow<List<ReportRecord>>
+    @Insert suspend fun insertReport(r: ReportRecord): Long
+    @Update suspend fun updateReport(r: ReportRecord)
+    @Delete suspend fun deleteReport(r: ReportRecord)
+
     // Recycle Bin (soft-deleted rows, purged after 30 days).
     @Query("SELECT * FROM buildings WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
     fun binBuildings(): Flow<List<Building>>
@@ -289,6 +314,8 @@ interface InSitErDao {
     fun binNotes(): Flow<List<ProgressNote>>
     @Query("SELECT * FROM reminders WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
     fun binReminders(): Flow<List<Reminder>>
+    @Query("SELECT * FROM report_records WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun binReports(): Flow<List<ReportRecord>>
     @Update suspend fun updatePhoto(p: PhotoRecord)
     @Query("DELETE FROM buildings WHERE deletedAt IS NOT NULL AND deletedAt < :cut")
     suspend fun purgeBuildings(cut: Long)
@@ -304,11 +331,15 @@ interface InSitErDao {
     suspend fun purgeNotes(cut: Long)
     @Query("DELETE FROM reminders WHERE deletedAt IS NOT NULL AND deletedAt < :cut")
     suspend fun purgeReminders(cut: Long)
+    @Query("DELETE FROM report_records WHERE deletedAt IS NOT NULL AND deletedAt < :cut")
+    suspend fun purgeReports(cut: Long)
     @Query("SELECT * FROM crack_records WHERE deletedAt IS NOT NULL") suspend fun binCracksOnce(): List<CrackRecord>
     @Query("SELECT * FROM photo_records WHERE deletedAt IS NOT NULL") suspend fun binPhotosOnce(): List<PhotoRecord>
     @Query("SELECT * FROM progress_notes WHERE deletedAt IS NOT NULL") suspend fun binNotesOnce(): List<ProgressNote>
     @Query("SELECT * FROM members WHERE deletedAt IS NOT NULL") suspend fun binMembersOnce(): List<Member>
     @Query("SELECT * FROM pours WHERE deletedAt IS NOT NULL") suspend fun binPoursOnce(): List<Pour>
+    @Query("SELECT * FROM report_records WHERE deletedAt IS NOT NULL") suspend fun binReportsOnce(): List<ReportRecord>
+    @Query("SELECT * FROM report_records") suspend fun allReports(): List<ReportRecord>
     @Query("DELETE FROM buildings WHERE deletedAt IS NOT NULL") suspend fun clearBinBuildings()
     @Query("DELETE FROM members WHERE deletedAt IS NOT NULL") suspend fun clearBinMembers()
     @Query("DELETE FROM photo_records WHERE deletedAt IS NOT NULL") suspend fun clearBinPhotos()
@@ -316,6 +347,7 @@ interface InSitErDao {
     @Query("DELETE FROM pours WHERE deletedAt IS NOT NULL") suspend fun clearBinPours()
     @Query("DELETE FROM progress_notes WHERE deletedAt IS NOT NULL") suspend fun clearBinNotes()
     @Query("DELETE FROM reminders WHERE deletedAt IS NOT NULL") suspend fun clearBinReminders()
+    @Query("DELETE FROM report_records WHERE deletedAt IS NOT NULL") suspend fun clearBinReports()
 
     // Backup export / import (one-shot reads, replace-all writes).
     @Query("SELECT * FROM buildings") suspend fun allBuildings(): List<Building>
@@ -356,9 +388,9 @@ interface InSitErDao {
     entities = [
         Building::class, Member::class, PhotoRecord::class, CrackRecord::class,
         CrackUpdate::class, Pour::class, Sample::class, Specimen::class, Reminder::class,
-        ProgressNote::class
+        ProgressNote::class, ReportRecord::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class InSitErDatabase : RoomDatabase() {
@@ -372,7 +404,7 @@ abstract class InSitErDatabase : RoomDatabase() {
                     context.applicationContext,
                     InSitErDatabase::class.java,
                     "insiter.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
             }
     }
 }
@@ -427,5 +459,27 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
             "pours", "progress_notes", "reminders")) {
             db.execSQL("ALTER TABLE `$t` ADD COLUMN `deletedAt` INTEGER")
         }
+    }
+}
+
+/** v6 -> v7: generated report PDF history list. */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `report_records` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`buildingId` INTEGER NOT NULL, " +
+                "`siteName` TEXT NOT NULL, " +
+                "`fileName` TEXT NOT NULL, " +
+                "`filePath` TEXT NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, " +
+                "`deletedAt` INTEGER, " +
+                "FOREIGN KEY(`buildingId`) REFERENCES `buildings`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_report_records_buildingId` " +
+                "ON `report_records` (`buildingId`)"
+        )
     }
 }

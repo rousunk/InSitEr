@@ -409,7 +409,7 @@ fun trimAppCache(context: Context, limitBytes: Long = CACHE_LIMIT_BYTES) {
  */
 fun pruneGeneratedFiles(context: Context) {
     try {
-        val dirs = listOf("reports", "pdf-tools", "compressed")
+        val dirs = listOf("pdf-tools", "compressed") // reports/ kept: report history list
             .map { File(context.filesDir, it) }.filter { it.exists() }
         val files = dirs.flatMap { dir ->
             dir.listFiles()?.filter { it.isFile } ?: emptyList()
