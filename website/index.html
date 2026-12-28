@@ -151,14 +151,20 @@ function sendErrorToDeveloper(){
 }
 window.addEventListener('error',function(e){
   if(e&&e.target&&e.target!==window)return;
-  var d=(e&&e.message)||'Unknown error';
+  var msg=(e&&e.message)||'';
+  // Chhoti/browser errors par pura error screen baar-baar mat dikhao.
+  if(!msg||msg==='Script error.'||/ResizeObserver|AbortError|NotAllowedError|share|clipboard/i.test(msg))return;
+  var d=msg;
   if(e&&e.filename)d+='\nFile: '+e.filename+' Line: '+(e.lineno||'')+':'+(e.colno||'');
   if(e&&e.error&&e.error.stack)d+='\n'+e.error.stack;
   showError(d);
 });
 window.addEventListener('unhandledrejection',function(e){
+  // Share cancel, clipboard, network jaisi rejection par error screen nahi;
+  // ye normal hai, app chalta rahega.
   var r=e&&e.reason;
-  showError((r&&(r.stack||r.message))||String(r||'Unknown error'));
+  if(r&&/AbortError|NotAllowedError|NotSupportedError|share|clipboard|NetworkError|Failed to fetch|Load failed/i.test((r.name||'')+' '+(r.message||r)))return;
+  if(window.console)console.warn('InSitEr:',r);
 });
 </script>
 <header class="top">
@@ -903,7 +909,7 @@ function clearReports(siteId){const list=reportHist.filter(r=>r.siteId===siteId)
   reportHist=reportHist.filter(r=>r.siteId!==siteId);
   store.set('insiter_reports',reportHist);renderDashboard()})}
 function openCrackHistory(id){currentSiteId=id;routeSiteId=id;
- $('crackReportBox').innerHTML=`<p class="row"><button class="btn navy" onclick="$('crackSite').value=${id};makeReport().then(()=>openCrackHistory(${id}))">${tr('Generate Report PDF')}</button>
+ $('crackReportBox').innerHTML=`<p class="row"><button class="btn navy" onclick="$('crackSite').value=${id};makeReport().then(()=>openCrackHistory(${id})).catch(()=>toast('Report could not be created'))">${tr('Generate Report PDF')}</button>
  <button class="btn ghost" onclick="clearReports(${id});setTimeout(()=>openCrackHistory(${id}),80)">${tr('Clear All')}</button></p>
  <div id="reportList">${renderReports(id)}</div>`;
  const list=cracks.filter(c=>c.siteId===id).sort((a,b)=>b.date.localeCompare(a.date));
@@ -1253,7 +1259,7 @@ function key(k){if(k==='C')expr='';else if(k==='⌫')expr=expr.slice(0,-1);
  $('calcRes').textContent=expr||'0';
  if(k!=='='){try{$('calcExpr').textContent=expr?('= '+evalExpr(expr)):''}catch(e){$('calcExpr').textContent=''}}}
 function copyCalc(){const t=$('calcRes').textContent;
- if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Copied'))}
+ if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Copied')).catch(()=>{})}
 function renderHist(){$('histList').innerHTML=calcHist.length?calcHist.map(h=>
  `<div class="item" style="box-shadow:none;border:1px solid var(--line);cursor:default"><span class="grow">${esc(h.e)}</span><b>= ${h.r}</b></div>`).join('')
  :'<p class="mut">'+tr('No calculations yet.')+'</p>'}
@@ -1290,8 +1296,14 @@ function delScan(i){const sc=scanHist[i];if(!sc)return;
  askDelete(sc.name,()=>{toBin('scan',sc.name,sc);scanHist.splice(i,1);
  store.set('insiter_scans',scanHist);renderScanHist()})}
 async function shareApp(){const text='👷🏠 InSitEr – Your site record, in your pocket.\n\n📷 Crack photos, PDF reports, document scan and IS Codes, sab ek app me.\n\n📲 Download: https://play.google.com/store/apps/details?id=com.InSitEr.app';
- try{if(navigator.share){await navigator.share({title:'InSitEr',text});return}}catch(e){if(e&&e.name==='AbortError')return}
- try{await navigator.clipboard.writeText(text);toast('Share text copied')}catch(e){toast(text)}}
+ try{
+  if(navigator.share&&(!navigator.canShare||navigator.canShare({title:'InSitEr',text}))){
+   await navigator.share({title:'InSitEr',text});return}
+ }catch(e){if(e&&(e.name==='AbortError'||e.name==='NotAllowedError'))return}
+ try{await navigator.clipboard.writeText(text);toast('Share text copied');return}catch(e){}
+ try{const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
+  toast('Share text copied')}catch(e){toast('Share text copied')}}
 async function sharePdfData(name,data){try{const blob=await(await fetch(data)).blob();
  const file=new File([blob],name,{type:'application/pdf'});
  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return true}}catch(e){if(e&&e.name==='AbortError')return true}
