@@ -31,7 +31,8 @@ data class Building(
     val type: String = "House",
     val ownerName: String = "",
     val notes: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val mapsUrl: String = ""
 )
 
 /** A structural member or a room, e.g. "Column C1", "Beam B2", "Room 101". */
@@ -303,7 +304,7 @@ interface InSitErDao {
         CrackUpdate::class, Pour::class, Sample::class, Specimen::class, Reminder::class,
         ProgressNote::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class InSitErDatabase : RoomDatabase() {
@@ -317,7 +318,7 @@ abstract class InSitErDatabase : RoomDatabase() {
                     context.applicationContext,
                     InSitErDatabase::class.java,
                     "insiter.db"
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
     }
 }
@@ -341,5 +342,12 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         db.execSQL(
             "ALTER TABLE `members` ADD COLUMN `block` TEXT NOT NULL DEFAULT ''"
         )
+    }
+}
+
+/** v2 -> v3: optional Google Maps location link per site. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `buildings` ADD COLUMN `mapsUrl` TEXT NOT NULL DEFAULT ''")
     }
 }

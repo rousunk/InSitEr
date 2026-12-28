@@ -2333,6 +2333,12 @@ fun SiteDetailScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (building.notes.isNotBlank()) Text(building.notes)
+            if (building.mapsUrl.isNotBlank()) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                TextButton(onClick = { openUrl(ctx, building.mapsUrl) }) {
+                    Text(trText("📍 Open in Google Maps", "📍 Google Maps में खोलें"))
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Row {
                 OutlinedButton(
@@ -2888,14 +2894,36 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
     val strings = LocalStrings.current
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var city by remember { mutableStateOf(existing?.address ?: "") }
-    var type by remember { mutableStateOf(existing?.type ?: "House") }
+    var type by remember { mutableStateOf(when (existing?.type) {
+        "House" -> "Residential"; "School", "Office", "Hospital", "Shop" -> "Commercial"
+        null -> "Commercial"; else -> existing.type }) }
+    var mapsUrl by remember { mutableStateOf(existing?.mapsUrl ?: "") }
+    var locStatus by remember { mutableStateOf("") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun saveDeviceLocation() {
+        try {
+            val lm = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+            val loc = listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER)
+                .firstNotNullOfOrNull { provider -> try { lm.getLastKnownLocation(provider) } catch (_: Exception) { null } }
+            if (loc != null) {
+                mapsUrl = "https://www.google.com/maps?q=" + loc.latitude + "," + loc.longitude
+                locStatus = trText("Location saved ✓", "स्थान सेव हो गया ✓")
+            } else locStatus = trText("Location not available. You can still create the site.", "स्थान उपलब्ध नहीं है। आप फिर भी साइट बना सकते हैं।")
+        } catch (_: Exception) {
+            locStatus = trText("Location not available. You can still create the site.", "स्थान उपलब्ध नहीं है। आप फिर भी साइट बना सकते हैं।")
+        }
+    }
+    val locPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) saveDeviceLocation()
+        else locStatus = trText("Location not available. You can still create the site.", "स्थान उपलब्ध नहीं है। आप फिर भी साइट बना सकते हैं।") }
     FormDialog(
         title = if (existing == null) strings.addSite else strings.editSite,
         saveEnabled = name.isNotBlank(), onDismiss = onDismiss,
         onSave = {
             onSave(
                 (existing ?: Building(name = name)).copy(
-                    name = capWords(name.trim()).take(60), address = capWords(city.trim()).take(40), type = type
+                    name = capWords(name.trim()).take(60), address = capWords(city.trim()).take(40), type = type, mapsUrl = mapsUrl
                 )
             )
         }
@@ -2903,9 +2931,20 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
         FormField("Site name (e.g. Connaught Place) *", name) { name = capWords(it).take(60) }
         OptionField(
             strings.type, type,
-            listOf("House", "School", "Office", "Hospital", "Shop", "Other")
+            listOf("Commercial", "Residential", "Personal", "Other")
         ) { type = it }
         FormField("City (e.g. Delhi)", city) { city = capWords(it).take(40) }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = {
+            locPermission.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (mapsUrl.isBlank()) trText("📍 Use my location (optional)", "📍 मेरा स्थान उपयोग करें (वैकल्पिक)")
+                 else trText("📍 Relocate", "📍 स्थान फिर लें"))
+        }
+        if (locStatus.isNotBlank()) Text(locStatus, style = MaterialTheme.typography.bodySmall)
+        if (mapsUrl.isNotBlank()) TextButton(onClick = { openUrl(context, mapsUrl) }) {
+            Text(trText("📍 Open in Google Maps", "📍 Google Maps में खोलें"))
+        }
     }
 }
 
