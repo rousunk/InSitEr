@@ -34,6 +34,9 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .item{display:flex;gap:14px;align-items:center;background:#fff;border-radius:18px;padding:14px;margin:10px 0;box-shadow:0 3px 12px rgba(0,39,78,.06);cursor:pointer}
 .item img{width:64px;height:64px;object-fit:cover;border-radius:14px;background:#E3F0FB}
+.feedimg{width:104px!important;height:76px!important;flex:none}
+.feedtitle{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.feedsub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .grow{flex:1}.mut{color:var(--mut);font-size:13px}
 .pill{background:#E3F0FB;color:var(--blue);font-weight:700;font-size:12px;padding:5px 11px;border-radius:99px;white-space:nowrap}
 .pill.o{background:#FFE7D6;color:var(--orange)}
@@ -354,31 +357,53 @@ async function makeReport(){const siteId=+$('crackSite').value,site=sites.find(s
   'InSitEr_'+site.name.replace(/\W+/g,'_')+'_Report.pdf');toast('Report PDF downloaded ✓')}
 
 const FEED=[
- ['Concrete Cube Test','7-day and 28-day results, common mistakes, site checklist','https://insiterapp.blogspot.com/2026/12/concrete-cube-test-7-day-28-day-result.html'],
- ['Rebound Hammer Test','5 common mistakes while taking readings','https://insiterapp.blogspot.com/2026/12/rebound-hammer-test-common-mistakes.html'],
- ['UPV Test','Check concrete quality without breaking it','https://insiterapp.blogspot.com/2026/12/upv-test-concrete-quality.html'],
- ['Reading Cracks','Cracks in walls and columns: when normal, when dangerous','https://insiterapp.blogspot.com/2026/12/crack-in-wall-or-column-normal-or-danger.html'],
- ['Concrete Curing','Right method and common site mistakes','https://insiterapp.blogspot.com/2026/12/concrete-curing-correct-method.html'],
- ['InSitEr App Features','Complete site test record in one place','https://insiterapp.blogspot.com/2026/12/insiter-app-features-site-test-recor.html']];
+ ['Concrete Cube Test','7-day and 28-day results, common mistakes, site checklist','https://insiterapp.blogspot.com/2026/12/concrete-cube-test-7-day-28-day-result.html','https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgxtXS27gkxF-z899Kp2MKSOPLDbOn1RN1C7FGsQcu4AfsfQDrBBjO3Ba4JbA5wB8PRZvqdFWcimD1iXh5HVBFamsuTX4Uf91G1ksBOBqUqvvVPtDTtFjtaxdUoK-9MKINlM02MHpdhdZHB1w4o0SMHkJho5qDK_O4JD2CUB3Vzc6mHupdQ0k52jW81Tk0/w320/01-cube-test.jpg'],
+ ['Rebound Hammer Test','5 common mistakes while taking readings','https://insiterapp.blogspot.com/2026/12/rebound-hammer-test-common-mistakes.html','https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhPnvd4cKw7pDmU9fwA9ndbfLgzqQPvOlmWDgL-tyNOdrbTwAcIYRvagK__C_Mzeg35g67HMK67NmhFKawrXa8XmuuuxohGdUirtVdaY9yNKaVG-BUpuh4jpyZawiPcysj26qovJmiM1_EJLi3HEXntZdnFqT1ChaM4HX95z6drq6heVXPzTORO1epXNes/w320/02-rebound-hammer.jpg'],
+ ['UPV Test','Check concrete quality without breaking it','https://insiterapp.blogspot.com/2026/12/upv-test-concrete-quality.html','https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEi0BVZ4GwJkUhjM8Ck7-qxO8qCZtvbu2ECJG0ZF-lEfLtC_5G2qzZlptbUmWFQMVdx0hy0uIEv35DoPCkAXn0xWcxUESPdFH5-fK28hjIPmLsKJjI6XcuDELEZefs6PrRyEToks5DScG2bwgqtfg2ih0MCg6Ytg5y_5QdVHffuTCCgQLaGCbdsDMda32dY/w320/03-upv-test.jpg'],
+ ['Reading Cracks','Cracks in walls and columns: when normal, when dangerous','https://insiterapp.blogspot.com/2026/12/crack-in-wall-or-column-normal-or-danger.html','https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgIpPtUzdqT6aJ2-0igzDQobsJSAh-sMKIr1vA5WxJAYLjZL7Y4VIGX3oRD1GY3aJBBeo5QSoIMlyYM3AmJ5lPNqyy-CH8156lygKsPf3-T-xdQs8tIC6LycxduL9UzQ7ffDOgtV5eShiHuxvGlkojltX_osf1J-7sO70PmPGPMkzjrbEbLnVjApDYJ4BQ/w320/04-crack-inspection.jpg'],
+ ['Concrete Curing','Right method and common site mistakes','https://insiterapp.blogspot.com/2026/12/concrete-curing-correct-method.html','https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhiOTCI_hI3P0dth7TMXX3WWNxbpWKTrtnbFq9b0vAG9pmgVxi1nM66v9V6zLLJPgo_fT7qqBMBroYdhHHp6cMLSFcf5e4RnRx6K5byH-2pHUfQz6e2QSu_lrWwN43HQvKCMF4yh8Wv51nL5lCHJIGiOhZZWW5i6wRYJIzMPUCe3qbYm6L4NtbnC4pyh2g/w320/05-concrete-curing.jpg'],
+ ['InSitEr App Features','Complete site test record in one place','https://insiterapp.blogspot.com/2026/12/insiter-app-features-site-test-recor.html','https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjUyVD5bOS7Awz69kMPB3gaiA5yJHdZsppEbud0lPujGdprKvNNYKRf17oelwMLTXj2JXMqUeffgCSROjzR8rYAqWw8Kkpr2AdhM26WxuH-TDvphb2SDLodE7CHb3hDlwxwBdIIoBHDhzE3FZGhhw9ivGx4YjEEsjEYNgZx7ggV6HYgAbJ5yhvXSojBT-k/w320/06-insiter-features.jpg']];
+let lastFeedKey='';
 function renderFeed(){const q=($('feedSearch').value||'').toLowerCase();
+ const key=q+'|'+lang;if(key===lastFeedKey&&$('feedList').innerHTML)return;lastFeedKey=key;
  $('feedList').innerHTML=FEED.map((f,i)=>[f,i]).filter(([f])=>(f[0]+f[1]).toLowerCase().includes(q)).map(([f,i])=>`
- <div class="item" onclick="openArticle(${i})"><div class="ic" style="margin:0">📰</div>
- <div class="grow"><b style="color:var(--navy)">${tr(f[0])}</b><div class="mut">${tr(f[1])}</div><div class="mut">${tr('Read inside the app')}</div></div><span>›</span></div>`).join('')
+ <div class="item" onclick="openArticle(${i})"><img class="feedimg" src="${f[3]}" alt="" width="104" height="76" loading="lazy" decoding="async">
+ <div class="grow"><b class="feedtitle" style="color:var(--navy)">${tr(f[0])}</b><div class="mut feedsub">${tr(f[1])}</div></div><span>›</span></div>`).join('')
  ||'<div class="empty">'+tr('No article found.')+'</div>'}
-let blogCache=null;
+/* Articles are loaded once, in the background, and kept in cache.
+   Clicking a card opens from cache instantly: no reload, no waiting.
+   Loading is limited: one request, latest 10 posts, only the 6 Feed
+   articles are kept, card images are small lazy thumbnails. */
+let blogCache=store.get('insiter_feed_cache',null);
+let blogLoading=false;const blogWaiters=[];
+function loadBlog(cb){
+ const fresh=blogCache&&blogCache.at&&(Date.now()-blogCache.at<864e5)&&blogCache.entries;
+ if(fresh){if(cb)cb(blogCache.entries);return}
+ if(cb)blogWaiters.push(cb);
+ if(blogLoading)return;blogLoading=true;
+ const done=entries=>{
+  blogLoading=false;
+  if(entries&&entries.length){
+   const keep=entries.filter(e=>(e.link||[]).some(l=>l.rel==='alternate'&&FEED.some(f=>f[2]===l.href)));
+   blogCache={at:Date.now(),entries:keep};store.set('insiter_feed_cache',blogCache)}
+  const out=(blogCache&&blogCache.entries)||[];
+  blogWaiters.splice(0).forEach(fn=>fn(out))};
+ window.__insiterBlog=d=>done((d.feed&&d.feed.entry)||[]);
+ const sc=document.createElement('script');
+ sc.src='https://insiterapp.blogspot.com/feeds/posts/default?alt=json-in-script&max-results=10&callback=__insiterBlog';
+ sc.onerror=()=>done(null);document.body.appendChild(sc)}
 function openArticle(i){const f=FEED[i];go('article');
- $('articleBody').innerHTML='<h2>'+esc(tr(f[0]))+'</h2><p class="mut">'+tr('Loading article…')+'</p>';
  const show=entries=>{const e=(entries||[]).find(x=>(x.link||[]).some(l=>l.rel==='alternate'&&l.href===f[2]));
   if(!e){$('articleBody').innerHTML='<h2>'+esc(tr(f[0]))+'</h2><p>'+tr('The article could not be loaded. Check your internet connection.')+'</p><p><a class="btn orange" href="'+f[2]+'" target="_blank" rel="noopener">'+tr('Open on the blog')+'</a></p>';return}
-  const html=((e.content&&e.content.$t)||'').replace(/<script[\s\S]*?<\/script>/gi,'');
+  const html=((e.content&&e.content.$t)||'').replace(/<script[\s\S]*?<\/script>/gi,'')
+   .replace(/<img /gi,'<img loading="lazy" decoding="async" ');
   $('articleBody').innerHTML='<h2>'+esc(e.title.$t)+'</h2>'+html+
   '<div class="src">'+tr('Source: InSitEr blog')+' — insiterapp.blogspot.com · <a href="'+f[2]+'" target="_blank" rel="noopener">'+tr('Original article')+'</a></div>'};
- if(blogCache)return show(blogCache);
- window.__insiterBlog=d=>{blogCache=(d.feed&&d.feed.entry)||[];show(blogCache)};
- const sc=document.createElement('script');
- sc.src='https://insiterapp.blogspot.com/feeds/posts/default?alt=json-in-script&max-results=25&callback=__insiterBlog';
- sc.onerror=()=>show([]);document.body.appendChild(sc)}
-
+ if(blogCache&&blogCache.entries&&blogCache.entries.length){show(blogCache.entries);return}
+ $('articleBody').innerHTML='<h2>'+esc(tr(f[0]))+'</h2><p class="mut">'+tr('Loading article…')+'</p>';
+ loadBlog(show)}
+if(window.requestIdleCallback)requestIdleCallback(()=>loadBlog(),{timeout:3000});
+else setTimeout(loadBlog,1200);
 const PDFSRC='Source: a standard published by BIS; copyright belongs to BIS. The PDF opens directly from law.resource.org (Public Safety Standards archive). InSitEr does not host it.';
 const IS=[
  {code:'IS 456',name:'Plain and Reinforced Concrete',about:'The main code for RCC design and construction.',

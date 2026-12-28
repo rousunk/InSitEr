@@ -1,5 +1,10 @@
 package com.insiter.app.ui
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.text.Html
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -82,6 +87,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.insiter.app.R
@@ -101,6 +108,7 @@ import com.insiter.app.util.AppLanguage
 import com.insiter.app.util.AppThemeMode
 import com.insiter.app.util.BLOG_URL
 import com.insiter.app.util.LEARN_ARTICLES
+import com.insiter.app.util.LearnArticle
 import com.insiter.app.util.DISCLAIMER
 import com.insiter.app.util.OutputFile
 import com.insiter.app.util.PdfQuality
@@ -134,7 +142,11 @@ import com.insiter.app.util.startOfToday
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import org.json.JSONObject
 
 enum class Tab { HOME, SITES, FEED, IS_CODES }
 
@@ -966,57 +978,172 @@ fun DueRow(due: DueItem, onClick: () -> Unit) {
     }
 }
 
-// ---------------- Learn (blog articles, list offline, open online) ----------------
+// ---------------- Feed (blog articles: image cards, cached, no reload) ----------------
+
+/**
+ * Feed loading is deliberately limited: one request for the latest 10
+ * posts, only the 6 Feed articles are kept, card images are small
+ * w320 thumbnails. Articles and images are cached in memory and in
+ * cacheDir, so tapping a card opens instantly with no reload.
+ */
+object FeedCache {
+    private val images = mutableMapOf<String, Bitmap>()
+    private var articles: Map<String, String>? = null
+
+    fun cachedImage(url: String): Bitmap? = images[url]
+    fun cachedArticle(url: String): String? = articles?.get(url)
+
+    fun loadImage(context: Context, url: String): Bitmap? {
+        images[url]?.let { return it }
+        val file = File(File(context.cacheDir, "feed-images").apply { mkdirs() },
+            url.hashCode().toString() + ".jpg")
+        val bytes = try {
+            if (file.exists() && file.length() > 0) file.readBytes()
+            else download(url)?.also { file.writeBytes(it) }
+        } catch (e: Exception) { null } ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 320) sample *= 2
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+            BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        images[url] = bmp
+        return bmp
+    }
+
+    /** Loads all Feed articles once. Later calls return the cache. */
+    fun loadArticles(context: Context): Map<String, String> {
+        articles?.let { return it }
+        val file = File(context.cacheDir, "feed-articles.json")
+        val fresh = file.exists() &&
+            System.currentTimeMillis() - file.lastModified() < 24L * 60 * 60 * 1000
+        val json = try {
+            if (fresh) file.readText()
+            else download(
+                "https://insiterapp.blogspot.com/feeds/posts/default" +
+                    "?alt=json&max-results=10"
+            )?.toString(Charsets.UTF_8)?.also { file.writeText(it) }
+                ?: if (file.exists()) file.readText() else null
+        } catch (e: Exception) {
+            if (file.exists()) try { file.readText() } catch (x: Exception) { null }
+            else null
+        } ?: return emptyMap()
+        val map = mutableMapOf<String, String>()
+        try {
+            val entries = JSONObject(json).getJSONObject("feed").getJSONArray("entry")
+            for (i in 0 until entries.length()) {
+                val e = entries.getJSONObject(i)
+                val links = e.getJSONArray("link")
+                var href = ""
+                for (j in 0 until links.length()) {
+                    val l = links.getJSONObject(j)
+                    if (l.optString("rel") == "alternate") href = l.optString("href")
+                }
+                val html = e.optJSONObject("content")?.optString("\$t") ?: ""
+                if (href.isNotEmpty() && html.isNotEmpty() &&
+                    LEARN_ARTICLES.any { it.url == href }) map[href] = html
+            }
+        } catch (e: Exception) { /* keep whatever was parsed */ }
+        if (map.isNotEmpty()) articles = map
+        return map
+    }
+
+    private fun download(url: String): ByteArray? {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 8000
+        conn.readTimeout = 8000
+        return try {
+            if (conn.responseCode == 200) conn.inputStream.readBytes() else null
+        } finally { conn.disconnect() }
+    }
+}
+
+@Composable
+fun FeedCardImage(article: LearnArticle) {
+    val context = LocalContext.current
+    var bmp by remember(article.imageUrl) {
+        mutableStateOf(FeedCache.cachedImage(article.imageUrl))
+    }
+    LaunchedEffect(article.imageUrl) {
+        if (bmp == null) bmp = withContext(Dispatchers.IO) {
+            FeedCache.loadImage(context, article.imageUrl)
+        }
+    }
+    val image = bmp
+    if (image != null) {
+        Image(
+            bitmap = image.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(width = 104.dp, height = 76.dp)
+                .clip(RoundedCornerShape(14.dp))
+        )
+    } else {
+        Box(
+            modifier = Modifier.size(width = 104.dp, height = 76.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.MenuBook, contentDescription = null, tint = BrandOrange)
+        }
+    }
+}
 
 @Composable
 fun LearnScreen() {
     val strings = LocalStrings.current
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
-    val filtered = LEARN_ARTICLES.filter { article ->
-        query.isBlank() ||
-            article.title.contains(query, ignoreCase = true) ||
-            article.topic.contains(query, ignoreCase = true) ||
-            article.keywords.contains(query, ignoreCase = true)
+    var selected by remember { mutableStateOf<LearnArticle?>(null) }
+    // Preload articles once in the background so a tap opens from cache.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { FeedCache.loadArticles(context) }
     }
-    val grouped = filtered.groupBy { it.topic }
-
+    val article = selected
+    if (article != null) {
+        ArticleScreen(article) { selected = null }
+        return
+    }
+    val filtered = LEARN_ARTICLES.filter { a ->
+        query.isBlank() ||
+            a.title.contains(query, ignoreCase = true) ||
+            a.shortTitle.contains(query, ignoreCase = true) ||
+            a.topic.contains(query, ignoreCase = true) ||
+            a.keywords.contains(query, ignoreCase = true)
+    }
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         item {
             FormField(strings.searchArticles, query) { query = it }
-            Text(
-                strings.articlesOnlineNote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
             Spacer(Modifier.height(8.dp))
             if (filtered.isEmpty()) EmptyText(strings.noArticles)
         }
-        grouped.forEach { (topic, articles) ->
-            item { SectionTitle(topic) }
-            items(articles) { article ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                        .clickable { openUrl(context, article.url) },
-                    shape = RoundedCornerShape(14.dp)
+        items(filtered) { a ->
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    .clickable { selected = a },
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Filled.MenuBook, contentDescription = null,
-                            tint = BrandOrange
+                    FeedCardImage(a)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            a.shortTitle,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(article.title, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                article.topic,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
+                        Text(
+                            a.topic,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -1027,6 +1154,64 @@ fun LearnScreen() {
                 onClick = { openUrl(context, BLOG_URL) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text(strings.learnBlog) }
+        }
+    }
+}
+
+@Composable
+fun ArticleScreen(article: LearnArticle, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var html by remember(article.url) {
+        mutableStateOf(FeedCache.cachedArticle(article.url))
+    }
+    var failed by remember(article.url) { mutableStateOf(false) }
+    LaunchedEffect(article.url) {
+        if (html == null) {
+            val loaded = withContext(Dispatchers.IO) {
+                FeedCache.loadArticles(context)[article.url]
+            }
+            if (loaded != null) html = loaded else failed = true
+        }
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        OutlinedButton(onClick = onBack) { Text("← Feed") }
+        Spacer(Modifier.height(12.dp))
+        FeedCardImage(article)
+        Spacer(Modifier.height(12.dp))
+        Text(article.title, style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        val body = html
+        when {
+            body != null -> {
+                // Body images are removed to limit loading; the cached
+                // preview image above is the article image.
+                val textOnly = body
+                    .replace(Regex("(?is)<script.*?</script>"), "")
+                    .replace(Regex("(?is)<img[^>]*>"), "")
+                AndroidView(factory = { ctx ->
+                    TextView(ctx).apply { textSize = 16f; setLineSpacing(0f, 1.25f) }
+                }, update = { tv ->
+                    tv.text = Html.fromHtml(textOnly, Html.FROM_HTML_MODE_LEGACY)
+                })
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Source: InSitEr blog — insiterapp.blogspot.com",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            failed -> {
+                Text("The article could not be loaded. Check your internet connection.")
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { openUrl(context, article.url) }) {
+                    Text("Open on the blog")
+                }
+            }
+            else -> Text("Loading article…")
         }
     }
 }
