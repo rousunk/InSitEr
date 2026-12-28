@@ -460,7 +460,7 @@ fun InSitErApp(vm: AppViewModel) {
                                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                             type = "text/plain"
                                             putExtra(android.content.Intent.EXTRA_TEXT,
-                                                "InSitEr – Site records, made simple. Add your site, save crack photos date-wise, generate PDF reports, scan documents and learn with IS Codes. Download: https://play.google.com/store/apps/details?id=com.InSitEr.app")
+                                                "👷🏠 InSitEr – Your site record, in your pocket.\n\n📷 Crack photos, PDF reports, document scan and IS Codes, sab ek app me.\n\n📲 Download: https://play.google.com/store/apps/details?id=com.InSitEr.app")
                                         }
                                         context.startActivity(android.content.Intent.createChooser(send, "Share App"))
                                     } catch (e: Throwable) { }

@@ -1265,7 +1265,7 @@ function delScanPage(i){askDelete(tr('Scan page')+' '+(i+1),()=>{scanImgs.splice
 function delScan(i){const sc=scanHist[i];if(!sc)return;
  askDelete(sc.name,()=>{toBin('scan',sc.name,sc);scanHist.splice(i,1);
  store.set('insiter_scans',scanHist);renderScanHist()})}
-async function shareApp(){const text='InSitEr – Site records, made simple. Add your site, save crack photos date-wise, generate PDF reports, scan documents and learn with IS Codes. Download: https://play.google.com/store/apps/details?id=com.InSitEr.app';
+async function shareApp(){const text='👷🏠 InSitEr – Your site record, in your pocket.\n\n📷 Crack photos, PDF reports, document scan and IS Codes, sab ek app me.\n\n📲 Download: https://play.google.com/store/apps/details?id=com.InSitEr.app';
  try{if(navigator.share){await navigator.share({title:'InSitEr',text});return}}catch(e){if(e&&e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(text);toast('Share text copied')}catch(e){toast(text)}}
 async function sharePdfData(name,data){try{const blob=await(await fetch(data)).blob();
