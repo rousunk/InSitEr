@@ -41,7 +41,12 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 .pill{background:#E3F0FB;color:var(--blue);font-weight:700;font-size:12px;padding:5px 11px;border-radius:99px;white-space:nowrap}
 .pill.o{background:#FFE7D6;color:var(--orange)}
 .del{background:none;border:0;font-size:19px;cursor:pointer}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.errwrap{position:fixed;inset:0;z-index:100;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px}
+.errwrap.on{display:flex}.errcard{background:#fff;border-radius:24px;padding:34px 28px;max-width:440px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,39,78,.16)}
+.errcard img{width:64px;height:64px;border-radius:16px}.errcard h2{font-size:26px;margin:16px 0 8px}
+.errcard p{color:var(--mut);line-height:1.65;margin:0 0 14px}.errcard .row{justify-content:center;margin-top:20px}
+.errsafe{background:#EEF4FA;border-radius:14px;padding:12px;font-size:14px;color:var(--navy)!important}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
 .crack img{width:100%;height:210px;object-fit:cover;border-radius:16px}
 .empty{text-align:center;padding:38px 16px;color:var(--mut)}
 .bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
@@ -68,6 +73,24 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 </style>
 </head>
 <body>
+<div class="errwrap" id="errorScreen" role="alertdialog" aria-labelledby="errTitle">
+  <div class="errcard">
+    <img src="assets/logo.svg" alt="InSitEr logo">
+    <h2 id="errTitle">Something went wrong</h2>
+    <p>InSitEr ran into a problem and this screen could not be loaded properly. Please reload the app and try again.</p>
+    <p class="errsafe">Your saved sites and crack photos on this device are safe. They have not been deleted.</p>
+    <div class="row">
+      <button class="btn orange" onclick="location.reload()">Reload App</button>
+      <button class="btn ghost" onclick="hideError()">Go to Home</button>
+    </div>
+  </div>
+</div>
+<script>
+function showError(){var e=document.getElementById('errorScreen');if(e)e.classList.add('on')}
+function hideError(){document.getElementById('errorScreen').classList.remove('on');if(window.go)go('home')}
+window.addEventListener('error',function(e){if(e&&e.target&&e.target!==window)return;showError()});
+window.addEventListener('unhandledrejection',function(){showError()});
+</script>
 <header class="top">
   <img src="assets/logo.svg" alt="InSitEr logo">
   <div class="brand">InSit<b>Er</b><span class="tag">Site records, made simple</span></div>
