@@ -184,7 +184,8 @@ data class ProgressNote(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val buildingId: Long,
     val date: Long,
-    val note: String
+    val note: String,
+    val done: Boolean = false
 )
 
 @Entity(tableName = "reminders", indices = [Index("buildingId")])
@@ -256,6 +257,7 @@ interface InSitErDao {
     @Query("SELECT * FROM progress_notes ORDER BY date DESC")
     fun progressNotes(): Flow<List<ProgressNote>>
     @Insert suspend fun insertProgressNote(n: ProgressNote): Long
+    @Update suspend fun updateProgressNote(n: ProgressNote)
     @Delete suspend fun deleteProgressNote(n: ProgressNote)
 
     @Query("SELECT * FROM reminders ORDER BY date")
@@ -305,7 +307,7 @@ interface InSitErDao {
         CrackUpdate::class, Pour::class, Sample::class, Specimen::class, Reminder::class,
         ProgressNote::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class InSitErDatabase : RoomDatabase() {
@@ -319,7 +321,7 @@ abstract class InSitErDatabase : RoomDatabase() {
                     context.applicationContext,
                     InSitErDatabase::class.java,
                     "insiter.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
             }
     }
 }
@@ -357,5 +359,12 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
 val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `buildings` ADD COLUMN `photoPath` TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+/** v4 -> v5: Notes & Tasks done tick. */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `progress_notes` ADD COLUMN `done` INTEGER NOT NULL DEFAULT 0")
     }
 }

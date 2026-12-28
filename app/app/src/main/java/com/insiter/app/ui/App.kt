@@ -71,7 +71,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.delay
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -107,6 +106,7 @@ import com.insiter.app.data.Sample
 import com.insiter.app.data.Specimen
 import com.insiter.app.domain.Logic
 import com.insiter.app.util.AppLanguage
+import com.insiter.app.util.cropPhotoCenter43
 import com.insiter.app.util.hinglishText
 import com.insiter.app.util.AppThemeMode
 import com.insiter.app.util.BLOG_URL
@@ -683,10 +683,7 @@ fun HomeScreen(
 
             // Orange banner slider: 3 fast-access slides, auto + swipe + dots.
             val pagerState = rememberPagerState(pageCount = { 3 })
-            LaunchedEffect(pagerState.currentPage) {
-                delay(3500)
-                pagerState.animateScrollToPage((pagerState.currentPage + 1) % 3)
-            }
+            val pagerScope = rememberCoroutineScope()
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth().height(218.dp)) { page ->
                 Card(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp),
@@ -737,7 +734,8 @@ fun HomeScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 repeat(3) { index ->
                     Box(Modifier.padding(horizontal = 3.dp).size(if (pagerState.currentPage == index) 10.dp else 7.dp).clip(CircleShape)
-                        .background(if (pagerState.currentPage == index) BrandOrange else MaterialTheme.colorScheme.surfaceVariant))
+                        .background(if (pagerState.currentPage == index) BrandOrange else MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { pagerScope.launch { pagerState.animateScrollToPage(index) } })
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -1086,6 +1084,41 @@ object FeedCache {
         return map
     }
 
+    /** Live Blogspot pagination: 6 posts per page, full content.$t cached. */
+    fun loadPage(context: Context, startIndex: Int): List<LearnArticle> {
+        val json = download(
+            "https://insiterapp.blogspot.com/feeds/posts/default?alt=json" +
+                "&start-index=" + startIndex + "&max-results=6"
+        )?.toString(Charsets.UTF_8) ?: return emptyList()
+        val out = mutableListOf<LearnArticle>()
+        try {
+            val entries = JSONObject(json).getJSONObject("feed").optJSONArray("entry") ?: return emptyList()
+            val map = (articles ?: emptyMap()).toMutableMap()
+            for (i in 0 until entries.length()) {
+                val e = entries.getJSONObject(i)
+                var href = ""
+                val links = e.optJSONArray("link")
+                if (links != null) for (j in 0 until links.length()) {
+                    val l = links.getJSONObject(j)
+                    if (l.optString("rel") == "alternate") href = l.optString("href")
+                }
+                if (href.isEmpty()) continue
+                val title = e.optJSONObject("title")?.optString("\$t") ?: ""
+                val html = e.optJSONObject("content")?.optString("\$t")
+                    ?: e.optJSONObject("summary")?.optString("\$t") ?: ""
+                if (html.isNotEmpty()) map[href] = html
+                val thumb = e.optJSONObject("media\$thumbnail")?.optString("url") ?: ""
+                out.add(LearnArticle(
+                    topic = title, title = title, shortTitle = title,
+                    keywords = title.lowercase(), url = href,
+                    imageUrl = thumb.replace("/s72-c/", "/w320/")
+                ))
+            }
+            articles = map
+        } catch (e: Exception) { /* return parsed so far */ }
+        return out
+    }
+
     private fun download(url: String): ByteArray? {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 8000
@@ -1134,16 +1167,42 @@ fun LearnScreen() {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<LearnArticle?>(null) }
-    // Preload articles once in the background so a tap opens from cache.
-    LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { FeedCache.loadArticles(context) }
+    var feedItems by remember { mutableStateOf<List<LearnArticle>>(emptyList()) }
+    var feedStart by remember { mutableStateOf(1) }
+    var feedBusy by remember { mutableStateOf(false) }
+    var feedDone by remember { mutableStateOf(false) }
+    val pinPrefs = remember { context.getSharedPreferences("insiter_pins", Context.MODE_PRIVATE) }
+    var pinnedUrls by remember { mutableStateOf(pinPrefs.getStringSet("urls", emptySet())?.toList() ?: emptyList()) }
+    fun togglePin(article: LearnArticle) {
+        pinnedUrls = if (article.url in pinnedUrls) pinnedUrls - article.url
+            else if (pinnedUrls.size >= 2) { Toast.makeText(context, "Pehle ek article unpin karo (max 2 pin)", Toast.LENGTH_LONG).show(); pinnedUrls }
+            else pinnedUrls + article.url
+        pinPrefs.edit().putStringSet("urls", pinnedUrls.toSet()).apply()
     }
+    val scope = rememberCoroutineScope()
+    fun loadNextPage() {
+        if (feedBusy || feedDone) return
+        feedBusy = true
+        scope.launch {
+            val page = withContext(Dispatchers.IO) { FeedCache.loadPage(context, feedStart) }
+            if (page.isEmpty()) {
+                if (feedItems.isEmpty()) feedItems = LEARN_ARTICLES
+                feedDone = true
+            } else {
+                feedItems = (feedItems + page).distinctBy { it.url }
+                feedStart += page.size
+                if (page.size < 6) feedDone = true
+            }
+            feedBusy = false
+        }
+    }
+    LaunchedEffect(Unit) { loadNextPage() }
     val article = selected
     if (article != null) {
         ArticleScreen(article) { selected = null }
         return
     }
-    val filtered = LEARN_ARTICLES.filter { a ->
+    val filtered = feedItems.sortedByDescending { it.url in pinnedUrls }.filter { a ->
         query.isBlank() ||
             a.title.contains(query, ignoreCase = true) ||
             a.shortTitle.contains(query, ignoreCase = true) ||
@@ -1177,7 +1236,7 @@ fun LearnScreen() {
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            a.shortTitle,
+                            (if (a.url in pinnedUrls) "📌 " else "") + a.shortTitle,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1190,10 +1249,19 @@ fun LearnScreen() {
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    IconButton(onClick = { togglePin(a) }) {
+                        Text(if (a.url in pinnedUrls) "📌" else "📍")
+                    }
                 }
             }
         }
         item {
+            if (!feedDone) {
+                LaunchedEffect(feedItems.size) { loadNextPage() }
+                Text(if (feedBusy) "Loading…" else "", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (feedItems.isNotEmpty()) {
+                Text(feedItems.size.toString() + " articles", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Spacer(Modifier.height(12.dp))
             OutlinedButton(
                 onClick = { openUrl(context, BLOG_URL) },
@@ -1995,6 +2063,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
     var confirmImport by remember { mutableStateOf<android.net.Uri?>(null) }
     var legalPage by remember { mutableStateOf<String?>(null) }
     var showAbout by remember { mutableStateOf(false) }
+    var legalFromAbout by remember { mutableStateOf(false) }
     var dataSize by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(Unit) {
@@ -2015,11 +2084,17 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
         }
     }
 
+    BackHandler(enabled = showAbout || legalPage != null) {
+        when {
+            legalPage != null -> { legalPage = null; if (legalFromAbout) { showAbout = true; legalFromAbout = false } }
+            showAbout -> showAbout = false
+        }
+    }
     if (showAbout) {
         AboutAppScreen(
             versionName = versionName,
             onBack = { showAbout = false },
-            onOpenTerms = { showAbout = false; legalPage = "terms" }
+            onOpenTerms = { showAbout = false; legalFromAbout = true; legalPage = "terms" }
         )
         return
     }
@@ -2034,7 +2109,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
                 AppLanguage.ENGLISH -> if (isPrivacy) PRIVACY_TEXT else TERMS_TEXT
             },
             blogUrl = if (isPrivacy) PRIVACY_URL else TERMS_URL,
-            onBack = { legalPage = null }
+            onBack = { legalPage = null; if (legalFromAbout) { showAbout = true; legalFromAbout = false } }
         )
         return
     }
@@ -2457,6 +2532,8 @@ fun SiteDetailScreen(
     var deletePhoto by remember { mutableStateOf<PhotoRecord?>(null) }
     var deleteProgress by remember { mutableStateOf<ProgressNote?>(null) }
     var progressText by remember(building.id) { mutableStateOf("") }
+    var editingNote by remember { mutableStateOf<ProgressNote?>(null) }
+    var previewPhoto by remember { mutableStateOf<PhotoRecord?>(null) }
 
     val members = data.members.filter { it.buildingId == building.id }
     val photos = data.photos.filter { it.buildingId == building.id }
@@ -2617,25 +2694,21 @@ fun SiteDetailScreen(
             }
         }
         item {
-            SectionTitle(strings.progressNotes)
+            SectionTitle("📝 Notes & Tasks")
             FormField(
                 strings.progressNote, progressText,
                 onValueChange = { progressText = it }, singleLine = false
             )
             Button(
                 onClick = {
-                    vm.addProgressNote(
-                        ProgressNote(
-                            buildingId = building.id,
-                            date = startOfToday(),
-                            note = progressText.trim()
-                        )
-                    )
-                    progressText = ""
+                    val editing = editingNote
+                    if (editing != null) vm.saveProgressNote(editing.copy(note = progressText.trim()))
+                    else vm.addProgressNote(ProgressNote(buildingId = building.id, date = startOfToday(), note = progressText.trim()))
+                    editingNote = null; progressText = ""
                 },
                 enabled = progressText.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text(strings.addProgressNote) }
+            ) { Text(if (editingNote != null) "Save Changes" else "Add Note") }
             if (progressNotes.isEmpty()) EmptyText(strings.noProgressNotes)
         }
         items(progressNotes) { note ->
@@ -2647,9 +2720,13 @@ fun SiteDetailScreen(
                     modifier = Modifier.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Checkbox(checked = note.done, onCheckedChange = { vm.saveProgressNote(note.copy(done = it)) })
                     Column(modifier = Modifier.weight(1f)) {
                         Text(formatDate(note.date), fontWeight = FontWeight.SemiBold)
                         Text(note.note)
+                    }
+                    IconButton(onClick = { editingNote = note; progressText = note.note }) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Edit note")
                     }
                     IconButton(onClick = { deleteProgress = note }) {
                         Icon(Icons.Filled.Delete, contentDescription = strings.delete)
@@ -2658,7 +2735,7 @@ fun SiteDetailScreen(
             }
         }
         item {
-            SectionTitle(strings.sitePhotos)
+            SectionTitle("🖼️ Site Images")
             Button(onClick = onAddPhoto, modifier = Modifier.fillMaxWidth()) {
                 Text(strings.addSitePhoto)
             }
@@ -2670,7 +2747,7 @@ fun SiteDetailScreen(
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    PhotoThumb(photo.photoPath, Modifier.fillMaxWidth().height(180.dp))
+                    Box(Modifier.clickable { previewPhoto = photo }) { PhotoThumb(photo.photoPath, Modifier.fillMaxWidth().height(180.dp)) }
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -2682,6 +2759,7 @@ fun SiteDetailScreen(
                                 )
                             }
                         }
+                        TextButton(onClick = { cropPhotoCenter43(photo.photoPath) }) { Text("Crop 4:3") }
                         IconButton(onClick = { deletePhoto = photo }) {
                             Icon(Icons.Filled.Delete, contentDescription = strings.delete)
                         }
@@ -2690,6 +2768,11 @@ fun SiteDetailScreen(
             }
         }
         item {
+            previewPhoto?.let { photo ->
+                AlertDialog(onDismissRequest = { previewPhoto = null }, title = { Text("Site Image") },
+                    text = { PhotoThumb(photo.photoPath, Modifier.fillMaxWidth().height(320.dp)) },
+                    confirmButton = { TextButton(onClick = { previewPhoto = null }) { Text("Close") } })
+            }
             SectionTitle(strings.crackRecords)
             Button(onClick = onAddCrack, modifier = Modifier.fillMaxWidth()) {
                 Text(strings.addCrackRecord)

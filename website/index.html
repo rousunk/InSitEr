@@ -27,6 +27,13 @@ a{color:var(--blue);text-decoration:none}
 .dot.on{background:var(--orange);width:28px;border-radius:99px}
 .fab{position:fixed;right:20px;bottom:92px;z-index:30;border:0;cursor:pointer;background:var(--orange);color:#fff;font-weight:800;border-radius:99px;padding:15px 20px;box-shadow:0 10px 24px rgba(255,104,9,.4);font-size:15px}
 .dashhead{overflow:hidden;padding:0}.dashhead img{width:100%;height:220px;object-fit:cover;display:block;background:#E3F0FB}.dashbody{padding:20px}
+.note{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}.note input{width:auto;margin-top:4px}.done{text-decoration:line-through;color:var(--mut)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}.thumb{position:relative}.thumb img{width:100%;height:96px;object-fit:cover;border-radius:14px;cursor:pointer}.thumb button{position:absolute;top:6px;right:6px;border:0;border-radius:50%;width:30px;height:30px;cursor:pointer;background:#fff}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,39,78,.88);z-index:60;place-items:center;padding:18px}.modal.on{display:grid}.modal img{max-width:100%;max-height:86vh;border-radius:16px}
+.formmodal{display:none;position:fixed;inset:0;z-index:50;background:rgba(0,39,78,.55);padding:18px;overflow:auto}
+.formmodal.on{display:grid;place-items:start center}
+.formmodal .card{width:min(640px,100%);margin:24px 0;animation:fade .25s}
+.cropbox{display:none;margin-top:12px}.cropbox img{width:100%;max-height:320px;object-fit:contain;border-radius:14px;background:#E3F0FB}
 .status{display:inline-block;background:#FFE7D6;color:#C65300;font-weight:800;padding:7px 12px;border-radius:99px}
 @media(max-width:560px){.slide .banner{min-height:258px;padding:20px}.fab{right:14px;bottom:86px}}
 .bar{height:7px;background:rgba(255,255,255,.4);border-radius:99px;margin:14px 0}.bar i{display:block;height:100%;background:#fff;border-radius:99px}
@@ -199,7 +206,7 @@ window.addEventListener('unhandledrejection',function(e){
   <div class="row"><div class="grow"><h2>My Sites</h2><p class="sub" id="sitesSub">Tap a site to open its dashboard.</p></div>
   <button class="btn orange" onclick="openSiteForm()">＋ Add New Site</button></div>
   <div id="siteList"></div>
-  <div class="card" id="siteFormCard" style="display:none">
+  <div class="formmodal" id="siteFormModal" onclick="if(event.target===this)closeSiteForm()"><div class="card" id="siteFormCard">
     <div class="row"><h3 class="grow" style="margin:0" id="siteFormTitle">Add New Site</h3>
     <button class="btn ghost" onclick="closeSiteForm()">✕</button></div>
     <label>Site name *</label><input id="siteName" placeholder="Connaught Place" maxlength="60" autocapitalize="words" oninput="capInput(this)">
@@ -211,12 +218,11 @@ window.addEventListener('unhandledrejection',function(e){
     <img id="sitePhotoPreview" style="display:none;width:100%;max-height:220px;object-fit:cover;border-radius:16px;margin-top:12px" alt="Site photo preview">
     <p class="row"><button class="btn ghost" onclick="useMyLocation()">📍 Use my location</button><span class="mut" id="locStatus"></span></p>
     <p><button class="btn orange" id="siteSaveBtn" onclick="addSite()">Create Site</button></p>
-  </div>
-  <button class="fab" id="addSiteFab" onclick="openSiteForm()">＋ Add New Site</button>
+  </div></div>
 </section>
 
 <section class="view" id="v-dashboard">
-  <button class="btn ghost" onclick="go('sites')">← My Sites</button>
+  <button class="btn ghost" onclick="goBack()">← My Sites</button>
   <div id="dashboardBody"></div>
 </section>
 
@@ -239,7 +245,7 @@ window.addEventListener('unhandledrejection',function(e){
 <section class="view" id="v-feed">
   <h2>Feed</h2><p class="sub">Learn topics related to your field — trending guides and practical site learnings.</p>
   <input id="feedSearch" placeholder="🔍 Search articles: cube, crack, UPV" oninput="renderFeed()">
-  <div id="feedList"></div>
+  <div id="feedList"></div><div id="feedLoading" class="mut" style="text-align:center;padding:14px"></div><div id="feedSentinel"></div>
 </section>
 
 <section class="view" id="v-is">
@@ -274,12 +280,12 @@ window.addEventListener('unhandledrejection',function(e){
 </section>
 
 <section class="view" id="v-article">
-  <button class="btn ghost" onclick="go('feed')">← Feed</button>
+  <button class="btn ghost" onclick="goBack()">← Feed</button>
   <div class="reader" id="articleBody" style="margin-top:14px">Loading…</div>
 </section>
 
 <section class="view" id="v-pdf">
-  <button class="btn ghost" onclick="go('is')">← IS Codes</button>
+  <button class="btn ghost" onclick="goBack()">← IS Codes</button>
   <h2 id="pdfTitle" style="margin-top:14px"></h2>
   <p class="sub" id="pdfSub"></p>
   <div class="card"><h3 style="margin:0">⭐ Important Points</h3><ul class="points" id="isPoints"></ul></div>
@@ -300,7 +306,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 <section class="view" id="v-settings">
-  <button class="btn ghost" onclick="go('home')">← Home</button>
+  <button class="btn ghost" onclick="goBack()">← Home</button>
   <h2 style="margin-top:14px">Settings</h2>
   <div class="card">
     <h3 style="margin:0 0 4px">Language</h3>
@@ -323,7 +329,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 <section class="view" id="v-about">
-  <button class="btn ghost" onclick="go('settings')">← Settings</button>
+  <button class="btn ghost" onclick="goBack()">← Settings</button>
   <div class="card" style="text-align:center;padding:30px 22px">
     <img src="assets/logo.svg" alt="InSitEr logo" style="width:84px;height:84px">
     <h2 style="margin:12px 0 4px">InSitEr</h2>
@@ -365,7 +371,7 @@ window.addEventListener('unhandledrejection',function(e){
 </section>
 
 <section class="view" id="v-terms">
-  <button class="btn ghost" onclick="go('home')">← Home</button>
+  <button class="btn ghost" onclick="goBack()">← Home</button>
   <div class="reader" style="margin-top:14px">
   <h2>Terms and Sources</h2>
   <p><b>Feed articles:</b> come from the InSitEr blog (insiterapp.blogspot.com) and are shown inside the app. Articles are original learning content; where another image is used, the source and licence credit are given in the article.</p>
@@ -390,13 +396,14 @@ window.addEventListener('unhandledrejection',function(e){
   <button data-v="is" onclick="navClick('is')"><span>§</span>IS Codes</button>
 </nav>
 <div class="toast" id="toast"></div>
+<div class="modal" id="imgModal" onclick="this.classList.remove('on')"><img id="imgModalImg" alt="Site image preview"></div>
 
 <script>
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},
  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Storage is full. Delete an old photo.')}}};
 let sites=store.get('insiter_sites',[]).map(s=>({...s,type:{Home:'Residential',School:'Commercial',Office:'Commercial',Hospital:'Commercial',Shop:'Commercial'}[s.type]||s.type})),cracks=store.get('insiter_cracks',[]),
- calcHist=store.get('insiter_calc',[]),scanHist=store.get('insiter_scans',[]);
+ calcHist=store.get('insiter_calc',[]),scanHist=store.get('insiter_scans',[]),siteNotes=store.get('insiter_notes',[]),siteImgs=store.get('insiter_siteimgs',[]);
 let crackImg='',scanImgs=[];
 
 let lang=store.get('insiter_lang','en');if(!['en','hg','hi'].includes(lang))lang='en';
@@ -407,6 +414,7 @@ Object.assign(HI,{'Area / City':'क्षेत्र / शहर','Location sa
 
 Object.assign(HI,{'Complete English':'पूरी अंग्रेज़ी','Hindi in English text':'अंग्रेज़ी अक्षरों में हिन्दी','Complete Hindi':'पूरी हिन्दी','Article is in original English.':'लेख मूल अंग्रेज़ी में है।'});
 Object.assign(HI,{'Learn and IS Codes':'सीखें और IS कोड','Feed articles and important IS codes, open inside the app':'फ़ीड लेख और ज़रूरी IS कोड, ऐप के अंदर खोलें','Open Feed':'फ़ीड खोलें','Tools for site work':'साइट काम के टूल','Calculator and Scanner PDF in one tap':'कैलकुलेटर और स्कैनर PDF एक टैप में','Tap a site to open its dashboard.':'डैशबोर्ड खोलने के लिए साइट पर टैप करें।','＋ Add New Site':'＋ नई साइट जोड़ें','Add New Site':'नई साइट जोड़ें','Site Dashboard':'साइट डैशबोर्ड','Record Status':'रिकॉर्ड स्थिति','This is a record status only, not a safety certificate. Final decision by qualified engineer.':'यह केवल रिकॉर्ड स्थिति है, सुरक्षा प्रमाणपत्र नहीं। अंतिम निर्णय योग्य इंजीनियर लेगा।','Crack History':'क्रैक हिस्ट्री','Date-wise crack photos':'तारीख़ के हिसाब से क्रैक फ़ोटो','Site Photo / Update':'साइट फ़ोटो / अपडेट','Location':'स्थान','Edit Site':'साइट बदलें','Save Changes':'बदलाव सेव करें','No crack photo yet':'अभी कोई क्रैक फ़ोटो नहीं','Record started':'रिकॉर्ड शुरू हो गया','crack photos saved':'क्रैक फ़ोटो सेव हैं','Open in Google Maps':'Google Maps में खोलें','No sites added yet.':'अभी कोई साइट नहीं जोड़ी गई।','Create your first site to start recording crack photos and reports.':'क्रैक फ़ोटो और रिपोर्ट शुरू करने के लिए अपनी पहली साइट बनाएँ।'});
+Object.assign(HI,{'Notes & Tasks':'नोट्स और काम','Write an important note or plan for this site':'इस साइट के लिए ज़रूरी नोट या योजना लिखें','Add Note':'नोट जोड़ें','No notes yet.':'अभी कोई नोट नहीं।','Site Images':'साइट छवियाँ','Add site image':'साइट छवि जोड़ें','Crop':'क्रॉप','Square':'वर्ग','Original':'मूल','Zoom':'ज़ूम','Save Image':'छवि सेव करें','No site image yet.':'अभी कोई साइट छवि नहीं।','Image saved ✓':'छवि सेव हो गई ✓','Note saved ✓':'नोट सेव हो गया ✓','Edit note':'नोट बदलें'});
 /* Hinglish = same Hindi meaning, written in English (Roman) letters.
    Generated from the Hindi text above, so meaning never changes. */
 const HG_WORDS={'साइट':'site','साइटें':'sites','साइटों':'sites','रिकॉर्ड':'record','फ़ोटो':'photo','क्रैक':'crack','रिपोर्ट':'report','कैलकुलेटर':'calculator','स्कैनर':'scanner','हिस्ट्री':'history','फ़ीड':'feed','कोड':'code','ऐप':'app','सेटिंग्स':'settings','ब्लॉग':'blog','होम':'home','डेटा':'data','डिवाइस':'device','लोकल':'local','स्टोरेज':'storage','ऑनलाइन':'online','इंटरनेट':'internet','कनेक्शन':'connection','चेक':'check','फ़ॉर्म':'form','टाइप':'type','पेज':'page','लिंक':'link','ईमेल':'email','कॉपीराइट':'copyright','लाइसेंस':'licence','डिज़ाइन':'design','इंजीनियर':'engineer','इंजीनियरों':'engineers','कंक्रीट':'concrete','क्यूब':'cube','टेस्ट':'test','परिणाम':'result','ग्रेड':'grade','कवर':'cover','क्योरिंग':'curing','सीमेंट':'cement','स्टील':'steel','सरिया':'sariya','कॉलम':'column','बीम':'beam','दीवार':'wall','भवन':'building','भवनों':'buildings','विद्यालयों':'schools','ठेकेदारों':'contractors','मालिकों':'owners','टंकी':'tank','पानी':'water','भार':'load','पवन':'wind','भूकंप':'earthquake','क्षेत्र':'area','शहर':'city','नाम':'name','तारीख़':'date','टिप्पणी':'remark','महत्वपूर्ण':'important','बिंदु':'points','फ़ॉर्मूले':'formulas','फ़ॉर्मूला':'formula','सुरक्षा':'safety','नियम':'terms','शर्तें':'conditions','गोपनीयता':'privacy','नीति':'policy','जानकारी':'about','संपर्क':'contact','भाषा':'language','अंग्रेज़ी':'English','हिन्दी':'Hindi','पूरी':'complete','अक्षरों':'text','में':'mein','है':'hai','हैं':'hain','नहीं':'nahin','करें':'karen','करना':'karna','जोड़ें':'joden','देखें':'dekhen','खोलें':'kholen','चुनें':'chunen','लिखें':'likhen','जाँचें':'janchen','बनाएँ':'banayen','सेव':'save','होगा':'hoga','होगी':'hogi','चाहिए':'chahiye','के':'ke','की':'ki','का':'ka','को':'ko','से':'se','पर':'par','और':'aur','या':'ya','भी':'bhi','ही':'hi','यह':'yeh','वह':'woh','इस':'is','उस':'us','अपनी':'apni','अपना':'apna','अपने':'apne','आपकी':'aapki','आपका':'aapka','आपके':'aapke','आप':'aap','सभी':'sabhi','कोई':'koi','कुछ':'kuch','अभी':'abhi','पहले':'pehle','बाद':'baad','ऊपर':'upar','नीचे':'neeche','यहाँ':'yahan','वहाँ':'wahan','कैसे':'kaise','कब':'kab','क्यों':'kyon','क्या':'kya','सही':'sahi','अच्छा':'achha','सरल':'simple','आसान':'aasaan','तरीके':'tareeke','हिसाब':'hisaab','साथ':'saath','बिना':'bina','लिए':'liye','द्वारा':'dwara','अनुसार':'anusar','स्थिति':'condition','सामान्य':'normal','विशेष':'special','मुख्य':'main','नया':'naya','पुराना':'purana','पुराने':'purane','छोटा':'chhota','बड़ा':'bada','कम':'kam','ज़्यादा':'zyada','अधिक':'adhik','न्यूनतम':'minimum','अधिकतम':'maximum','दिन':'din','दिनों':'dinon','समय':'samay','काम':'kaam','तरह':'tarah','प्रकार':'type','विवरण':'detail','सूची':'list','विषय':'topic','लेख':'article','लेखों':'articles','छवि':'image','छवियाँ':'images','स्रोत':'source','मूल':'original','सामग्री':'content','शैक्षणिक':'learning','सीखने':'seekhne','ट्रेंडिंग':'trending','गाइड':'guide','व्यावहारिक':'practical','क्षेत्रों':'areas','ग़लतियाँ':'mistakes','आम':'common','रीडिंग':'reading','गुणवत्ता':'quality','तोड़':'tod','बिना':'bina','मेरी':'meri','मेरे':'mere','जोड़ी':'jodi','गई':'gayi','गया':'gaya','लर्निंग':'learning','डिफ़ॉल्ट':'default','जुड़े':'jude','होता':'hota','होती':'hoti','होते':'hote','इसी':'isi','उसी':'usi','विषय':'topics','तुम्हारी':'tumhari','हमारी':'hamari','उनकी':'unki','इनकी':'inki','जिसकी':'jiski','किसी':'kisi','कभी':'kabhi','साथी':'saathi'};
@@ -453,14 +461,19 @@ function applyLang(){
 function setLang(l){lang=l;store.set('insiter_lang',l);applyLang()}
 
 function toast(m){const t=$('toast');t.textContent=tr(m);t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
-function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));$('v-'+v).classList.add('on');
+let viewStack=[],currentView='home';
+function go(v){if(v!==currentView){viewStack.push(currentView);if(viewStack.length>30)viewStack.shift()}
+ currentView=v;document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));$('v-'+v).classList.add('on');
  document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo({top:0,behavior:'smooth'})}
+function goBack(){const prev=viewStack.pop()||'home';currentView=prev;
+ document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));$('v-'+prev).classList.add('on');
+ document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.v===prev));window.scrollTo({top:0,behavior:'smooth'})}
 let lastNav={v:'',t:0};
 function navClick(v){
  const now=Date.now();
  const isDouble=lastNav.v===v&&(now-lastNav.t)<450;
  lastNav={v:v,t:now};
- go(v);
+ viewStack=[];go(v);viewStack=[];
  if(isDouble){
    renderAll();
    window.scrollTo({top:0,behavior:'smooth'});
@@ -471,23 +484,22 @@ function navClick(v){
 let slideIdx=0,slideTimer=null,editingSiteId=null,currentSiteId=null;
 function setSlide(i,manual){slideIdx=(i+3)%3;const el=$('homeSlides');if(el)el.style.transform='translateX(-'+(slideIdx*100)+'%)';
  document.querySelectorAll('#homeDots .dot').forEach((d,j)=>d.classList.toggle('on',j===slideIdx));
- if(manual)startSlider()}
-function startSlider(){clearInterval(slideTimer);slideTimer=setInterval(()=>{if($('v-home').classList.contains('on'))setSlide(slideIdx+1)},3500)}
+}
 let touchX=null;
-document.addEventListener('DOMContentLoaded',()=>{startSlider();const sl=$('homeSlider');if(!sl)return;
+document.addEventListener('DOMContentLoaded',()=>{const sl=$('homeSlider');if(!sl)return;
  sl.addEventListener('touchstart',e=>{touchX=e.touches[0].clientX},{passive:true});
  sl.addEventListener('touchend',e=>{if(touchX===null)return;const dx=e.changedTouches[0].clientX-touchX;touchX=null;
   if(Math.abs(dx)>40)setSlide(slideIdx+(dx<0?1:-1),true)},{passive:true})});
 function openSiteForm(editId){editingSiteId=editId||null;const site=editingSiteId?sites.find(x=>x.id===editingSiteId):null;
- go('sites');$('siteFormCard').style.display='block';
+ go('sites');$('siteFormModal').classList.add('on');
  $('siteFormTitle').textContent=tr(site?'Edit Site':'Add New Site');
  $('siteSaveBtn').textContent=tr(site?'Save Changes':'Create Site');
  $('siteName').value=site?site.name:'';$('siteType').value=site?site.type:'Commercial';
  $('sitePlace').value=site?(site.place||''):'';pendingSitePhoto=site?(site.photo||''):'';
  pendingLoc=site?(site.loc||''):'';pendingGeo=site&&site.lat?{url:site.loc,lat:site.lat,lng:site.lng,postcode:site.postcode||''}:null;
  const pv=$('sitePhotoPreview');if(pendingSitePhoto){pv.src=pendingSitePhoto;pv.style.display='block'}else pv.style.display='none';
- setTimeout(()=>{$('siteFormCard').scrollIntoView({behavior:'smooth'});$('siteName').focus()},80)}
-function closeSiteForm(){$('siteFormCard').style.display='none';editingSiteId=null}
+ setTimeout(()=>$('siteName').focus(),80)}
+function closeSiteForm(){$('siteFormModal').classList.remove('on');editingSiteId=null}
 function capWords(v){return v.replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase())}
 function capInput(el){const p=el.selectionStart;el.value=capWords(el.value);try{el.setSelectionRange(p,p)}catch(e){}}
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -533,7 +545,7 @@ function renderSites(){$('siteList').innerHTML=sites.length?sites.map(s=>{
  <div class="item" onclick="openSite(${s.id})">${s.photo?`<img src="${s.photo}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:14px">`:'<div class="ic" style="margin:0">🏢</div>'}
  <div class="grow"><b>${esc(s.name)}</b><div class="mut">${esc(tr(s.type))}${s.place?' · '+esc(s.place):''}</div></div>
  ${s.loc?`<a class="pill" href="${esc(s.loc)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${tr('📍 Open in Google Maps')}</a><button class="pill" onclick="event.stopPropagation();relocateSite(${s.id})">${tr('Relocate')}</button>`:''}<span class="pill">${n} ${tr('crack photos')}</span><button class="del" onclick="event.stopPropagation();delSite(${s.id})">🗑</button></div>`}).join('')
- :'<div class="empty">🏢<br>'+tr('No sites added yet.')+'<br>'+tr('Create your first site to start recording crack photos and reports.')+'<br><br><button class="btn orange" onclick="openSiteForm()">'+tr('＋ Add New Site')+'</button></div>';
+ :'<div class="empty">🏢<br>'+tr('No sites added yet.')+'<br>'+tr('Create your first site to start recording crack photos and reports.')+'</div>';
  const cur=$('crackSite').value;
  $('crackSite').innerHTML=sites.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')||'<option value="">'+tr('Add a site first')+'</option>';
  if(cur&&sites.some(s=>s.id==cur))$('crackSite').value=cur;
@@ -545,6 +557,35 @@ function renderSites(){$('siteList').innerHTML=sites.length?sites.map(s=>{
   $('latestCheck').textContent=(s?s.name:'Site')+' · '+fmtDate(c.date)+(c.remark?' · '+c.remark:'')}}
 function openSite(id){currentSiteId=id;renderDashboard();go('dashboard')}
 function siteCrack(id){currentSiteId=id;go('crack');$('crackSite').value=id;renderCracks()}
+function renderNotes(siteId){const list=siteNotes.filter(n=>n.siteId===siteId).sort((a,b)=>b.date.localeCompare(a.date));
+ return list.length?list.map(n=>`<div class="note"><input type="checkbox" ${n.done?'checked':''} onchange="toggleNote(${n.id},this.checked)">
+ <div class="grow"><div class="${n.done?'done':''}">${esc(n.text)}</div><div class="mut">${fmtDate(n.date)}</div></div>
+ <button class="del" onclick="editNote(${n.id})">✏️</button><button class="del" onclick="delNote(${n.id})">🗑</button></div>`).join('')
+ :'<p class="sub" style="margin:0">'+tr('No notes yet.')+'</p>'}
+function addNote(siteId){const t=$('noteText').value.trim();if(!t)return toast('Write an important note or plan for this site');
+ siteNotes.unshift({id:Date.now(),siteId,text:t.slice(0,600),date:new Date().toISOString().slice(0,10),done:false});
+ store.set('insiter_notes',siteNotes);renderDashboard();toast('Note saved ✓')}
+function toggleNote(id,done){const n=siteNotes.find(x=>x.id===id);if(n){n.done=done;store.set('insiter_notes',siteNotes);renderDashboard()}}
+function editNote(id){const n=siteNotes.find(x=>x.id===id);if(!n)return;const t=prompt(tr('Edit note'),n.text);
+ if(t&&t.trim()){n.text=t.trim().slice(0,600);store.set('insiter_notes',siteNotes);renderDashboard()}}
+function delNote(id){siteNotes=siteNotes.filter(n=>n.id!==id);store.set('insiter_notes',siteNotes);renderDashboard()}
+let cropMode='43',cropSrc='';
+function renderSiteImgs(siteId){const list=siteImgs.filter(x=>x.siteId===siteId).sort((a,b)=>b.date.localeCompare(a.date));
+ return list.length?list.map(x=>`<div class="thumb"><img src="${x.img}" alt="" onclick="previewImg('${x.id}')">
+ <button onclick="delSiteImg(${x.id})">🗑</button><div class="mut">${fmtDate(x.date)}</div></div>`).join('')
+ :'<p class="sub" style="margin:0">'+tr('No site image yet.')+'</p>'}
+function previewImg(id){const x=siteImgs.find(v=>v.id==id);if(x){$('imgModalImg').src=x.img;$('imgModal').classList.add('on')}}
+function delSiteImg(id){siteImgs=siteImgs.filter(x=>x.id!==id);store.set('insiter_siteimgs',siteImgs);renderDashboard()}
+function pickSiteImg(input){const f=input.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{cropSrc=r.result;$('cropImg').src=cropSrc;$('cropBox').style.display='block'};r.readAsDataURL(f)}
+function saveSiteImg(siteId){if(!cropSrc)return;const im=new Image();im.onload=()=>{
+ const zoom=+$('cropZoom').value||1;let sw=im.width/zoom,sh=im.height/zoom;
+ if(cropMode==='square'){sw=sh=Math.min(sw,sh)}else if(cropMode==='43'){if(sw/sh>4/3)sw=sh*4/3;else sh=sw*3/4}
+ const sx=(im.width-sw)/2,sy=(im.height-sh)/2,scale=Math.min(1,900/Math.max(sw,sh));
+ const c=document.createElement('canvas');c.width=Math.round(sw*scale);c.height=Math.round(sh*scale);
+ c.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,c.width,c.height);
+ siteImgs.unshift({id:Date.now(),siteId,img:c.toDataURL('image/jpeg',.7),date:new Date().toISOString().slice(0,10)});
+ store.set('insiter_siteimgs',siteImgs);cropSrc='';renderDashboard();toast('Image saved ✓')};im.src=cropSrc}
 function renderDashboard(){const s=sites.find(x=>x.id===currentSiteId);const box=$('dashboardBody');if(!box)return;
  if(!s){box.innerHTML='<div class="empty">'+tr('No sites added yet.')+'</div>';return}
  const list=cracks.filter(c=>c.siteId===s.id).sort((a,b)=>b.date.localeCompare(a.date));
@@ -566,6 +607,21 @@ function renderDashboard(){const s=sites.find(x=>x.id===currentSiteId);const box
  </div>
  ${s.loc?`<p class="row"><a class="btn navy" href="${esc(s.loc)}" target="_blank" rel="noopener">📍 ${tr('Open in Google Maps')}</a>
  <button class="btn ghost" onclick="relocateSite(${s.id})">${tr('Relocate')}</button></p>`:''}
+ <div class="card"><h3 style="margin:0 0 8px">📝 ${tr('Notes & Tasks')}</h3>
+  <textarea id="noteText" rows="3" maxlength="600" placeholder="${tr('Write an important note or plan for this site')}"></textarea>
+  <p><button class="btn orange" onclick="addNote(${s.id})">${tr('Add Note')}</button></p>
+  <div id="noteList">${renderNotes(s.id)}</div></div>
+ <div class="card"><h3 style="margin:0 0 8px">🖼️ ${tr('Site Images')}</h3>
+  <label>${tr('Add site image')}</label>
+  <input type="file" id="siteImgFile" accept="image/*" onchange="pickSiteImg(this)">
+  <div class="cropbox" id="cropBox"><img id="cropImg" alt="">
+   <label>${tr('Crop')}</label>
+   <div class="row"><button class="btn ghost" onclick="cropMode='square';toast('Square')">⬜ ${tr('Square')}</button>
+   <button class="btn ghost" onclick="cropMode='43';toast('4:3')">▭ 4:3</button>
+   <button class="btn ghost" onclick="cropMode='orig';toast('Original')">${tr('Original')}</button></div>
+   <label>${tr('Zoom')}</label><input type="range" id="cropZoom" min="1" max="2.5" step="0.1" value="1">
+   <p><button class="btn orange" onclick="saveSiteImg(${s.id})">${tr('Save Image')}</button></p></div>
+  <div class="thumbs" style="margin-top:12px">${renderSiteImgs(s.id)}</div></div>
  <div class="card"><h3 style="margin:0 0 8px">${tr('Crack History')}</h3>
  ${list.length?list.slice(0,6).map(c=>`<div class="item" style="box-shadow:none;border:1px solid var(--line)" onclick="siteCrack(${s.id})"><img src="${c.img}" alt=""><div class="grow"><b>${fmtDate(c.date)}</b>${c.remark?`<div class="mut">${esc(c.remark)}</div>`:''}</div></div>`).join(''):'<p class="sub" style="margin:0">'+tr('No crack photo yet')+'</p>'}
  </div>`}
@@ -626,9 +682,15 @@ function makePdf(title,subtitle,items,filename){
 function imgSize(d){return new Promise(r=>{const im=new Image();im.onload=()=>r({w:im.width,h:im.height});im.src=d})}
 async function makeReport(){const siteId=+$('crackSite').value,site=sites.find(s=>s.id===siteId);
  const list=cracks.filter(c=>c.siteId===siteId).sort((a,b)=>a.date.localeCompare(b.date));
- if(!site||!list.length)return toast('A crack photo is needed for the report');
+ const notes=siteNotes.filter(n=>n.siteId===siteId),imgs=siteImgs.filter(x=>x.siteId===siteId);
+ if(!site||(!list.length&&!notes.length&&!imgs.length))return toast('A crack photo is needed for the report');
  const items=[];for(const c of list){const s=await imgSize(c.img);
   items.push({img:c.img,...s,label:fmtDate(c.date)+(c.remark?'  -  '+c.remark:'')})}
+ for(const x of imgs){const s=await imgSize(x.img);items.push({img:x.img,...s,label:'Site Image  -  '+fmtDate(x.date)})}
+ if(notes.length){const c=document.createElement('canvas');c.width=900;c.height=620;const x=c.getContext('2d');
+  x.fillStyle='#ffffff';x.fillRect(0,0,900,620);x.fillStyle='#00274E';x.font='bold 34px sans-serif';x.fillText('Notes & Tasks',50,60);
+  x.font='24px sans-serif';let y=115;notes.slice(0,12).forEach(n=>{const t=(n.done?'[Done] ':'')+n.date+'  '+n.text;
+   x.fillText(t.slice(0,62),50,y);y+=38});items.push({img:c.toDataURL('image/jpeg',.85),w:900,h:620,label:'Notes & Tasks'})}
  makePdf('Crack Photo Report',site.name+'  |  Generated on '+fmtDate(new Date().toISOString().slice(0,10)),items,
   'InSitEr_'+site.name.replace(/\W+/g,'_')+'_Report.pdf');toast('Report PDF downloaded ✓')}
 
@@ -640,46 +702,56 @@ const FEED=[
  ['Concrete Curing','Right method and common site mistakes','https://insiterapp.blogspot.com/2026/12/concrete-curing-correct-method.html','https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhiOTCI_hI3P0dth7TMXX3WWNxbpWKTrtnbFq9b0vAG9pmgVxi1nM66v9V6zLLJPgo_fT7qqBMBroYdhHHp6cMLSFcf5e4RnRx6K5byH-2pHUfQz6e2QSu_lrWwN43HQvKCMF4yh8Wv51nL5lCHJIGiOhZZWW5i6wRYJIzMPUCe3qbYm6L4NtbnC4pyh2g/w320/05-concrete-curing.jpg'],
  ['InSitEr App Features','Complete site test record in one place','https://insiterapp.blogspot.com/2026/12/insiter-app-features-site-test-recor.html','https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjUyVD5bOS7Awz69kMPB3gaiA5yJHdZsppEbud0lPujGdprKvNNYKRf17oelwMLTXj2JXMqUeffgCSROjzR8rYAqWw8Kkpr2AdhM26WxuH-TDvphb2SDLodE7CHb3hDlwxwBdIIoBHDhzE3FZGhhw9ivGx4YjEEsjEYNgZx7ggV6HYgAbJ5yhvXSojBT-k/w320/06-insiter-features.jpg']];
 let lastFeedKey='';
+let feedItems=[],feedStart=1,feedTotal=null,feedBusy=false,feedDone=false,pinned=store.get('insiter_pins',[]);
+function feedThumb(e){const t=e['media$thumbnail']&&e['media$thumbnail'].url;return t?t.replace(/\/s72-c\//,'/w320/'):''}
+function feedCard(f){const isPin=pinned.some(x=>x.url===f.url);
+ return `<div class="item" onclick="openFeedUrl('${encodeURIComponent(f.url)}')">${f.img?`<img class="feedimg" src="${f.img}" alt="" width="104" height="76" loading="lazy" decoding="async">`:'<div class="ic">📰</div>'}
+  <div class="grow"><b class="feedtitle" style="color:var(--navy)">${isPin?'📌 ':''}${esc(f.title)}</b><div class="mut feedsub">${esc(f.sub)}</div></div>
+  <button class="del" title="Pin" onclick="event.stopPropagation();togglePin('${encodeURIComponent(f.url)}')">${isPin?'📌':'📍'}</button><span>›</span></div>`}
+function togglePin(enc){const url=decodeURIComponent(enc);const i=pinned.findIndex(x=>x.url===url);
+ if(i>=0){pinned.splice(i,1)}else{
+  if(pinned.length>=2)return toast('Pehle ek article unpin karo (max 2 pin)');
+  const f=feedItems.find(x=>x.url===url);if(!f)return;pinned.unshift(f)}
+ store.set('insiter_pins',pinned);renderFeed()}
+function openFeedUrl(enc){const url=decodeURIComponent(enc);
+ let i=feedItems.findIndex(f=>f.url===url);
+ if(i<0){const f=pinned.find(x=>x.url===url);if(f){feedItems.unshift(f);i=0}}
+ if(i>=0)openArticle(i)}
 function renderFeed(){const q=($('feedSearch').value||'').toLowerCase();
- const key=q+'|'+lang;if(key===lastFeedKey&&$('feedList').innerHTML)return;lastFeedKey=key;
- $('feedList').innerHTML=FEED.map((f,i)=>[f,i]).filter(([f])=>(f[0]+f[1]).toLowerCase().includes(q)).map(([f,i])=>`
- <div class="item" onclick="openArticle(${i})"><img class="feedimg" src="${f[3]}" alt="" width="104" height="76" loading="lazy" decoding="async">
- <div class="grow"><b class="feedtitle" style="color:var(--navy)">${tr(f[0])}</b><div class="mut feedsub">${tr(f[1])}</div></div><span>›</span></div>`).join('')
- ||'<div class="empty">'+tr('No article found.')+'</div>'}
-/* Articles are loaded once, in the background, and kept in cache.
-   Clicking a card opens from cache instantly: no reload, no waiting.
-   Loading is limited: one request, latest 10 posts, only the 6 Feed
-   articles are kept, card images are small lazy thumbnails. */
-let blogCache=store.get('insiter_feed_cache',null);
-let blogLoading=false;const blogWaiters=[];
-function loadBlog(cb){
- const fresh=blogCache&&blogCache.at&&(Date.now()-blogCache.at<864e5)&&blogCache.entries;
- if(fresh){if(cb)cb(blogCache.entries);return}
- if(cb)blogWaiters.push(cb);
- if(blogLoading)return;blogLoading=true;
- const done=entries=>{
-  blogLoading=false;
-  if(entries&&entries.length){
-   const keep=entries.filter(e=>(e.link||[]).some(l=>l.rel==='alternate'&&FEED.some(f=>f[2]===l.href)));
-   blogCache={at:Date.now(),entries:keep};store.set('insiter_feed_cache',blogCache)}
-  const out=(blogCache&&blogCache.entries)||[];
-  blogWaiters.splice(0).forEach(fn=>fn(out))};
- window.__insiterBlog=d=>done((d.feed&&d.feed.entry)||[]);
- const sc=document.createElement('script');
- sc.src='https://insiterapp.blogspot.com/feeds/posts/default?alt=json-in-script&max-results=10&callback=__insiterBlog';
- sc.onerror=()=>done(null);document.body.appendChild(sc)}
-function openArticle(i){const f=FEED[i];go('article');
- const show=entries=>{const e=(entries||[]).find(x=>(x.link||[]).some(l=>l.rel==='alternate'&&l.href===f[2]));
-  if(!e){$('articleBody').innerHTML='<h2>'+esc(tr(f[0]))+'</h2><p>'+tr('The article could not be loaded. Check your internet connection.')+'</p><p><a class="btn orange" href="'+f[2]+'" target="_blank" rel="noopener">'+tr('Open on the blog')+'</a></p>';return}
-  const html=((e.content&&e.content.$t)||'').replace(/<script[\s\S]*?<\/script>/gi,'')
-   .replace(/<img /gi,'<img loading="lazy" decoding="async" ');
-  $('articleBody').innerHTML='<h2>'+esc(e.title.$t)+'</h2>'+(lang!=='en'?'<p class="mut">'+tr('Article is in original English.')+'</p>':'')+html+
-  '<div class="src">'+tr('Source: InSitEr blog')+' — insiterapp.blogspot.com · <a href="'+f[2]+'" target="_blank" rel="noopener">'+tr('Original article')+'</a></div>'};
- if(blogCache&&blogCache.entries&&blogCache.entries.length){show(blogCache.entries);return}
- $('articleBody').innerHTML='<h2>'+esc(tr(f[0]))+'</h2><p class="mut">'+tr('Loading article…')+'</p>';
- loadBlog(show)}
-if(window.requestIdleCallback)requestIdleCallback(()=>loadBlog(),{timeout:3000});
-else setTimeout(loadBlog,1200);
+ const list=feedItems.filter(f=>!q||(f.title+' '+f.sub).toLowerCase().includes(q));
+ const pinList=q?[]:pinned;
+ $('feedList').innerHTML=(pinList.length?'<h3 style="margin:10px 0 4px">📌 Pinned</h3>'+pinList.map(feedCard).join('')+'<h3 style="margin:16px 0 4px">Recent</h3>':'')
+  +(list.length?list.map(feedCard).join(''):'<div class="empty">'+tr(feedBusy?'Loading article…':'No article found.')+'</div>');
+ $('feedLoading').textContent=feedBusy?'Loading…':(feedDone&&feedItems.length?feedItems.length+' articles':'')}
+function loadFeedPage(){if(feedBusy||feedDone)return;feedBusy=true;renderFeed();
+ const handle=d=>{feedBusy=false;const feed=d.feed||{};
+  feedTotal=+(feed['openSearch$totalResults']&&feed['openSearch$totalResults'].$t)||null;
+  const entries=feed.entry||[];
+  entries.forEach(e=>{const link=(e.link||[]).find(l=>l.rel==='alternate');
+   if(!link||feedItems.some(f=>f.url===link.href))return;
+   const html=(e.content&&e.content.$t)||(e.summary&&e.summary.$t)||'';
+   const text=html.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+   feedItems.push({title:e.title.$t,sub:text.slice(0,110),url:link.href,img:feedThumb(e),html})});
+  feedStart+=entries.length;
+  if(!entries.length||(feedTotal&&feedItems.length>=feedTotal))feedDone=true;
+  try{store.set('insiter_feed_items',{at:Date.now(),items:feedItems,start:feedStart,total:feedTotal,done:feedDone})}catch(err){}
+  renderFeed()};
+ const fail=()=>{feedBusy=false;if(!feedItems.length){feedItems=FEED.map(f=>({title:f[0],sub:f[1],url:f[2],img:f[3],html:''}));feedDone=true}renderFeed()};
+ fetch('/api/feed?start='+feedStart).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(handle).catch(()=>{
+  const cb='__insiterFeed'+feedStart;window[cb]=d=>{delete window[cb];handle(d)};
+  const sc=document.createElement('script');
+  sc.src='https://insiterapp.blogspot.com/feeds/posts/default?alt=json-in-script&start-index='+feedStart+'&max-results=6&callback='+cb;
+  sc.onerror=fail;document.body.appendChild(sc)})}
+function openArticle(i){const f=feedItems[i];if(!f)return;go('article');
+ if(f.html){$('articleBody').innerHTML='<h2>'+esc(f.title)+'</h2>'+(lang!=='en'?'<p class="mut">'+tr('Article is in original English.')+'</p>':'')
+  +f.html.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<img /gi,'<img loading="lazy" decoding="async" ')
+  +'<div class="src">'+tr('Source: InSitEr blog')+' — insiterapp.blogspot.com · <a href="'+f.url+'" target="_blank" rel="noopener">'+tr('Original article')+'</a></div>';return}
+ $('articleBody').innerHTML='<h2>'+esc(f.title)+'</h2><p>'+tr('The article could not be loaded. Check your internet connection.')+'</p><p><a class="btn orange" href="'+f.url+'" target="_blank" rel="noopener">'+tr('Open on the blog')+'</a></p>'}
+(function initFeed(){const c=store.get('insiter_feed_items',null);
+ if(c&&c.items&&c.items.length&&Date.now()-c.at<36e5){feedItems=c.items;feedStart=c.start||feedItems.length+1;feedTotal=c.total;feedDone=!!c.done;renderFeed()}
+ else loadFeedPage();
+ const io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&$('v-feed').classList.contains('on'))loadFeedPage()},{rootMargin:'300px'});
+ const sen=$('feedSentinel');if(sen)io.observe(sen)})();
 const PDFSRC='Source: a standard published by BIS; copyright belongs to BIS. The PDF opens directly from law.resource.org (Public Safety Standards archive). InSitEr does not host it.';
 const IS=[
  {code:'IS 456',name:'Plain and Reinforced Concrete',about:'The main code for RCC design and construction.',

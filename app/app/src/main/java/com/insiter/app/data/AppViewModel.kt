@@ -104,6 +104,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteSpecimen(s: Specimen) = viewModelScope.launch { dao.deleteSpecimen(s) }
 
     fun addProgressNote(n: ProgressNote) = viewModelScope.launch { dao.insertProgressNote(n) }
+    fun saveProgressNote(n: ProgressNote) = viewModelScope.launch { dao.updateProgressNote(n) }
     fun deleteProgressNote(n: ProgressNote) = viewModelScope.launch { dao.deleteProgressNote(n) }
 
     fun saveReminder(r: Reminder) = viewModelScope.launch {
