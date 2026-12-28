@@ -101,3 +101,10 @@ Run unit tests with `./gradlew testDebugUnitTest` (after wrapper creation).
 ## Pre-APK fixes (28 Dec 2026)
 
 Backup import validates in staging and replaces data in one transaction (invalid backup leaves current data intact); pour creation and member deletion are transactional with orphan guard; photo/PDF/backup writes are atomic with unique filenames; due/planned dates use local calendar; cube MPa must be positive with tested date, 3-specimen completeness and age-aware (7 vs 28 day) review flag; Hindi main screens, system Back handler.
+
+## Update — 28 Dec 2026
+- Home banner slider (3 slides, swipe/dots, no auto-rotate); site dashboard with Notes & Tasks and Site Images (crop + compress).
+- Feed loads automatically from the blog with scroll pagination, recent first, pin up to 2 articles, full article in-app.
+- Clear Back button on every feature page; back goes one step at a time to the site dashboard.
+- Delete confirmation ("Are you sure you want to delete this?") on every delete; Recycle Bin in Settings with count, Restore, Delete permanently, Clear / Delete All.
+- Note: Recycle Bin will be automatically cleared every 30 days. All data is local device storage.
