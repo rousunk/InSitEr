@@ -3,7 +3,7 @@ package com.insiter.app.util
 import android.content.Context
 
 /** User-facing language. Internal records/DB names do not change with language. */
-enum class AppLanguage { ENGLISH, HINDI }
+enum class AppLanguage { ENGLISH, HINGLISH, HINDI }
 
 enum class AppThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -130,6 +130,7 @@ class UiStrings(private val map: Map<String, String>) {
     val language get() = s("language")
     val english get() = s("english")
     val hindi get() = s("hindi")
+    val hinglish get() = s("hinglish")
     val theme get() = s("theme")
     val system get() = s("system")
     val light get() = s("light")
@@ -217,8 +218,102 @@ class UiStrings(private val map: Map<String, String>) {
     val enterCubeNote get() = s("enter_cube_note")
 }
 
-fun uiStrings(language: AppLanguage): UiStrings =
-    UiStrings(if (language == AppLanguage.HINDI) HINDI_STRINGS else ENGLISH_STRINGS)
+fun uiStrings(language: AppLanguage): UiStrings = UiStrings(
+    when (language) {
+        AppLanguage.HINDI -> HINDI_STRINGS
+        // Hinglish: same Hindi meaning, written in English (Roman) letters.
+        AppLanguage.HINGLISH -> HINDI_STRINGS.mapValues { hinglishText(it.value) }
+        AppLanguage.ENGLISH -> ENGLISH_STRINGS
+    }
+)
+
+/** Hindi (Devanagari) text -> Hinglish (Roman letters), meaning unchanged. */
+fun hinglishText(text: String): String =
+    text.replace('।', '.').split(Regex("(?<=\s)|(?=\s)")).joinToString("") { part ->
+        if (part.any { it in '\u0900'..'\u097F' })
+            part.replace(Regex("[\u0900-\u097F]+")) { hinglishWord(it.value) }
+        else part
+    }
+
+private val HINGLISH_WORDS = mapOf(
+    "साइट" to "site", "साइटें" to "sites", "साइटों" to "sites", "रिकॉर्ड" to "record",
+    "फ़ोटो" to "photo", "क्रैक" to "crack", "रिपोर्ट" to "report", "कैलकुलेटर" to "calculator",
+    "स्कैनर" to "scanner", "हिस्ट्री" to "history", "फ़ीड" to "feed", "कोड" to "code",
+    "ऐप" to "app", "सेटिंग्स" to "settings", "ब्लॉग" to "blog", "होम" to "home",
+    "डेटा" to "data", "डिवाइस" to "device", "लोकल" to "local", "स्टोरेज" to "storage",
+    "इंजीनियर" to "engineer", "कंक्रीट" to "concrete", "क्यूब" to "cube", "ग्रेड" to "grade",
+    "कवर" to "cover", "क्योरिंग" to "curing", "सीमेंट" to "cement", "स्टील" to "steel",
+    "कॉलम" to "column", "बीम" to "beam", "दीवार" to "wall", "भवन" to "building",
+    "टंकी" to "tank", "पानी" to "water", "भार" to "load", "पवन" to "wind",
+    "भूकंप" to "earthquake", "क्षेत्र" to "area", "शहर" to "city", "नाम" to "name",
+    "तारीख़" to "date", "टिप्पणी" to "remark", "महत्वपूर्ण" to "important",
+    "बिंदु" to "points", "फ़ॉर्मूला" to "formula", "सुरक्षा" to "safety",
+    "नियम" to "terms", "शर्तें" to "conditions", "गोपनीयता" to "privacy",
+    "नीति" to "policy", "जानकारी" to "about", "संपर्क" to "contact",
+    "भाषा" to "language", "अंग्रेज़ी" to "English", "हिन्दी" to "Hindi",
+    "में" to "mein", "है" to "hai", "हैं" to "hain", "नहीं" to "nahin",
+    "करें" to "karen", "जोड़ें" to "joden", "देखें" to "dekhen", "खोलें" to "kholen",
+    "चुनें" to "chunen", "लिखें" to "likhen", "जाँचें" to "janchen", "बनाएँ" to "banayen",
+    "सेव" to "save", "चाहिए" to "chahiye", "के" to "ke", "की" to "ki", "का" to "ka",
+    "को" to "ko", "से" to "se", "पर" to "par", "और" to "aur", "या" to "ya",
+    "भी" to "bhi", "ही" to "hi", "यह" to "yeh", "इस" to "is", "अपनी" to "apni",
+    "अपना" to "apna", "अपने" to "apne", "आपकी" to "aapki", "आपका" to "aapka",
+    "आपके" to "aapke", "आप" to "aap", "सभी" to "sabhi", "कोई" to "koi",
+    "कुछ" to "kuch", "अभी" to "abhi", "पहले" to "pehle", "ऊपर" to "upar",
+    "नीचे" to "neeche", "यहाँ" to "yahan", "कैसे" to "kaise", "कब" to "kab",
+    "क्या" to "kya", "सही" to "sahi", "सरल" to "simple", "आसान" to "aasaan",
+    "तरीके" to "tareeke", "हिसाब" to "hisaab", "साथ" to "saath", "बिना" to "bina",
+    "लिए" to "liye", "द्वारा" to "dwara", "अनुसार" to "anusar", "स्थिति" to "condition",
+    "सामान्य" to "normal", "मुख्य" to "main", "पुराना" to "purana", "पुराने" to "purane",
+    "कम" to "kam", "अधिक" to "adhik", "न्यूनतम" to "minimum", "अधिकतम" to "maximum",
+    "दिन" to "din", "समय" to "samay", "काम" to "kaam", "तरह" to "tarah",
+    "प्रकार" to "type", "सूची" to "list", "विषय" to "topics", "लेख" to "article",
+    "छवि" to "image", "स्रोत" to "source", "मूल" to "original", "सामग्री" to "content",
+    "मेरी" to "meri", "मेरे" to "mere", "जोड़ी" to "jodi", "गई" to "gayi",
+    "लर्निंग" to "learning", "डिफ़ॉल्ट" to "default", "जुड़े" to "jude", "होता" to "hota", "होती" to "hoti",
+    "होते" to "hote", "इसी" to "isi", "उसी" to "usi"
+)
+
+private fun hinglishWord(word: String): String {
+    HINGLISH_WORDS[word]?.let { return it }
+    val cons = mapOf('क' to "k", 'ख' to "kh", 'ग' to "g", 'घ' to "gh", 'ङ' to "ng",
+        'च' to "ch", 'छ' to "chh", 'ज' to "j", 'झ' to "jh", 'ञ' to "ny", 'ट' to "t",
+        'ठ' to "th", 'ड' to "d", 'ढ' to "dh", 'ण' to "n", 'त' to "t", 'थ' to "th",
+        'द' to "d", 'ध' to "dh", 'न' to "n", 'प' to "p", 'फ' to "ph", 'ब' to "b",
+        'भ' to "bh", 'म' to "m", 'य' to "y", 'र' to "r", 'ल' to "l", 'व' to "v",
+        'श' to "sh", 'ष' to "sh", 'स' to "s", 'ह' to "h")
+    val nukta = mapOf('क' to "q", 'ख' to "kh", 'ग' to "g", 'ज' to "z",
+        'ड' to "d", 'ढ' to "dh", 'फ' to "f")
+    val vow = mapOf('अ' to "a", 'आ' to "aa", 'इ' to "i", 'ई' to "ee", 'उ' to "u",
+        'ऊ' to "oo", 'ऋ' to "ri", 'ए' to "e", 'ऐ' to "ai", 'ओ' to "o", 'औ' to "au")
+    val mat = mapOf('ा' to "aa", 'ि' to "i", 'ी' to "ee", 'ु' to "u", 'ू' to "oo",
+        'ृ' to "ri", 'े' to "e", 'ै' to "ai", 'ो' to "o", 'ौ' to "au", 'ॉ' to "o", 'ॅ' to "e")
+    val out = StringBuilder(); var i = 0
+    while (i < word.length) {
+        val c = word[i]
+        when {
+            cons.containsKey(c) -> {
+                var base = cons[c]!!; i++
+                if (i < word.length && word[i] == '़') { nukta[c]?.let { base = it }; i++ }
+                when {
+                    i < word.length && word[i] == '्' -> { out.append(base); i++ }
+                    i < word.length && mat.containsKey(word[i]) -> { out.append(base).append(mat[word[i]]); i++ }
+                    else -> out.append(base).append('a')
+                }
+            }
+            vow.containsKey(c) -> { out.append(vow[c]); i++ }
+            c == 'ं' || c == 'ँ' -> { out.append('n'); i++ }
+            c == 'ः' -> { out.append('h'); i++ }
+            c == '्' || c == '़' -> i++
+            c in '०'..'९' -> { out.append(c - '०'); i++ }
+            else -> { out.append(c); i++ }
+        }
+    }
+    var result = out.toString()
+    if (result.endsWith("aa")) result = result.dropLast(1)
+    if (result.endsWith("a")) result = result.dropLast(1)
+    return result.ifEmpty { word }
+}
 
 private val ENGLISH_STRINGS: Map<String, String> = mapOf(
     "home" to "Home",
@@ -293,6 +388,7 @@ private val ENGLISH_STRINGS: Map<String, String> = mapOf(
     "language" to "Language",
     "english" to "English",
     "hindi" to "Hindi",
+    "hinglish" to "Hinglish",
     "theme" to "Theme",
     "system" to "System",
     "light" to "Light",
@@ -458,6 +554,7 @@ private val HINDI_STRINGS: Map<String, String> = mapOf(
     "language" to "भाषा",
     "english" to "English",
     "hindi" to "हिन्दी",
+    "hinglish" to "Hinglish",
     "theme" to "थीम",
     "system" to "सिस्टम",
     "light" to "लाइट",

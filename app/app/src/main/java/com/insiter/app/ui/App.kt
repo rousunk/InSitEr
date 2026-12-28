@@ -106,6 +106,7 @@ import com.insiter.app.data.Sample
 import com.insiter.app.data.Specimen
 import com.insiter.app.domain.Logic
 import com.insiter.app.util.AppLanguage
+import com.insiter.app.util.hinglishText
 import com.insiter.app.util.AppThemeMode
 import com.insiter.app.util.BLOG_URL
 import com.insiter.app.util.LEARN_ARTICLES
@@ -154,7 +155,11 @@ enum class Tab { HOME, SITES, FEED, IS_CODES }
 /** Current language's main UI labels, provided at the app root. */
 val LocalStrings = staticCompositionLocalOf { uiStrings(AppLanguage.ENGLISH) }
 val LocalLanguage = staticCompositionLocalOf { AppLanguage.ENGLISH }
-@Composable fun trText(en: String, hi: String): String = if (LocalLanguage.current == AppLanguage.HINDI) hi else en
+@Composable fun trText(en: String, hi: String): String = when (LocalLanguage.current) {
+    AppLanguage.HINDI -> hi
+    AppLanguage.HINGLISH -> hinglishText(hi)
+    AppLanguage.ENGLISH -> en
+}
 
 fun qualityLabel(quality: PdfQuality, strings: UiStrings): String = when (quality) {
     PdfQuality.HIGH -> strings.high
@@ -1399,8 +1404,12 @@ data class IsCodeInfo(val code:String,val name:String,val about:String,val point
     val formulas:List<String>,val toc:List<Pair<String,Int>>,val pdfLabel:String,val pdfUrl:String)
 @Composable
 fun IsCodesScreen() {
-    val hindi = LocalLanguage.current == AppLanguage.HINDI
-    fun t(x: String) = if (hindi) IS_HI[x] ?: x else x
+    val appLang = LocalLanguage.current
+    fun t(x: String) = when (appLang) {
+        AppLanguage.HINDI -> IS_HI[x] ?: x
+        AppLanguage.HINGLISH -> hinglishText(IS_HI[x] ?: x)
+        AppLanguage.ENGLISH -> x
+    }
     val context = LocalContext.current
     val codes = listOf(
         IsCodeInfo("IS 456","Plain and Reinforced Concrete","The main code for RCC design and construction.",
@@ -1994,7 +2003,11 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
         val isPrivacy = legalPage == "privacy"
         LegalScreen(
             title = if (isPrivacy) strings.privacyPolicy else strings.terms,
-            body = if (language == AppLanguage.HINDI) (if (isPrivacy) PRIVACY_TEXT_HI else TERMS_TEXT_HI) else (if (isPrivacy) PRIVACY_TEXT else TERMS_TEXT),
+            body = when (language) {
+                AppLanguage.HINDI -> if (isPrivacy) PRIVACY_TEXT_HI else TERMS_TEXT_HI
+                AppLanguage.HINGLISH -> hinglishText(if (isPrivacy) PRIVACY_TEXT_HI else TERMS_TEXT_HI)
+                AppLanguage.ENGLISH -> if (isPrivacy) PRIVACY_TEXT else TERMS_TEXT
+            },
             blogUrl = if (isPrivacy) PRIVACY_URL else TERMS_URL,
             onBack = { legalPage = null }
         )
@@ -2008,11 +2021,19 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
         SectionTitle(strings.language)
         OptionField(
             strings.language,
-            if (language == AppLanguage.HINDI) strings.hindi else strings.english,
-            listOf(strings.english, strings.hindi)
+            when (language) {
+                AppLanguage.HINDI -> strings.hindi
+                AppLanguage.HINGLISH -> strings.hinglish
+                AppLanguage.ENGLISH -> strings.english
+            },
+            listOf(strings.english, strings.hinglish, strings.hindi)
         ) { label ->
             vm.setLanguage(
-                if (label == strings.hindi) AppLanguage.HINDI else AppLanguage.ENGLISH
+                when (label) {
+                    strings.hindi -> AppLanguage.HINDI
+                    strings.hinglish -> AppLanguage.HINGLISH
+                    else -> AppLanguage.ENGLISH
+                }
             )
         }
 
@@ -2216,7 +2237,7 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit, onOpenTerms: () -> U
             )
             Spacer(Modifier.height(16.dp))
             SectionTitle(trText("Features","विशेषताएँ"))
-            if (LocalLanguage.current == AppLanguage.HINDI) listOf(
+            if (LocalLanguage.current != AppLanguage.ENGLISH) listOf(
                 "क्रैक फ़ोटो, अपने-आप तारीख़ और टिप्पणी के साथ साइट रिकॉर्ड",
                 "फ़ोटो, तारीख़ और टिप्पणी के साथ PDF रिपोर्ट",
                 "आपके क्षेत्र के लिए ट्रेंडिंग शैक्षणिक लेखों के साथ फ़ीड",
@@ -2230,7 +2251,8 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit, onOpenTerms: () -> U
                 "Important IS Codes with key points, formulas and PDF",
                 "Simple calculator with history",
                 "Scanner PDF with saved document history"
-            ).forEach { feature ->
+            ).map { if (LocalLanguage.current == AppLanguage.HINGLISH) hinglishText(it) else it }
+            .forEach { feature ->
                 Text("•  $feature", modifier = Modifier.padding(vertical = 3.dp))
             }
             Spacer(Modifier.height(16.dp))
