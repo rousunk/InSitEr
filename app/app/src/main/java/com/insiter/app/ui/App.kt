@@ -2114,14 +2114,14 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit, onOpenTerms: () -> U
             Spacer(Modifier.height(16.dp))
             SectionTitle(trText("Features","विशेषताएँ"))
             if (LocalLanguage.current == AppLanguage.HINDI) listOf(
-                "क्रैक फ़ोटो, अपने-आप तारीख़ और वैकल्पिक टिप्पणी के साथ साइट रिकॉर्ड",
+                "क्रैक फ़ोटो, अपने-आप तारीख़ और टिप्पणी के साथ साइट रिकॉर्ड",
                 "फ़ोटो, तारीख़ और टिप्पणी के साथ PDF रिपोर्ट",
                 "आपके क्षेत्र के लिए ट्रेंडिंग शैक्षणिक लेखों के साथ फ़ीड",
                 "महत्वपूर्ण बिंदु, फ़ॉर्मूले और PDF के साथ महत्वपूर्ण IS कोड",
                 "हिस्ट्री के साथ सरल कैलकुलेटर",
                 "सेव दस्तावेज़ हिस्ट्री के साथ स्कैनर PDF"
             ) else listOf(
-                "Site records with crack photos, automatic date and optional remark",
+                "Site records with crack photos, automatic date and remark",
                 "PDF report with photo, date and remark",
                 "Feed with trending learning articles for your field",
                 "Important IS Codes with key points, formulas and PDF",
@@ -2669,8 +2669,8 @@ fun CrackDetailScreen(vm: AppViewModel, data: AppData, crack: CrackRecord) {
             SectionTitle(strings.historyTimeline)
             Text("Add an update when you check this crack again.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FormField("Update note", updateNote) { updateNote = it }
-            FormField("Width now (mm, optional)", updateWidth) { updateWidth = it }
-            PhotoField("Update photo (optional)", updatePhoto) { updatePhoto = it }
+            FormField("Width now (mm)", updateWidth) { updateWidth = it }
+            PhotoField("Update photo", updatePhoto) { updatePhoto = it }
             Button(
                 onClick = {
                     vm.addCrackUpdate(
@@ -2920,8 +2920,8 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
                         val addr = android.location.Geocoder(context, java.util.Locale.ENGLISH)
                             .getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull()
                         if (addr != null) {
-                            val area = addr.subLocality ?: addr.locality ?: ""
-                            val cityName = addr.locality ?: addr.subAdminArea ?: ""
+                            val area = addr.subLocality ?: addr.thoroughfare ?: addr.locality ?: ""
+                            val cityName = addr.locality ?: addr.subAdminArea ?: addr.adminArea ?: ""
                             val place = listOf(area, cityName)
                                 .filter { it.isNotBlank() }.distinct().joinToString(", ")
                             if (place.isNotBlank()) city = capWords(place).take(60)
@@ -2954,12 +2954,12 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
             listOf("Commercial", "Residential", "Personal", "Other")
         ) { type = it }
         FormField(trText("Area / City (e.g. Connaught Place, Delhi)", "क्षेत्र / शहर (जैसे कनॉट प्लेस, दिल्ली)"), city) { city = capWords(it).take(60) }
-        PhotoField(trText("Site photo (optional) — camera or gallery", "साइट फ़ोटो (वैकल्पिक) — कैमरा या गैलरी"), photoPath) { photoPath = it }
+        PhotoField(trText("Site photo", "साइट फ़ोटो"), photoPath) { photoPath = it }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = {
             locPermission.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
         }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (mapsUrl.isBlank()) trText("📍 Use my location (optional)", "📍 मेरा स्थान उपयोग करें (वैकल्पिक)")
+            Text(if (mapsUrl.isBlank()) trText("📍 Use my location", "📍 मेरा स्थान उपयोग करें")
                  else trText("📍 Relocate", "📍 स्थान फिर लें"))
         }
         if (locStatus.isNotBlank()) Text(locStatus, style = MaterialTheme.typography.bodySmall)
@@ -3139,7 +3139,7 @@ fun CrackFormDialog(
         PhotoField("Close photo", closePath) { closePath = it }
         PhotoField("Wide photo", widePath) { widePath = it }
         FormField("Date (yyyy-MM-dd)", dateText) { dateText = it }
-        FormField("Measured width (mm, optional)", widthText) { widthText = it }
+        FormField("Measured width (mm)", widthText) { widthText = it }
         Spacer(Modifier.height(8.dp))
         Text(LocalStrings.current.seriousSigns, fontWeight = FontWeight.Bold)
         Text(
@@ -3160,7 +3160,7 @@ fun CrackFormDialog(
         }
         FormField("Note", note) { note = it }
         FormField("Engineer remark", remark) { remark = it }
-        FormField("Repeat check date (yyyy-MM-dd, optional)", repeatText) { repeatText = it }
+        FormField("Repeat check date (yyyy-MM-dd)", repeatText) { repeatText = it }
     }
 }
 
