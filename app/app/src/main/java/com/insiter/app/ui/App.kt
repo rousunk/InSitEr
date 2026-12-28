@@ -125,6 +125,7 @@ import com.insiter.app.data.Specimen
 import com.insiter.app.domain.Logic
 import com.insiter.app.util.AppLanguage
 import com.insiter.app.util.cropPhotoCenter43
+import com.insiter.app.util.enhancePhotoFile
 import com.insiter.app.util.hinglishText
 import com.insiter.app.util.AppThemeMode
 import com.insiter.app.util.BLOG_URL
@@ -2164,17 +2165,24 @@ fun CalculatorScreen(onBack: () -> Unit = {}) {
     var confirmClearHist by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(prefs.getString("history","")?.split("\n")?.filter{it.isNotBlank()} ?: emptyList()) }
     fun eval(e:String): Double? {
-        val m = Regex("""^\s*(-?\d+(?:\.\d+)?)\s*([+\-x*/])\s*(-?\d+(?:\.\d+)?)\s*$""").find(e) ?: return null
-        val a=m.groupValues[1].toDouble(); val b=m.groupValues[3].toDouble()
-        return when(m.groupValues[2]){ "+"->a+b; "-"->a-b; "x","*"->a*b; "/"->if(b==0.0) null else a/b; else->null }
+        var pos=0; val s=e.replace("x","*")
+        fun peek(): Char? = if(pos<s.length) s[pos] else null
+        fun parseExpr(): Double { var v=parseTerm(); while(peek()=='+'||peek()=='-'){ val op=s[pos++]; val r=parseTerm(); v=if(op=='+')v+r else v-r }; return v }
+        fun parseTerm(): Double { var v=parseFactor(); while(peek()=='*'||peek()=='/'){ val op=s[pos++]; val r=parseFactor(); v=if(op=='*')v*r else v/r }; return v }
+        fun parseFactor(): Double { if(peek()=='-'){pos++; return -parseFactor()}
+            if(peek()=='('){pos++; val v=parseExpr(); if(peek()==')')pos++; return v}
+            val start=pos; while(pos<s.length&&(s[pos].isDigit()||s[pos]=='.'))pos++
+            return s.substring(start,pos).toDouble() }
+        return try{ val v=parseExpr(); if(pos!=s.length||v.isNaN()||v.isInfinite()) null else v }catch(ex:Exception){ null }
     }
+    fun fmt(v:Double)=if(v%1.0==0.0) v.toLong().toString() else String.format(Locale.ENGLISH,"%.4f",v).trimEnd('0').trimEnd('.')
     fun press(k:String){
         when(k){
             "C"->{expr="";result="0"}
             "⌫"->expr=expr.dropLast(1)
-            "="->{ val v=eval(expr); if(v!=null){ result=if(v%1.0==0.0) v.toLong().toString() else String.format(Locale.ENGLISH,"%.4f",v).trimEnd('0').trimEnd('.')
+            "="->{ val v=eval(expr); if(v!=null){ result=fmt(v)
                 history=(listOf("$expr = $result")+history).take(12); prefs.edit().putString("history",history.joinToString("\n")).apply(); expr=result } }
-            else->expr+=k
+            else->{ expr+=k; eval(expr)?.let{ result=fmt(it) } }
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -2184,7 +2192,7 @@ fun CalculatorScreen(onBack: () -> Unit = {}) {
         Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Navy,contentColor=Color.White)){
             Column(Modifier.padding(18.dp)){ Text(expr.ifBlank{"0"},color=Color.White.copy(alpha=.75f)); Text(result,style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold,color=Color.White) } }
         Spacer(Modifier.height(12.dp))
-        listOf(listOf("C","⌫","%","/"),listOf("7","8","9","x"),listOf("4","5","6","-"),listOf("1","2","3","+"),listOf("0",".","=","+")).forEach{row->
+        listOf(listOf("C","⌫","%","/"),listOf("7","8","9","x"),listOf("4","5","6","-"),listOf("1","2","3","+"),listOf("(","0",".",")"),listOf("±","=")).forEach{row->
             Row(Modifier.fillMaxWidth()){ row.forEach{k-> Button(onClick={press(if(k=="%")"/100" else k)},modifier=Modifier.weight(1f).padding(4.dp).height(56.dp),
                 colors=ButtonDefaults.buttonColors(containerColor=if(k=="=") BrandOrange else MaterialTheme.colorScheme.surfaceVariant,contentColor=if(k=="=") Color.White else MaterialTheme.colorScheme.onSurface)){Text(k,fontWeight=FontWeight.Bold)} } } }
         if(showHistory){ Spacer(Modifier.height(16.dp)); SectionTitle("History"); Text("Recent 12 calculations, saved only on this phone.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2382,7 +2390,7 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var preparedBy by remember { mutableStateOf("") }
-    var quality by remember { mutableStateOf(PdfQuality.BALANCED) }
+    var quality by remember { mutableStateOf(PdfQuality.HIGH) }
     var busy by remember { mutableStateOf(false) }
     var lastOutput by remember { mutableStateOf<OutputFile?>(null) }
     var deleteReport by remember { mutableStateOf<ReportRecord?>(null) }
@@ -2392,7 +2400,6 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
     var editName by remember { mutableStateOf("") }
     var showPdfList by remember { mutableStateOf(presetSiteId != null) }
     var scanPages by remember { mutableStateOf<List<String>>(emptyList()) }
-    var scanName by remember { mutableStateOf("") }
     var scanCameraPath by remember { mutableStateOf("") }
     var autoScanned by remember { mutableStateOf(false) }
     val scannerMode = presetSiteId == null
@@ -2458,7 +2465,7 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
         ActivityResultContracts.TakePicture()
     ) { success ->
         if (success && scanCameraPath.isNotBlank()) scope.launch {
-            val stored = withContext(Dispatchers.IO) { compressPhotoFileInPlace(scanCameraPath) }
+            val stored = withContext(Dispatchers.IO) { compressPhotoFileInPlace(scanCameraPath, 2400, 92) }
             scanPages = scanPages + stored
         }
     }
@@ -2516,6 +2523,10 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
                             Text(trText("Page", "पेज") + " " + (index + 1),
                                 modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                             TextButton(onClick = {
+                                scope.launch { withContext(Dispatchers.IO) { enhancePhotoFile(path) }
+                                    scanPages = scanPages.toList() }
+                            }) { Text(trText("Enhance", "एन्हांस")) }
+                            TextButton(onClick = {
                                 scope.launch { withContext(Dispatchers.IO) { rotatePhotoFile(path) }
                                     scanPages = scanPages.toList() }
                             }) { Text(trText("Rotate", "घुमाएँ")) }
@@ -2529,26 +2540,30 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
                         }
                     }
                     if (scanPages.isNotEmpty()) {
-                        FormField(trText("PDF name", "PDF का नाम"), scanName) { scanName = it }
+                        OptionField(
+                            trText("Quality", "क्वालिटी"), qualityLabel(quality, strings),
+                            PdfQuality.values().map { qualityLabel(it, strings) }
+                        ) { label ->
+                            quality = PdfQuality.values()
+                                .firstOrNull { qualityLabel(it, strings) == label }
+                                ?: PdfQuality.HIGH
+                        }
+                        Text(trText("High quality is best. Small size compresses the PDF.",
+                            "हाई क्वालिटी सबसे अच्छी है। छोटा आकार PDF कंप्रेस करता है।"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Button(onClick = {
                             val pages = scanPages
                             runTool(trText("Scanner PDF", "स्कैनर PDF")) {
                                 val uris = pages.map { android.net.Uri.fromFile(java.io.File(it)) }
                                 imagesToPdf(context, uris, quality)?.let { f ->
-                                    val wanted = scanName.trim()
-                                        .replace(Regex("[^A-Za-z0-9 _-]"), "")
-                                    val dest = if (wanted.isBlank()) f else {
-                                        val d = java.io.File(f.parentFile,
-                                            if (wanted.endsWith(".pdf", true)) wanted else "$wanted.pdf")
-                                        if (f.renameTo(d)) d else f
-                                    }
-                                    OutputFile(dest, "application/pdf", "Scanner PDF")
+                                    OutputFile(f, "application/pdf", "Scanner PDF")
                                 }
                             }
-                            scanPages = emptyList(); scanName = ""
+                            scanPages = emptyList()
                         }, enabled = !busy, modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Navy)) {
-                            Text(trText("Save PDF", "PDF सेव करें"))
+                            Text(trText("OK, Make PDF", "ठीक है, PDF बनाएँ"))
                         }
                     }
                     Spacer(Modifier.height(10.dp))

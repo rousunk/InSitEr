@@ -284,7 +284,7 @@ window.addEventListener('unhandledrejection',function(e){
 <section class="view" id="v-calc">
   <div class="row"><div class="grow"><p class="sub" style="margin:0">Simple calculator</p></div>
   <button class="btn ghost" onclick="toggleHist()">🕘 History</button></div>
-  <div class="calc-disp"><div class="expr" id="calcExpr"></div><div class="res" id="calcRes">0</div></div>
+  <div class="calc-disp" onclick="copyCalc()" title="Tap to copy"><div class="expr" id="calcExpr"></div><div class="res" id="calcRes">0</div><div class="mut" style="font-size:12px">Tap result to copy</div></div>
   <div class="keys" id="keys"></div>
   <div class="card" id="histCard" style="display:none">
     <div class="row"><h3 class="grow" style="margin:0">Recent calculations</h3><button class="btn ghost" onclick="clearHist()">Clear all</button></div>
@@ -300,8 +300,12 @@ window.addEventListener('unhandledrejection',function(e){
     <input type="file" id="scanPhoto" accept="image/*" capture="environment" multiple style="display:none">
     <button class="btn orange" onclick="choosePhoto('scanPhoto')">Scan Now</button>
     <div id="scanPages" class="grid2" style="margin-top:16px;text-align:left"></div>
-    <label style="text-align:left">PDF name</label><input id="scanName" placeholder="Site_Report">
-    <p><button class="btn navy" onclick="makeScanPdf()">Save PDF</button></p>
+    <div id="scanActions" style="display:none;text-align:left;margin-top:14px">
+      <label>Quality</label>
+      <select id="scanQuality"><option value="high" selected>High quality</option><option value="balanced">Balanced</option><option value="small">Small size (compress)</option></select>
+      <p class="row"><button class="btn ghost grow" onclick="choosePhoto('scanPhoto')">Add Page</button>
+      <button class="btn navy grow" onclick="makeScanPdf()">OK, Make PDF</button></p>
+    </div>
   </div>
   <div class="card">
     <h3 style="margin-top:0">PDF Tools</h3>
@@ -680,10 +684,10 @@ function capWords(v){return v.replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase())}
 function capInput(el){const p=el.selectionStart;el.value=capWords(el.value);try{el.setSelectionRange(p,p)}catch(e){}}
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function fmtDate(d){return new Date(d+'T00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}
-function readImg(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
- const s=Math.min(1,1100/Math.max(im.width,im.height));const c=document.createElement('canvas');
+function readImg(file,cb,maxDim,quality){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
+ const s=Math.min(1,(maxDim||1100)/Math.max(im.width,im.height));const c=document.createElement('canvas');
  c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
- cb(c.toDataURL('image/jpeg',.72))};im.src=r.result};r.readAsDataURL(file)}
+ cb(c.toDataURL('image/jpeg',quality||.72))};im.src=r.result};r.readAsDataURL(file)}
 
 let pendingLoc='',pendingGeo=null,pendingSitePhoto='';
 $('sitePhoto').onchange=e=>{const f=e.target.files[0];if(f)readImg(f,d=>{pendingSitePhoto=d;$('sitePhotoPreview').src=d;$('sitePhotoPreview').style.display='block'})};
@@ -1190,46 +1194,67 @@ function showPdf(i,part,page){const x=IS[i],pdf=x.pdfs[part],url=pdf[1]+(page?'#
  $('pdfSrc').textContent=tr(pdf[0])+' · '+tr(PDFSRC)+' '+tr('Verify the current edition and amendments with BIS (bis.gov.in).');
  $('pdfBox').scrollIntoView({behavior:'smooth'})}
 let expr='';
-const KEYS=['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','±','0','.','='];
+const KEYS=['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','±','0','.','=','(',')'];
 $('keys').innerHTML=KEYS.map(k=>`<button class="${k==='='?'eq':['C','⌫','%','÷','×','−','+'].includes(k)?'op':''}" onclick="key('${k}')">${k}</button>`).join('');
+function evalExpr(e){const js=e.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/%/g,'/100');
+ if(!/^[0-9+\-*/.() ]+$/.test(js)||!js)throw 0;const r=Math.round(eval(js)*1e10)/1e10;
+ if(!isFinite(r))throw 0;return r}
 function key(k){if(k==='C')expr='';else if(k==='⌫')expr=expr.slice(0,-1);
  else if(k==='±')expr=expr.startsWith('-')?expr.slice(1):'-'+expr;
- else if(k==='='){try{const js=expr.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/%/g,'/100');
-   if(!/^[0-9+\-*/.() ]+$/.test(js)||!js)throw 0;const r=Math.round(eval(js)*1e10)/1e10;
-   if(!isFinite(r))throw 0;
+ else if(k==='='){try{const r=evalExpr(expr);
    calcHist.unshift({e:expr,r});calcHist=calcHist.slice(0,12);store.set('insiter_calc',calcHist);
    $('calcExpr').textContent=expr+' =';expr=String(r);renderHist()}catch(e){toast('Invalid calculation');return}}
  else expr+=k;
- $('calcRes').textContent=expr||'0';if(k!=='=')$('calcExpr').textContent=''}
+ $('calcRes').textContent=expr||'0';
+ if(k!=='='){try{$('calcExpr').textContent=expr?('= '+evalExpr(expr)):''}catch(e){$('calcExpr').textContent=''}}}
+function copyCalc(){const t=$('calcRes').textContent;
+ if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Copied'))}
 function renderHist(){$('histList').innerHTML=calcHist.length?calcHist.map(h=>
  `<div class="item" style="box-shadow:none;border:1px solid var(--line);cursor:default"><span class="grow">${esc(h.e)}</span><b>= ${h.r}</b></div>`).join('')
  :'<p class="mut">'+tr('No calculations yet.')+'</p>'}
 function toggleHist(){const c=$('histCard');c.style.display=c.style.display==='none'?'block':'none';renderHist()}
 function clearHist(){if(!calcHist.length)return;askDelete(tr('Calculation history'),()=>{calcHist=[];store.set('insiter_calc',calcHist);renderHist()},true)}
 
-$('scanPhoto').onchange=e=>{[...e.target.files].forEach(f=>readImg(f,d=>{scanImgs.push(d);renderScanPages()}))};
-function renderScanPages(){$('scanPages').innerHTML=scanImgs.map((d,i)=>`
- <div class="card" style="margin:0;padding:10px"><img src="${d}" style="width:100%;height:170px;object-fit:cover;border-radius:12px">
+$('scanPhoto').onchange=e=>{[...e.target.files].forEach(f=>readImg(f,d=>{scanImgs.push(d);renderScanPages()},2400,.92));e.target.value=''};
+function renderScanPages(){$('scanActions').style.display=scanImgs.length?'block':'none';
+ $('scanPages').innerHTML=scanImgs.map((d,i)=>`
+ <div class="card" style="margin:0;padding:10px"><img src="${d}" style="width:100%;height:220px;object-fit:contain;background:#fff;border-radius:12px">
  <div class="row"><b class="grow">${tr('Page')} ${i+1}</b>
- <button class="btn ghost" style="padding:7px 10px" onclick="rotateScanPage(${i})">Rotate</button>
- <button class="btn ghost" style="padding:7px 10px" onclick="cropScanPage(${i})">Crop 4:3</button>
- <button class="del" onclick="delScanPage(${i})">🗑</button></div></div>`).join('')}
+ <button class="del" onclick="delScanPage(${i})">🗑</button></div>
+ <div class="row" style="flex-wrap:wrap">
+ <button class="btn ghost grow" style="padding:7px 8px" onclick="enhanceScanPage(${i})">Enhance</button>
+ <button class="btn ghost grow" style="padding:7px 8px" onclick="cropScanPage(${i})">Crop</button>
+ <button class="btn ghost grow" style="padding:7px 8px" onclick="rotateScanPage(${i})">Rotate</button>
+ </div></div>`).join('')}
+function enhanceScanPage(i){const im=new Image();im.onload=()=>{const c=document.createElement('canvas');
+ c.width=im.width;c.height=im.height;const x=c.getContext('2d');
+ x.filter='grayscale(1) contrast(1.35) brightness(1.06)';x.drawImage(im,0,0);
+ scanImgs[i]=c.toDataURL('image/jpeg',.92);renderScanPages();toast('Enhanced')};im.src=scanImgs[i]}
+function recompressImg(d,maxDim,q){return new Promise(r=>{const im=new Image();im.onload=()=>{
+ const s=Math.min(1,maxDim/Math.max(im.width,im.height));const c=document.createElement('canvas');
+ c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+ c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ r({img:c.toDataURL('image/jpeg',q),w:c.width,h:c.height})};im.src=d})}
 function rotateScanPage(i){const im=new Image();im.onload=()=>{const c=document.createElement('canvas');
  c.width=im.height;c.height=im.width;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);
  x.rotate(Math.PI/2);x.drawImage(im,-im.width/2,-im.height/2);
- scanImgs[i]=c.toDataURL('image/jpeg',.8);renderScanPages()};im.src=scanImgs[i]}
-function cropScanPage(i){cropDataUrl(scanImgs[i],'43',1,1100,.8,d=>{scanImgs[i]=d;renderScanPages()})}
+ scanImgs[i]=c.toDataURL('image/jpeg',.92);renderScanPages()};im.src=scanImgs[i]}
+function cropScanPage(i){cropDataUrl(scanImgs[i],'43',1,2400,.92,d=>{scanImgs[i]=d;renderScanPages()})}
 function delScanPage(i){askDelete(tr('Scan page')+' '+(i+1),()=>{scanImgs.splice(i,1);renderScanPages()},true)}
 function delScan(i){const sc=scanHist[i];if(!sc)return;
  askDelete(sc.name,()=>{toBin('scan',sc.name,sc);scanHist.splice(i,1);
  store.set('insiter_scans',scanHist);renderScanHist()})}
 async function makeScanPdf(){if(!scanImgs.length)return toast('Take a scan photo first');
- const name=($('scanName').value.trim()||'InSitEr_Scan').replace(/\W+/g,'_');
- const items=[];for(let i=0;i<scanImgs.length;i++){const s=await imgSize(scanImgs[i]);
-  items.push({img:scanImgs[i],...s,label:'Page '+(i+1)})}
- const data=await makePdf(name.replace(/_/g,' '),'Scanned with InSitEr  |  '+fmtDate(new Date().toISOString().slice(0,10)),items,name+'.pdf');
+ const qv=$('scanQuality').value;
+ const [maxDim,q]=qv==='small'?[1200,.62]:qv==='balanced'?[1800,.82]:[2400,.92];
+ const stamp=new Date().toISOString().slice(0,16).replace(/[-:T]/g,'');
+ const name='InSitEr_Scan_'+stamp;
+ const items=[];for(let i=0;i<scanImgs.length;i++){
+  const r=await recompressImg(scanImgs[i],maxDim,q);
+  items.push({...r,label:'Page '+(i+1)})}
+ const data=await makePdf('Scanned Document','Scanned with InSitEr  |  '+fmtDate(new Date().toISOString().slice(0,10)),items,name+'.pdf');
  scanHist.unshift({id:Date.now(),name:name+'.pdf',date:new Date().toISOString().slice(0,10),pages:scanImgs.length,data});
- store.set('insiter_scans',scanHist);scanImgs=[];$('scanName').value='';renderScanPages();renderScanHist();
+ store.set('insiter_scans',scanHist);scanImgs=[];renderScanPages();renderScanHist();
  $('scanHist').style.display='block';toast('PDF saved')}
 function toggleScanList(show){const el=$('scanHist');const on=show===true?true:el.style.display==='none';
  el.style.display=on?'block':'none';if(on)el.scrollIntoView({behavior:'smooth'})}
@@ -1258,7 +1283,7 @@ function saveToolPdf(name,data,pages){scanHist.unshift({id:Date.now(),name,date:
  store.set('insiter_scans',scanHist);renderScanHist();$('scanHist').style.display='block'}
 $('imgPdfInput').onchange=async e=>{const files=[...e.target.files];if(!files.length)return;
  $('pdfToolStatus').textContent='Making PDF…';const items=[];
- for(const f of files){const d=await new Promise(r=>readImg(f,r));const s=await imgSize(d);
+ for(const f of files){const d=await new Promise(r=>readImg(f,r,2400,.92));const s=await imgSize(d);
   items.push({img:d,...s,label:f.name.slice(0,40)})}
  const name='InSitEr_Images_'+Date.now()+'.pdf';
  const data=await makePdf('Image to PDF','Made with InSitEr',items,name);

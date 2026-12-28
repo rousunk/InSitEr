@@ -369,23 +369,43 @@ fun compressPhotoFileInPlace(
 
 /** Centre-crop a stored site image to 4:3, then compress in place. */
 fun rotatePhotoFile(path: String): String {
-    val bitmap = decodeSampledFile(path, MAX_PHOTO_DIMENSION) ?: return path
+    val bitmap = decodeSampledFile(path, 2400) ?: return path
     val rotated = rotateBitmap(bitmap, ExifInterface.ORIENTATION_ROTATE_90)
     val file = File(path); val temp = File(file.parentFile, file.name + ".rot.tmp.jpg")
-    val ok = writeJpeg(rotated, temp, PHOTO_JPEG_QUALITY)
+    val ok = writeJpeg(rotated, temp, 92)
     if (rotated !== bitmap) rotated.recycle()
     if (ok) atomicRename(temp, file); temp.delete()
     return path
 }
 
+fun enhancePhotoFile(path: String): String {
+    val bitmap = decodeSampledFile(path, 2400) ?: return path
+    val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(out)
+    val paint = Paint().apply {
+        colorFilter = android.graphics.ColorMatrixColorFilter(
+            android.graphics.ColorMatrix(floatArrayOf(
+                0.45f, 0.59f, 0.11f, 0f, -28f,
+                0.45f, 0.59f, 0.11f, 0f, -28f,
+                0.45f, 0.59f, 0.11f, 0f, -28f,
+                0f, 0f, 0f, 1f, 0f)))
+    }
+    canvas.drawBitmap(bitmap, 0f, 0f, paint)
+    val file = File(path); val temp = File(file.parentFile, file.name + ".enh.tmp.jpg")
+    val ok = writeJpeg(out, temp, 92)
+    out.recycle(); bitmap.recycle()
+    if (ok) atomicRename(temp, file); temp.delete()
+    return path
+}
+
 fun cropPhotoCenter43(path: String): String {
-    val bitmap = decodeSampledFile(path, MAX_PHOTO_DIMENSION) ?: return path
+    val bitmap = decodeSampledFile(path, 2400) ?: return path
     val target = 4f / 3f
     var w = bitmap.width; var h = bitmap.height
     if (w.toFloat() / h > target) w = (h * target).toInt() else h = (w / target).toInt()
     val cropped = android.graphics.Bitmap.createBitmap(bitmap, (bitmap.width - w) / 2, (bitmap.height - h) / 2, w, h)
     val file = File(path); val temp = File(file.parentFile, file.name + ".crop.tmp.jpg")
-    val ok = writeJpeg(cropped, temp, PHOTO_JPEG_QUALITY)
+    val ok = writeJpeg(cropped, temp, 92)
     if (cropped !== bitmap) cropped.recycle(); bitmap.recycle()
     if (ok) atomicRename(temp, file); temp.delete()
     return path
