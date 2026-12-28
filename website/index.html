@@ -55,6 +55,8 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 .reader img{max-width:100%;height:auto;border-radius:14px}
 .reader h2{font-size:22px}.reader table{max-width:100%}
 .pdfview{width:100%;height:72vh;border:1.5px solid var(--line);border-radius:18px;background:#fff}
+.tocrow{display:flex;justify-content:space-between;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.tocrow:last-child{border-bottom:0}.tocrow b{color:var(--orange);white-space:nowrap}
+.points{margin:8px 0;padding-left:22px;line-height:1.7}.formula{background:#EEF4FA;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;font-weight:700;line-height:1.6}.formula small{display:block;color:var(--mut);font-weight:500}
 .src{background:#FFF2E8;border:1px solid #FFD9BE;border-radius:14px;padding:12px 14px;font-size:13px;margin:12px 0}
 @media(max-width:560px){.brand{font-size:22px}.wrap{padding:12px 12px 110px}}
 </style>
@@ -124,7 +126,7 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 </section>
 
 <section class="view" id="v-is">
-  <h2>IS Codes</h2><p class="sub">Code par tap karo — exact PDF yahi app ke andar khulega.</p>
+  <h2>IS Codes</h2><p class="sub">Code par tap karo — pehle important points aur formula, PDF uske baad button se khulega.</p>
   <input id="isSearch" placeholder="🔍 Search IS code" oninput="renderIS()">
   <div id="isList"></div>
 </section>
@@ -163,10 +165,20 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
   <button class="btn ghost" onclick="go('is')">← IS Codes</button>
   <h2 id="pdfTitle" style="margin-top:14px"></h2>
   <p class="sub" id="pdfSub"></p>
-  <div class="row" id="pdfParts" style="margin-bottom:12px"></div>
+  <div class="card"><h3 style="margin:0">⭐ Important Points</h3><ul class="points" id="isPoints"></ul></div>
+  <div class="card"><h3 style="margin:0">🧮 Formula / Quick Check</h3><div id="isFormulas"></div>
+  <p class="mut">Ye quick yaad karne ke liye hai. Final design/check current IS code edition aur qualified engineer se verify karo.</p></div>
+  <div class="card"><h3 style="margin:0">📑 Table of Contents</h3>
+  <p class="sub" style="margin:4px 0 8px">Important topic par tap karo, PDF seedha usi page par khulega. Page number PDF viewer wala hai.</p>
+  <div id="isToc"></div></div>
+  <div class="card"><h3 style="margin:0 0 6px">📄 Poora PDF chahiye?</h3>
+  <p class="sub">PDF tabhi khulega jab tum button dabaaoge. Baar-baar PDF uthane ki zaroorat nahi.</p>
+  <div class="row" id="pdfParts"></div>
+  <div id="pdfBox" style="display:none;margin-top:14px">
   <iframe class="pdfview" id="pdfFrame" title="IS Code PDF"></iframe>
   <div class="src" id="pdfSrc"></div>
   <p class="row"><a class="btn orange" id="pdfOpen" target="_blank" rel="noopener">PDF full screen kholo</a></p>
+  </div></div>
 </section>
 
 <section class="view" id="v-terms">
@@ -322,33 +334,61 @@ function openArticle(i){const f=FEED[i];go('article');
 
 const PDFSRC='Source: BIS ka published standard, copyright BIS. PDF law.resource.org (Public Safety Standards archive) se seedha khul raha hai, InSitEr host nahi karta.';
 const IS=[
- ['IS 456','Plain and Reinforced Concrete','Minimum M20 grade for RCC; crack width limit 0.3 mm in normal conditions; curing minimum 7 days (OPC), 10 days blended cement.',
-  [['IS 456 : 2000 PDF','https://law.resource.org/pub/in/bis/S03/is.456.2000.pdf']]],
- ['IS 516','Methods of Tests for Concrete Strength','Cube test (Part 1), UPV and rebound hammer (Part 5 series) test methods. Neeche PDF purana 1959 edition hai; current part-wise edition BIS se verify karo.',
-  [['IS 516 : 1959 PDF','https://law.resource.org/pub/in/bis/S03/is.516.1959.pdf']]],
- ['IS 1893','Earthquake Resistant Design','Seismic zones, design forces and earthquake resistant design of structures. Neeche PDF Part 1 : 2002 edition hai; current 2016 edition BIS se verify karo.',
-  [['IS 1893 (Part 1) : 2002 PDF','https://law.resource.org/pub/in/bis/S03/is.1893.1.2002.pdf']]],
- ['IS 13920','Ductile Detailing of RC Structures','Ductile detailing rules for beams, columns and joints in seismic areas. Neeche PDF 1993 edition hai; current 2016 edition + amendments BIS se verify karo.',
-  [['IS 13920 : 1993 PDF','https://law.resource.org/pub/in/bis/S03/is.13920.1993.pdf']]],
- ['IS 875','Design Loads for Buildings','Dead load, live load, wind load design loads. Part chuno, exact PDF khulega.',
-  [['Part 1 Dead Load : 1987','https://law.resource.org/pub/in/bis/S03/is.875.1.1987.pdf'],
-   ['Part 2 Imposed Load : 1987','https://law.resource.org/pub/in/bis/S03/is.875.2.1987.pdf'],
-   ['Part 3 Wind Load : 1987','https://law.resource.org/pub/in/bis/S03/is.875.3.1987.pdf']]],
- ['IS 15988','Seismic Evaluation and Retrofitting','Evaluation and strengthening of existing buildings for earthquake safety.',
-  [['IS 15988 : 2013 PDF','https://law.resource.org/pub/in/bis/S03/is.15988.2013.pdf']]]];
+ {code:'IS 456',name:'Plain and Reinforced Concrete',about:'RCC design aur construction ka main code.',
+  points:['RCC ke liye minimum M20 grade rakho, exposure condition ke hisaab se grade aur cover badhega.','Crack width normal condition me 0.3 mm se zyada nahi honi chahiye.','Curing kam se kam 7 din (OPC), blended cement me 10 din.','Cover, development length aur lap length member aur exposure ke hisaab se check karo.','Deflection control ke liye span/depth ratio check karo.'],
+  formulas:[['Development length','Ld = φ × σs / (4 × τbd)','φ = bar diameter, σs = steel stress, τbd = design bond stress'],
+            ['Cube strength','Strength (MPa) = Failure load (N) / Area (mm²)','150 mm cube: area = 22,500 mm²']],
+  toc:[['Concrete grades',29],['Durability',30],['Curing',41],['Acceptance criteria (cube result)',42],['Beams',49],['Development length / detailing',55],['Deflection',88],['Cracking / crack width',89]],
+  pdfs:[['IS 456 : 2000 PDF','https://law.resource.org/pub/in/bis/S03/is.456.2000.pdf']]},
+ {code:'IS 516',name:'Methods of Tests for Concrete Strength',about:'Cube, UPV aur rebound hammer test ka method.',
+  points:['Cube result 3 specimen ke average se banta hai.','Ek specimen ka result average se ±15% se zyada alag ho to sample dhyaan se check karo.','7-day result sirf early idea hai, final acceptance 28-day result par hota hai.','UPV se concrete ki uniformity/quality ka idea milta hai, strength ka seedha certificate nahi.','Rebound hammer surface hardness batata hai, strength me seedha convert mat karo.','Neeche PDF purana 1959 edition hai; current part-wise edition BIS se verify karo.'],
+  formulas:[['Cube strength','MPa = Load (kN) × 1000 / 22,500','150 mm cube ke liye'],
+            ['UPV velocity','Velocity = Path length / Time','Zyada velocity = aam taur par behtar, ghana concrete']],
+  toc:[['Test specimen banana',12],['Specimen curing',14],['Compressive strength (cube test)',16],['Flexural strength',21],['Age at test / report',23]],
+  pdfs:[['IS 516 : 1959 PDF','https://law.resource.org/pub/in/bis/S03/is.516.1959.pdf']]},
+ {code:'IS 1893',name:'Earthquake Resistant Design',about:'Seismic zone, earthquake force aur design.',
+  points:['Pehle site ka seismic zone (II se V) confirm karo.','Building ka weight (seismic weight) aur period sahi nikalo.','Importance factor: hospital/school jaise important building ke liye zyada hota hai.','Soft storey, irregular shape aur short column jaise weak point pehle pakdo.','Neeche PDF Part 1 : 2002 edition hai; current 2016 edition BIS se verify karo.'],
+  formulas:[['Base shear','VB = Ah × W','W = building ka seismic weight'],
+            ['Design coefficient','Ah = (Z/2) × (I/R) × (Sa/g)','Z = zone factor, I = importance, R = response reduction'],
+            ['Period (RC frame, approx)','T ≈ 0.075 × h^0.75','h = building height (m)']],
+  toc:[['Seismic zone / importance factor',17],['Irregular building (soft storey)',22],['Seismic weight / base shear',28],['Fundamental period',28],['Storey drift',31]],
+  pdfs:[['IS 1893 (Part 1) : 2002 PDF','https://law.resource.org/pub/in/bis/S03/is.1893.1.2002.pdf']]},
+ {code:'IS 13920',name:'Ductile Detailing of RC Structures',about:'Earthquake area me beam-column detailing ke rules.',
+  points:['Strong column, weak beam — column pehle fail nahi hona chahiye.','Beam-column joint me confinement ties (close stirrups) zaroor do.','Lap splice hinge zone me mat rakho.','Column ka size aur ties spacing code ke hisaab se rakho, site par kam mat karo.','Neeche PDF 1993 edition hai; current 2016 edition + amendments BIS se verify karo.'],
+  formulas:[['Hinge zone ties (quick check)','Spacing ≤ min(d/4, 8φ, 100 mm)','Beam ke dono siron par 2d lambai me close ties — current edition se confirm karo']],
+  toc:[['Scope — kab lagu hota hai',6],['Beam detailing',8],['Column detailing',10],['Special confining reinforcement (ties)',13],['Shear wall',17]],
+  pdfs:[['IS 13920 : 1993 PDF','https://law.resource.org/pub/in/bis/S03/is.13920.1993.pdf']]},
+ {code:'IS 875',name:'Design Loads for Buildings',about:'Dead load, live load aur wind load.',
+  points:['Part 1: dead load (material ka apna weight).','Part 2: imposed/live load (room, office, store ke hisaab se alag).','Part 3: wind load — building height, terrain aur location par depend karta hai.','Load combination sahi chuno, sirf ek load par design mat karo.'],
+  formulas:[['Wind pressure','pz = 0.6 × Vz²','pz N/m² me, Vz m/s me'],
+            ['Design wind speed','Vz = Vb × k1 × k2 × k3 × k4','Vb = basic wind speed, k = risk/terrain/topography/importance factor'],
+            ['Load combination (example)','1.5 × (DL + LL)','Baaki combination code se check karo']],
+  toc:[['Dead load — unit weight (Part 1)',9,0],['Basic wind speed (Part 3)',12,2],['Design wind speed (Part 3)',15,2],['Design wind pressure (Part 3)',16,2],['Pressure coefficients (Part 3)',17,2],['Force coefficients (Part 3)',40,2]],
+  pdfs:[['Part 1 Dead Load : 1987','https://law.resource.org/pub/in/bis/S03/is.875.1.1987.pdf'],
+        ['Part 2 Imposed Load : 1987','https://law.resource.org/pub/in/bis/S03/is.875.2.1987.pdf'],
+        ['Part 3 Wind Load : 1987','https://law.resource.org/pub/in/bis/S03/is.875.3.1987.pdf']]},
+ {code:'IS 15988',name:'Seismic Evaluation and Retrofitting',about:'Purani building ki earthquake safety check aur strengthening.',
+  points:['Pehle screening: crack, soft storey, irregularity, purani drawing/record dekho.','Phir detailed evaluation: material test aur structural check qualified engineer se karao.','Kamzor member ko jacketing, bracing ya shear wall se strong kiya ja sakta hai.','Retrofit ke baad bhi final safe/unsafe decision qualified engineer hi lega.'],
+  formulas:[['Demand-Capacity Ratio','DCR = Demand / Capacity','DCR > 1 matlab member kamzor hai, retrofit chahiye']],
+  toc:[['Scope',6],['Preliminary evaluation',9],['Detailed evaluation',13],['Strengthening / jacketing',15],['Irregularity hatana',16]],
+  pdfs:[['IS 15988 : 2013 PDF','https://law.resource.org/pub/in/bis/S03/is.15988.2013.pdf']]}];
 function renderIS(){const q=($('isSearch').value||'').toLowerCase();
- $('isList').innerHTML=IS.map((x,i)=>[x,i]).filter(([x])=>(x[0]+x[1]).toLowerCase().includes(q)).map(([x,i])=>`
- <div class="item" onclick="openPdf(${i},0)"><span class="pill ${i%2?'o':''}" style="font-size:14px;padding:10px 14px">${x[0]}</span>
- <div class="grow"><b>${x[1]}</b><div class="mut">📄 Exact PDF app ke andar khulega</div></div><span>›</span></div>`).join('')||'<div class="empty">Koi code nahi mila.</div>'}
-function openPdf(i,part){const x=IS[i],pdf=x[3][part];go('pdf');
- $('pdfTitle').textContent=x[0]+' — '+x[1];
- $('pdfSub').textContent=x[2];
- $('pdfParts').innerHTML=x[3].length>1?x[3].map((pp,j)=>
-  `<button class="btn ${j===part?'orange':'ghost'}" onclick="openPdf(${i},${j})">${pp[0]}</button>`).join(''):'';
- $('pdfFrame').src=pdf[1];
- $('pdfOpen').href=pdf[1];
- $('pdfSrc').textContent=pdf[0]+' · '+PDFSRC+' Current edition/amendment BIS (bis.gov.in) se verify karo.'}
-
+ $('isList').innerHTML=IS.map((x,i)=>[x,i]).filter(([x])=>(x.code+x.name).toLowerCase().includes(q)).map(([x,i])=>`
+ <div class="item" onclick="openIS(${i})"><span class="pill ${i%2?'o':''}" style="font-size:14px;padding:10px 14px">${x.code}</span>
+ <div class="grow"><b>${x.name}</b><div class="mut">⭐ Important points + formula pehle</div></div><span>›</span></div>`).join('')||'<div class="empty">Koi code nahi mila.</div>'}
+function openIS(i){const x=IS[i];go('pdf');
+ $('pdfTitle').textContent=x.code+' — '+x.name;
+ $('pdfSub').textContent=x.about;
+ $('isPoints').innerHTML=x.points.map(t=>`<li>${esc(t)}</li>`).join('');
+ $('isFormulas').innerHTML=x.formulas.map(f=>`<div class="formula">${esc(f[0])}: ${esc(f[1])}<small>${esc(f[2])}</small></div>`).join('');
+ $('isToc').innerHTML=x.toc.map(t=>`<div class="tocrow" onclick="showPdf(${i},${t[2]||0},${t[1]})"><span>${esc(t[0])}</span><b>Page ${t[1]} ›</b></div>`).join('');
+ $('pdfBox').style.display='none';$('pdfFrame').src='';
+ $('pdfParts').innerHTML=x.pdfs.map((pp,j)=>
+  `<button class="btn ${j===0?'orange':'ghost'}" onclick="showPdf(${i},${j})">📄 ${pp[0]} kholo</button>`).join('')}
+function showPdf(i,part,page){const x=IS[i],pdf=x.pdfs[part],url=pdf[1]+(page?'#page='+page:'');
+ $('pdfBox').style.display='block';$('pdfFrame').src=url;$('pdfOpen').href=url;
+ $('pdfSrc').textContent=pdf[0]+' · '+PDFSRC+' Current edition/amendment BIS (bis.gov.in) se verify karo.';
+ $('pdfBox').scrollIntoView({behavior:'smooth'})}
 let expr='';
 const KEYS=['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','±','0','.','='];
 $('keys').innerHTML=KEYS.map(k=>`<button class="${k==='='?'eq':['C','⌫','%','÷','×','−','+'].includes(k)?'op':''}" onclick="key('${k}')">${k}</button>`).join('');
