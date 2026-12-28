@@ -1,192 +1,332 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>InSitEr — Site Records, Crack Photos and PDF Reports</title>
-<meta name="description" content="InSitEr is a simple, light, offline app for site and member records: site photos, crack photo history, concrete pour and cube test records, Feed articles, IS Codes, Calculator, Scanner PDF and PDF reports. Hindi and English, Dark and Light theme.">
-<meta property="og:title" content="InSitEr — Site records, made simple">
-<meta property="og:description" content="Site photos, crack history, cube tests, due reminders and PDF reports. Light, fast, offline.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="assets/logo.svg">
+<meta name="description" content="InSitEr web app: add a site, save crack photos date-wise with remark, generate PDF report, Feed articles, IS Codes, Calculator, Scanner PDF. No login, data stays on your device.">
 <link rel="icon" href="assets/logo.svg">
-<link rel="stylesheet" href="styles.css">
+<style>
+:root{--navy:#00274E;--blue:#0176D2;--orange:#FF6809;--bg:#EEF4FA;--mut:#5B7186;--line:#DCE8F2}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--navy)}
+a{color:var(--blue);text-decoration:none}
+.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line)}
+.top img{width:44px;height:44px;border-radius:10px}.brand{font-size:26px;font-weight:800}.brand b{color:var(--orange)}
+.tag{font-size:12px;color:var(--mut);display:block;font-weight:500}
+.wrap{max-width:980px;margin:0 auto;padding:16px 16px 110px}
+.view{display:none}.view.on{display:block;animation:fade .25s}@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+.banner{background:linear-gradient(135deg,#FF6809,#FF8A3D);color:#fff;border-radius:24px;padding:22px;position:relative;overflow:hidden;box-shadow:0 12px 30px rgba(255,104,9,.35)}
+.banner:after{content:"";position:absolute;right:-50px;top:-50px;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.18)}
+.banner h1{margin:4px 0;font-size:clamp(22px,4vw,32px)}
+.bar{height:7px;background:rgba(255,255,255,.4);border-radius:99px;margin:14px 0}.bar i{display:block;height:100%;background:#fff;border-radius:99px}
+.btn{display:inline-block;border:0;cursor:pointer;font-weight:700;border-radius:14px;padding:13px 20px;font-size:15px;background:var(--blue);color:#fff;font-family:inherit}
+.btn.orange{background:var(--orange)}.btn.navy{background:var(--navy)}.btn.white{background:#fff;color:var(--orange)}.btn.ghost{background:#fff;color:var(--navy);border:1.5px solid var(--line)}
+.btn:active{transform:scale(.98)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}@media(min-width:720px){.tiles{grid-template-columns:repeat(4,1fr)}}
+.tile{background:#fff;border-radius:20px;padding:20px;cursor:pointer;box-shadow:0 4px 16px rgba(0,39,78,.07);transition:.15s}
+.tile:hover{transform:translateY(-3px)}
+.ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px;background:#E3F0FB;margin-bottom:12px;flex:none}
+.ic.o{background:#FFE7D6}.tile h3{margin:0 0 4px;font-size:17px}.tile p{margin:0;color:var(--mut);font-size:13px}
+.card{background:#fff;border-radius:20px;padding:20px;margin:14px 0;box-shadow:0 4px 16px rgba(0,39,78,.07)}
+h2{margin:6px 0 4px;font-size:24px}.sub{color:var(--mut);margin:0 0 14px}
+label{font-weight:700;font-size:13px;display:block;margin:14px 0 6px}
+input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:13px;font-size:16px;font-family:inherit;background:#FBFDFF}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.item{display:flex;gap:14px;align-items:center;background:#fff;border-radius:18px;padding:14px;margin:10px 0;box-shadow:0 3px 12px rgba(0,39,78,.06);cursor:pointer}
+.item img{width:64px;height:64px;object-fit:cover;border-radius:14px;background:#E3F0FB}
+.grow{flex:1}.mut{color:var(--mut);font-size:13px}
+.pill{background:#E3F0FB;color:var(--blue);font-weight:700;font-size:12px;padding:5px 11px;border-radius:99px;white-space:nowrap}
+.pill.o{background:#FFE7D6;color:var(--orange)}
+.del{background:none;border:0;font-size:19px;cursor:pointer}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.crack img{width:100%;height:210px;object-fit:cover;border-radius:16px}
+.empty{text-align:center;padding:38px 16px;color:var(--mut)}
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
+.bottom button{background:none;border:0;cursor:pointer;font:inherit;font-weight:600;color:var(--mut);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 14px;border-radius:14px}
+.bottom button span{font-size:21px}.bottom button.on{color:var(--orange);background:#FFF2E8}
+.calc-disp{background:var(--navy);color:#fff;border-radius:20px;padding:22px;text-align:right}
+.calc-disp .expr{color:#9FC3E5;min-height:20px}.calc-disp .res{font-size:42px;font-weight:800;word-break:break-all}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.keys button{padding:19px 0;font-size:21px;font-weight:700;border:0;border-radius:16px;background:#fff;cursor:pointer;box-shadow:0 3px 10px rgba(0,39,78,.06);font-family:inherit}
+.keys button.op{color:var(--orange);background:#FFF2E8}.keys button.eq{background:var(--orange);color:#fff}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:12px 20px;border-radius:99px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media(max-width:560px){.brand{font-size:22px}.wrap{padding:12px 12px 110px}}
+</style>
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="#top" aria-label="InSitEr home">
-    <img src="assets/logo.svg" alt="InSitEr logo" width="46" height="46">
-    <span>InSit<b>Er</b><small data-i18n="tagline">Site records, made simple</small></span>
-  </a>
-  <nav class="nav" aria-label="Main">
-    <a href="#features" data-i18n="navFeatures">Features</a>
-    <a href="#health" data-i18n="navHealth">Health Score</a>
-    <a href="#settings" data-i18n="navSettings">Settings</a>
-    <a href="#learn" data-i18n="navLearn">Learn</a>
-  </nav>
-  <div class="controls" aria-label="Language and theme">
-    <div class="seg" role="group" aria-label="Language">
-      <button type="button" data-lang-btn="en">EN</button>
-      <button type="button" data-lang-btn="hi">हिन्दी</button>
-    </div>
-    <div class="seg" role="group" aria-label="Theme">
-      <button type="button" data-theme-btn="light" data-i18n="themeLight">Light</button>
-      <button type="button" data-theme-btn="dark" data-i18n="themeDark">Dark</button>
-      <button type="button" data-theme-btn="system" data-i18n="themeSystem">System</button>
-    </div>
-  </div>
+  <img src="assets/logo.svg" alt="InSitEr logo">
+  <div class="brand">InSit<b>Er</b><span class="tag">Site records, made simple</span></div>
+  <div class="grow"></div><span class="pill">No login</span><span class="pill o">Data on this device</span>
 </header>
+<main class="wrap">
+<section class="view on" id="v-home">
+  <div class="banner">
+    <div style="font-weight:700">📷 Site Photo Check</div>
+    <h1 id="bannerSite">Add your first site</h1>
+    <div id="bannerHealth">Crack photos, date-wise record and PDF report</div>
+    <div class="bar"><i id="bannerBar" style="width:15%"></i></div>
+    <div class="row" style="position:relative;z-index:1">
+      <button class="btn white" onclick="go('sites');setTimeout(()=>$('siteName').focus(),100)">+ Add Site</button>
+      <button class="btn navy" onclick="go('crack')">Site Photo Check</button>
+    </div><div style="margin-top:12px">● ○ ○</div>
+  </div>
+  <div class="tiles">
+    <div class="tile" onclick="go('sites')"><div class="ic">🏢</div><h3>Recent Sites</h3><p>All your sites</p></div>
+    <div class="tile" onclick="go('crack')"><div class="ic o">📷</div><h3>Add Crack Photo</h3><p>Date-wise photos</p></div>
+    <div class="tile" onclick="go('calc')"><div class="ic">🧮</div><h3>Calculator</h3><p>Simple, with history</p></div>
+    <div class="tile" onclick="go('scan')"><div class="ic o">📄</div><h3>Scanner PDF</h3><p>Scan documents</p></div>
+  </div>
+  <div class="card"><h3 style="margin:0 0 6px">Latest check</h3><p class="sub" id="latestCheck" style="margin:0">No crack photo yet. Add a site, then add a crack photo.</p></div>
+</section>
 
-<main id="top">
-  <section class="hero">
-    <div class="hero-copy">
-      <p class="eyebrow" data-i18n="eyebrow">For owners, schools, contractors and engineers</p>
-      <h1 data-i18n="heroTitle">Every site record in one simple app.</h1>
-      <p class="lead" data-i18n="heroLead">Site &gt; Building/Floor &gt; Element/Member. Save site and crack photos with date, save crack photos date-wise and make a clean PDF report — on your phone, without internet.</p>
-      <div class="cta">
-        <a class="btn primary" href="#features" data-i18n="ctaFeatures">See features</a>
-        <a class="btn ghost" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-i18n="ctaLearn">Learn on the blog</a>
-      </div>
-      <ul class="strip">
-        <li data-i18n="stripLight">Light and fast</li>
-        <li data-i18n="stripOffline">Works offline</li>
-        <li data-i18n="stripNoLogin">No login</li>
-        <li data-i18n="stripLang">Hindi / English</li>
-        <li data-i18n="stripTheme">Dark / Light theme</li>
-      </ul>
-      <p class="note" data-i18n="heroNote">Records stay on your phone. Android app first; this website and the blog serve everyone else.</p>
+<section class="view" id="v-sites">
+  <h2>My Sites</h2><p class="sub">Site add karo, data isi device par save hoga. No login.</p>
+  <div class="card">
+    <label>Site name *</label><input id="siteName" placeholder="Govt. Senior Secondary School">
+    <div class="grid2">
+      <div><label>Type</label><select id="siteType"><option>School</option><option>Home</option><option>Hospital</option><option>Office</option><option>Other</option></select></div>
+      <div><label>Place</label><input id="sitePlace" placeholder="Village / City, District"></div>
     </div>
+    <label>Site photo (optional)</label><input type="file" id="sitePhoto" accept="image/*">
+    <p><button class="btn orange" onclick="addSite()">Save Site</button></p>
+  </div>
+  <div id="siteList"></div>
+</section>
 
-    <div class="phone" aria-label="InSitEr app preview">
-      <div class="phone-top">
-        <img src="assets/logo.svg" alt="" width="40" height="40">
-        <div><strong>InSit<b>Er</b></strong><small data-i18n="tagline">Site records, made simple</small></div>
-        <span class="gear" aria-hidden="true">⚙</span>
-      </div>
-      <div class="orange-banner" style="background:#FF6809;color:#fff;border-radius:20px;padding:18px;margin:12px">
-          <p style="margin:0;font-weight:700">Site Photo Check</p><h2 style="margin:6px 0">Govt. Senior Secondary School</h2>
-          <p>Health Score 8 of 12 complete</p><div style="height:6px;background:rgba(255,255,255,.4);border-radius:99px"><div style="width:66%;height:6px;background:#fff;border-radius:99px"></div></div>
-          <p><span class="go">+ Add Site</span> <span class="go">Site Photo Check</span></p><p aria-hidden="true">● ○ ○</p></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px">
-        <div class="card"><h3>Recent Sites</h3><p>All your sites</p></div><div class="card"><h3>Add Crack Photo</h3><p>Date-wise photos</p></div>
-        <div class="card"><h3>Calculator</h3><p>Simple, with history</p></div><div class="card"><h3>Scanner PDF</h3><p>Scan documents</p></div></div>
-      <nav class="phone-nav" aria-hidden="true"><span class="on">Home</span><span>Sites</span><span>Feed</span><span>IS Codes</span></nav>
+<section class="view" id="v-crack">
+  <h2>Crack Photos</h2><p class="sub">Photo, date auto, remark optional. Report yahi se banega.</p>
+  <div class="card">
+    <label>Site</label><select id="crackSite"></select>
+    <label>Crack photo *</label><input type="file" id="crackPhoto" accept="image/*" capture="environment">
+    <img id="crackPreview" style="display:none;width:100%;max-height:300px;object-fit:cover;border-radius:16px;margin-top:12px" alt="Crack preview">
+    <div class="grid2">
+      <div><label>Date (auto)</label><input type="date" id="crackDate"></div>
+      <div><label>Remark (optional)</label><input id="crackRemark" placeholder="Wall crack, Block A"></div>
     </div>
-  </section>
+    <p class="row"><button class="btn orange" onclick="addCrack()">Save Crack Photo</button>
+    <button class="btn navy" onclick="makeReport()">Generate Report PDF</button></p>
+  </div>
+  <div id="crackList" class="grid2"></div>
+</section>
 
-  <section id="features" class="section">
-    <h2 data-i18n="featuresTitle">Simple outside. Full detail inside.</h2>
-    <p class="section-lead" data-i18n="featuresLead">A room owner or school caretaker can start in one tap. An engineer gets member size, grade, pour date, cube load and crack width inside the record.</p>
-    <div class="grid">
-      <article class="card"><span class="tic org">＋</span><h3 data-i18n="fSiteT">Sites</h3><p data-i18n="fSiteD">Add Site with only a name. My Sites keeps every site with its check counts. Rename a site anytime — records stay linked.</p></article>
-      <article class="card"><span class="tic blue">▤</span><h3 data-i18n="fMemberT">Members</h3><p data-i18n="fMemberD">Site &gt; Building/Floor &gt; Element/Member: column, beam, slab, wall, staircase, room or block, each with photos, checks, remarks and history.</p></article>
-      <article class="card"><span class="tic org">⚡</span><h3 data-i18n="fCrackT">Crack photos</h3><p data-i18n="fCrackD">Close and wide photo with a simple checklist and repeat reminder, so the same crack can be compared over time.</p></article>
-      <article class="card"><span class="tic blue">▦</span><h3 data-i18n="fCubeT">Crack report PDF</h3><p data-i18n="fCubeD">Photo preview, auto date and optional remark. Watermark: Generated by InSitEr App.</p></article>
-      <article class="card"><span class="tic blue">◷</span><h3 data-i18n="fDueT">Feed</h3><p data-i18n="fDueD">Blog articles inside the app, searchable by topic.</p></article>
-      <article class="card"><span class="tic navy">▧</span><h3 data-i18n="fPdfT">PDF reports</h3><p data-i18n="fPdfD">Site-wise PDF on the phone: open it, save it, share it. Make a PDF from selected photos, with Small, Balanced or High image quality.</p></article>
-      <article class="card"><span class="tic org">＋</span><h3 data-i18n="fCalcT">Calculator &amp; Other</h3><p data-i18n="fCalcD">Simple calculator with recent 12 history on phone. Unit conversion coming soon.</p></article>
-      <article class="card"><span class="tic blue">▤</span><h3 data-i18n="fLearnT">IS Codes</h3><p data-i18n="fLearnD">5-7 important IS Codes, official BIS links only.</p></article>
-    </div>
-  </section>
+<section class="view" id="v-feed">
+  <h2>Feed</h2><p class="sub">Blog articles — tap karke seedha padho.</p>
+  <input id="feedSearch" placeholder="🔍 Search articles: cube, crack, UPV" oninput="renderFeed()">
+  <div id="feedList"></div>
+</section>
 
-  <section id="health" class="section split">
-    <div>
-      <h2 data-i18n="healthTitle">Health Score means checks done. Nothing more.</h2>
-      <p data-i18n="healthD1">InSitEr shows how many scheduled checks are Complete, Pending and Overdue, plus how many records are saved for the site. There is no percentage and no marks out of 100.</p>
-      <p data-i18n="healthD2">Photos, checklists and Health Score counts are not a structural safety certificate and do not prove that a building is safe or unsafe. Final assessment must be done by a qualified engineer after inspection and proper testing where required.</p>
-    </div>
-    <div class="health-card standalone">
-      <p class="lbl" data-i18n="healthScore">Health Score</p>
-      <p class="big"><span data-i18n="demoChecks">8 of 12 checks complete</span></p>
-      <div class="stats">
-        <div><b>8</b><span><i class="dot green"></i><span data-i18n="complete">Complete</span></span></div>
-        <div><b>3</b><span><i class="dot amber"></i><span data-i18n="pending">Pending</span></span></div>
-        <div><b>1</b><span><i class="dot red"></i><span data-i18n="overdue">Overdue</span></span></div>
-      </div>
-      <p class="health-note" data-i18n="healthFixed">This shows record and due status only. It is not a safety certificate. Final decision is by a qualified engineer.</p>
-    </div>
-  </section>
+<section class="view" id="v-is">
+  <h2>IS Codes</h2><p class="sub">Important codes, simple points. Official link BIS website par khulega.</p>
+  <input id="isSearch" placeholder="🔍 Search IS code" oninput="renderIS()">
+  <div id="isList"></div><div id="isDetail"></div>
+</section>
 
-  <section id="settings" class="section split">
-    <div>
-      <h2 data-i18n="settingsTitle">Settings, your way</h2>
-      <p data-i18n="settingsLead">The same choices are in the app Settings and work here on this page. Try them:</p>
-      <div class="setting-row">
-        <div><b data-i18n="language">Language</b><small>Hindi (हिन्दी) / English</small></div>
-        <div class="seg" role="group" aria-label="Language">
-          <button type="button" data-lang-btn="en">English</button>
-          <button type="button" data-lang-btn="hi">हिन्दी</button>
-        </div>
-      </div>
-      <div class="setting-row">
-        <div><b data-i18n="theme">Theme</b><small data-i18n="themeSub">Dark / Light / System</small></div>
-        <div class="seg" role="group" aria-label="Theme">
-          <button type="button" data-theme-btn="light" data-i18n="themeLight">Light</button>
-          <button type="button" data-theme-btn="dark" data-i18n="themeDark">Dark</button>
-          <button type="button" data-theme-btn="system" data-i18n="themeSystem">System</button>
-        </div>
-      </div>
-    </div>
-    <ul class="plain-list">
-      <li><b data-i18n="sOfflineT">Light, fast, offline</b><span data-i18n="sOfflineD">No login, no cloud, no heavy extras. Core records, PDF and Photos to PDF work without internet.</span></li>
-      <li><b data-i18n="sPhotoT">Photo compression</b><span data-i18n="sPhotoD">Saved photos are compressed so storage stays low; your gallery original is never changed.</span></li>
-      <li><b data-i18n="sCacheT">Cache limit</b><span data-i18n="sCacheD">Choose a cache limit and clear cache anytime. Clearing cache never deletes sites, records, photos or PDFs.</span></li>
-      <li><b data-i18n="sBackupT">Backup and restore</b><span data-i18n="sBackupD">Export records and photos to one file, restore anytime.</span></li>
-    </ul>
-  </section>
+<section class="view" id="v-calc">
+  <div class="row"><div class="grow"><h2>Calculator</h2><p class="sub">Simple calculator</p></div>
+  <button class="btn ghost" onclick="toggleHist()">🕘 History</button></div>
+  <div class="calc-disp"><div class="expr" id="calcExpr"></div><div class="res" id="calcRes">0</div></div>
+  <div class="keys" id="keys"></div>
+  <div class="card" id="histCard" style="display:none">
+    <div class="row"><h3 class="grow" style="margin:0">Recent calculations</h3><button class="btn ghost" onclick="clearHist()">Clear all</button></div>
+    <div id="histList"></div><p class="mut">Saved only on this device · Local storage</p>
+  </div>
+</section>
 
-  <section id="learn" class="section">
-    <h2 data-i18n="learnTitle">Learn, then record</h2>
-    <p class="section-lead" data-i18n="learnLead">Articles from insiterapp.blogspot.com, topic-wise. Search by title or keyword, or tap a topic. The app Learn slide opens the same searchable list.</p>
-    <div class="learn-tools">
-      <label class="searchbox"><span aria-hidden="true">⌕</span><input id="learnSearch" type="search" data-i18n-ph="searchPh" placeholder="Search title or keyword — e.g. cube, crack" aria-label="Search articles"></label>
-      <div class="topic-chips" id="topicChips" role="group" aria-label="Article topics">
-        <button type="button" data-topic-btn="All" aria-pressed="true" data-i18n="topicAll">All</button>
-        <button type="button" data-topic-btn="Cube" aria-pressed="false">Cube</button>
-        <button type="button" data-topic-btn="Rebound" aria-pressed="false">Rebound</button>
-        <button type="button" data-topic-btn="UPV" aria-pressed="false">UPV</button>
-        <button type="button" data-topic-btn="Crack" aria-pressed="false">Crack</button>
-        <button type="button" data-topic-btn="Curing" aria-pressed="false">Curing</button>
-        <button type="button" data-topic-btn="InSitEr App" aria-pressed="false">InSitEr App</button>
-      </div>
-    </div>
-    <div class="grid articles" id="articleGrid">
-      <a class="card article-card" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-topic="Cube" data-search="concrete cube test: how to read 7-day and 28-day results cube cube concrete strength 7 day 28 day m20 m25 grade load mpa testing quality"><p class="topic">Cube</p><h3>Concrete Cube Test: How to Read 7-Day and 28-Day Results</h3><p class="keywords">cube concrete strength 7 day 28 day m20 m25 grade load mpa testing quality</p><span class="read" data-i18n="readBlog">Read on blog ›</span></a>
-      <a class="card article-card" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-topic="Rebound" data-search="rebound hammer test: 5 common mistakes while taking readings rebound rebound hammer ndt surface hardness reading mistakes"><p class="topic">Rebound</p><h3>Rebound Hammer Test: 5 Common Mistakes While Taking Readings</h3><p class="keywords">rebound hammer ndt surface hardness reading mistakes</p><span class="read" data-i18n="readBlog">Read on blog ›</span></a>
-      <a class="card article-card" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-topic="UPV" data-search="upv test: how to check concrete quality without breaking it upv upv ultrasonic pulse velocity ndt quality voids"><p class="topic">UPV</p><h3>UPV Test: How to Check Concrete Quality Without Breaking It</h3><p class="keywords">upv ultrasonic pulse velocity ndt quality voids</p><span class="read" data-i18n="readBlog">Read on blog ›</span></a>
-      <a class="card article-card" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-topic="Crack" data-search="cracks in walls and columns: when normal, when dangerous crack crack wall column width dangerous inspection leakage"><p class="topic">Crack</p><h3>Cracks in Walls and Columns: When Normal, When Dangerous</h3><p class="keywords">crack wall column width dangerous inspection leakage</p><span class="read" data-i18n="readBlog">Read on blog ›</span></a>
-      <a class="card article-card" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-topic="Curing" data-search="concrete curing on site: right method and common mistakes curing curing water opc ppc days concrete mistakes"><p class="topic">Curing</p><h3>Concrete Curing on Site: Right Method and Common Mistakes</h3><p class="keywords">curing water opc ppc days concrete mistakes</p><span class="read" data-i18n="readBlog">Read on blog ›</span></a>
-      <a class="card article-card" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-topic="InSitEr App" data-search="insiter app: the complete site test record in one place insiter app insiter app features site record cube crack pdf"><p class="topic">InSitEr App</p><h3>InSitEr App: The Complete Site Test Record in One Place</h3><p class="keywords">insiter app features site record cube crack pdf</p><span class="read" data-i18n="readBlog">Read on blog ›</span></a>
-    </div>
-    <p class="note" id="noArticles" hidden data-i18n="noArticles">No article matches. Try another keyword or topic.</p>
-    <div class="cta">
-      <a class="btn primary" href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-i18n="openBlog">Open the InSitEr blog</a>
-    </div>
-    <div class="grid three">
-      <a class="card link-card" href="https://insiterapp.blogspot.com/p/about-insiter.html" target="_blank" rel="noopener"><h3 data-i18n="about">About InSitEr</h3><p data-i18n="aboutD">What InSitEr is, who it is for, and what it does not claim.</p><span>›</span></a>
-      <a class="card link-card" href="https://insiterapp.blogspot.com/p/privacy-policy.html" target="_blank" rel="noopener"><h3 data-i18n="privacy">Privacy Policy</h3><p data-i18n="privacyD">Records stay on your phone. Read how data is handled.</p><span>›</span></a>
-      <a class="card link-card" href="https://insiterapp.blogspot.com/p/terms-and-conditions.html" target="_blank" rel="noopener"><h3 data-i18n="terms">Terms and Conditions</h3><p data-i18n="termsD">InSitEr is a record and reminder tool. The engineer decides.</p><span>›</span></a>
-    </div>
-  </section>
+<section class="view" id="v-scan">
+  <div class="row"><div class="grow"><h2>Scanner PDF</h2><p class="sub">Photo khicho, PDF banao, yahi save rahega.</p></div>
+  <button class="btn ghost" onclick="$('scanHist').scrollIntoView({behavior:'smooth'})">View All PDF</button></div>
+  <div class="card" style="text-align:center">
+    <div style="font-size:54px">📷</div><p class="sub">Point camera at document</p>
+    <input type="file" id="scanPhoto" accept="image/*" capture="environment" multiple style="display:none">
+    <button class="btn orange" onclick="$('scanPhoto').click()">Scan Now</button>
+    <div id="scanPages" class="grid2" style="margin-top:16px;text-align:left"></div>
+    <label style="text-align:left">PDF name</label><input id="scanName" placeholder="Site_Report">
+    <p><button class="btn navy" onclick="makeScanPdf()">Save PDF</button></p>
+  </div>
+  <div class="card" id="scanHist"><h3 style="margin-top:0">Recent PDFs</h3><div id="scanList"></div><p class="mut">Local storage</p></div>
+</section>
 </main>
 
-<footer>
-  <div class="foot-brand">
-    <img src="assets/logo.svg" alt="InSitEr logo" width="42" height="42">
-    <div><strong>InSit<b>Er</b></strong><small data-i18n="tagline">Site records, made simple</small></div>
-  </div>
-  <nav aria-label="Footer">
-    <a href="#features" data-i18n="navFeatures">Features</a>
-    <a href="#health" data-i18n="navHealth">Health Score</a>
-    <a href="https://insiterapp.blogspot.com" target="_blank" rel="noopener" data-i18n="navLearn">Learn</a>
-    <a href="https://insiterapp.blogspot.com/p/about-insiter.html" target="_blank" rel="noopener" data-i18n="about">About InSitEr</a>
-    <a href="https://insiterapp.blogspot.com/p/privacy-policy.html" target="_blank" rel="noopener" data-i18n="privacy">Privacy Policy</a>
-    <a href="https://insiterapp.blogspot.com/p/terms-and-conditions.html" target="_blank" rel="noopener" data-i18n="terms">Terms and Conditions</a>
-    <a href="mailto:info.insiter@gmail.com">info.insiter@gmail.com</a>
-  </nav>
-  <p class="disclaimer" data-i18n="disclaimer">InSitEr is a record and reminder tool. Photos, checklists, and Health Score counts in this app are not a structural safety certificate and do not prove that a building is safe or unsafe. Final assessment must be done by a qualified engineer after inspection and proper testing where required.</p>
-  <p class="copy">© <span id="year">2026</span> InSitEr</p>
-</footer>
-<script src="app.js"></script>
+<nav class="bottom" id="bottomNav">
+  <button data-v="home" class="on" onclick="go('home')"><span>🏠</span>Home</button>
+  <button data-v="sites" onclick="go('sites')"><span>🏢</span>Sites</button>
+  <button data-v="feed" onclick="go('feed')"><span>📰</span>Feed</button>
+  <button data-v="is" onclick="go('is')"><span>§</span>IS Codes</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},
+ set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Storage full — purani photo delete karo')}}};
+let sites=store.get('insiter_sites',[]),cracks=store.get('insiter_cracks',[]),
+ calcHist=store.get('insiter_calc',[]),scanHist=store.get('insiter_scans',[]);
+let crackImg='',scanImgs=[];
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
+function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));$('v-'+v).classList.add('on');
+ document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo({top:0,behavior:'smooth'})}
+function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function fmtDate(d){return new Date(d+'T00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}
+function readImg(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
+ const s=Math.min(1,1100/Math.max(im.width,im.height));const c=document.createElement('canvas');
+ c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ cb(c.toDataURL('image/jpeg',.72))};im.src=r.result};r.readAsDataURL(file)}
+
+function addSite(){const name=$('siteName').value.trim();if(!name)return toast('Site name likho');
+ const save=photo=>{sites.unshift({id:Date.now(),name,type:$('siteType').value,place:$('sitePlace').value.trim(),photo:photo||''});
+  store.set('insiter_sites',sites);$('siteName').value=$('sitePlace').value='';$('sitePhoto').value='';
+  renderAll();toast('Site save ho gaya ✓');go('crack')};
+ const f=$('sitePhoto').files[0];f?readImg(f,save):save('')}
+function delSite(id){if(!confirm('Site aur uske crack photo delete karein?'))return;
+ sites=sites.filter(s=>s.id!==id);cracks=cracks.filter(c=>c.siteId!==id);
+ store.set('insiter_sites',sites);store.set('insiter_cracks',cracks);renderAll();toast('Delete ho gaya')}
+function renderSites(){$('siteList').innerHTML=sites.length?sites.map(s=>{
+ const n=cracks.filter(c=>c.siteId===s.id).length;return `
+ <div class="item" onclick="openSite(${s.id})">${s.photo?`<img src="${s.photo}">`:'<div class="ic" style="margin:0">🏢</div>'}
+ <div class="grow"><b>${esc(s.name)}</b><div class="mut">${esc(s.type)}${s.place?' · '+esc(s.place):''}</div></div>
+ <span class="pill">${n} crack photo</span><button class="del" onclick="event.stopPropagation();delSite(${s.id})">🗑</button></div>`}).join('')
+ :'<div class="empty">🏢<br>Abhi koi site nahi hai.<br>Upar se pehla site add karo.</div>';
+ const cur=$('crackSite').value;
+ $('crackSite').innerHTML=sites.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')||'<option value="">Pehle site add karo</option>';
+ if(cur&&sites.some(s=>s.id==cur))$('crackSite').value=cur;
+ if(sites.length){$('bannerSite').textContent=sites[0].name;
+  $('bannerHealth').textContent=sites.length+' site · '+cracks.length+' crack photo saved';
+  $('bannerBar').style.width=Math.min(100,20+cracks.length*15)+'%'}
+ if(cracks.length){const c=[...cracks].sort((a,b)=>b.date.localeCompare(a.date))[0];
+  const s=sites.find(x=>x.id===c.siteId);
+  $('latestCheck').textContent=(s?s.name:'Site')+' · '+fmtDate(c.date)+(c.remark?' · '+c.remark:'')}}
+function openSite(id){go('crack');$('crackSite').value=id;renderCracks()}
+
+$('crackDate').value=new Date().toISOString().slice(0,10);
+$('crackPhoto').onchange=e=>{const f=e.target.files[0];if(f)readImg(f,d=>{crackImg=d;$('crackPreview').src=d;$('crackPreview').style.display='block'})};
+function addCrack(){const siteId=+$('crackSite').value;if(!siteId)return toast('Pehle site add karo');
+ if(!crackImg)return toast('Crack photo chuno');
+ cracks.unshift({id:Date.now(),siteId,img:crackImg,date:$('crackDate').value||new Date().toISOString().slice(0,10),remark:$('crackRemark').value.trim()});
+ store.set('insiter_cracks',cracks);crackImg='';$('crackPhoto').value='';$('crackRemark').value='';$('crackPreview').style.display='none';
+ renderAll();toast('Crack photo save ✓')}
+function delCrack(id){cracks=cracks.filter(c=>c.id!==id);store.set('insiter_cracks',cracks);renderAll()}
+function renderCracks(){const siteId=+$('crackSite').value;
+ const list=cracks.filter(c=>!siteId||c.siteId===siteId).sort((a,b)=>b.date.localeCompare(a.date));
+ $('crackList').innerHTML=list.length?list.map(c=>`<div class="card crack" style="margin:0"><img src="${c.img}">
+  <div class="row" style="margin-top:10px"><b class="grow">${fmtDate(c.date)}</b><button class="del" onclick="delCrack(${c.id})">🗑</button></div>
+  ${c.remark?`<p class="mut" style="margin:4px 0">${esc(c.remark)}</p>`:''}</div>`).join('')
+ :'<div class="empty">📷<br>Is site ka koi crack photo nahi hai.</div>'}
+$('crackSite').onchange=renderCracks;
+
+/* Real PDF download with watermark */
+function makePdf(title,subtitle,items,filename){
+ const enc=new TextEncoder(),objs=[],off=[];
+ const add=o=>{objs.push(o);return objs.length};
+ const clean=s=>String(s).replace(/[()\\]/g,'').replace(/[^\x20-\x7E]/g,'');
+ const fontId=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+ const font2Id=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+ const imgIds=items.map(it=>{const bin=atob(it.img.split(',')[1]);const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return add({dict:`<< /Type /XObject /Subtype /Image /Width ${it.w} /Height ${it.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>`,stream:bytes})});
+ const perPage=2,pages=[];
+ for(let p=0;p<Math.max(1,Math.ceil(items.length/perPage));p++){
+  let c=`BT /F1 20 Tf 0.09 0.15 0.31 rg 40 800 Td (${clean(title)}) Tj ET\n`;
+  c+=`BT /F2 11 Tf 0.36 0.44 0.53 rg 40 782 Td (${clean(subtitle)}) Tj ET\n`;
+  items.slice(p*perPage,p*perPage+perPage).forEach((it,i)=>{const y=470-i*320;
+   c+=`BT /F1 12 Tf 0.09 0.15 0.31 rg 40 ${y+285} Td (${clean(it.label)}) Tj ET\n`;
+   const h=Math.min(260,515*it.h/it.w),w=h*it.w/it.h;
+   c+=`q ${w.toFixed(1)} ${h.toFixed(1)} 0 0 40 ${y} cm /Im${p*perPage+i} Do Q\n`});
+  c+='0.09 0.15 0.31 rg 40 30 13 20 re f 1 0.41 0.04 rg 43.5 54 6 6 re f\n';
+  c+='BT /F2 10 Tf 0.55 0.55 0.55 rg 62 36 Td (Generated by InSitEr App) Tj ET\n';
+  const streamId=add({dict:`<< /Length ${c.length} >>`,stream:enc.encode(c)});
+  const xobj=imgIds.map((id,i)=>`/Im${i} ${id} 0 R`).join(' ');
+  pages.push(add(`<< /Type /Page /Parent PAGES /MediaBox [0 0 595 842] /Contents ${streamId} 0 R /Resources << /Font << /F1 ${fontId} 0 R /F2 ${font2Id} 0 R >> /XObject << ${xobj} >> >> >>`))}
+ const pagesId=add(`<< /Type /Pages /Kids [${pages.map(id=>id+' 0 R').join(' ')}] /Count ${pages.length} >>`);
+ const catId=add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
+ const parts=[];let len=0;const push=b=>{parts.push(b);len+=b.length};
+ push(enc.encode('%PDF-1.4\n'));
+ objs.forEach((o,i)=>{off[i]=len;push(enc.encode((i+1)+' 0 obj\n'));
+  if(typeof o==='string')push(enc.encode(o.replace('PAGES',pagesId+' 0 R')+'\n'));
+  else{push(enc.encode(o.dict+'\nstream\n'));push(o.stream);push(enc.encode('\nendstream\n'))}
+  push(enc.encode('endobj\n'))});
+ const xref=len;let x=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`;
+ off.forEach(o=>x+=String(o).padStart(10,'0')+' 00000 n \n');
+ x+=`trailer\n<< /Size ${objs.length+1} /Root ${catId} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+ push(enc.encode(x));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts,{type:'application/pdf'}));
+ a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function imgSize(d){return new Promise(r=>{const im=new Image();im.onload=()=>r({w:im.width,h:im.height});im.src=d})}
+async function makeReport(){const siteId=+$('crackSite').value,site=sites.find(s=>s.id===siteId);
+ const list=cracks.filter(c=>c.siteId===siteId).sort((a,b)=>a.date.localeCompare(b.date));
+ if(!site||!list.length)return toast('Report ke liye crack photo chahiye');
+ const items=[];for(const c of list){const s=await imgSize(c.img);
+  items.push({img:c.img,...s,label:fmtDate(c.date)+(c.remark?'  -  '+c.remark:'')})}
+ makePdf('Crack Photo Report',site.name+'  |  Generated on '+fmtDate(new Date().toISOString().slice(0,10)),items,
+  'InSitEr_'+site.name.replace(/\W+/g,'_')+'_Report.pdf');toast('Report PDF download ho gaya ✓')}
+
+const FEED=[
+ ['Concrete Cube Test','7-day and 28-day results, common mistakes, site checklist','https://insiterapp.blogspot.com/2026/12/concrete-cube-test-7-day-28-day-result.html'],
+ ['Rebound Hammer Test','5 common mistakes while taking readings','https://insiterapp.blogspot.com/2026/12/rebound-hammer-test-common-mistakes.html'],
+ ['UPV Test','Check concrete quality without breaking it','https://insiterapp.blogspot.com/2026/12/upv-test-concrete-quality.html'],
+ ['Reading Cracks','Cracks in walls and columns: when normal, when dangerous','https://insiterapp.blogspot.com/2026/12/crack-in-wall-or-column-normal-or-danger.html'],
+ ['Concrete Curing','Right method and common site mistakes','https://insiterapp.blogspot.com/2026/12/concrete-curing-correct-method.html'],
+ ['InSitEr App Features','Complete site test record in one place','https://insiterapp.blogspot.com/2026/12/insiter-app-features-site-test-recor.html']];
+function renderFeed(){const q=($('feedSearch').value||'').toLowerCase();
+ $('feedList').innerHTML=FEED.filter(f=>(f[0]+f[1]).toLowerCase().includes(q)).map(f=>`
+ <a class="item" href="${f[2]}" target="_blank" rel="noopener"><div class="ic" style="margin:0">📰</div>
+ <div class="grow"><b style="color:var(--navy)">${f[0]}</b><div class="mut">${f[1]}</div><div class="mut">insiterapp.blogspot.com</div></div><span>›</span></a>`).join('')
+ ||'<div class="empty">Koi article nahi mila.</div>'}
+
+const IS=[
+ ['IS 456','Plain and Reinforced Concrete','Minimum M20 grade for RCC; crack width limit 0.3 mm in normal conditions; curing minimum 7 days (OPC), 10 days blended cement.'],
+ ['IS 516','Methods of Tests for Concrete Strength','Cube test (Part 1), UPV and rebound hammer (Part 5 series) test methods.'],
+ ['IS 1893','Earthquake Resistant Design','Seismic zones, design forces and earthquake resistant design of structures.'],
+ ['IS 13920','Ductile Detailing of RC Structures','Ductile detailing rules for beams, columns and joints in seismic areas.'],
+ ['IS 875','Design Loads for Buildings','Dead load, live load, wind load and other design loads (Parts 1 to 5).'],
+ ['IS 15988','Seismic Evaluation and Retrofitting','Evaluation and strengthening of existing buildings for earthquake safety.']];
+function renderIS(){const q=($('isSearch').value||'').toLowerCase();
+ $('isList').innerHTML=IS.map((x,i)=>[x,i]).filter(([x])=>(x[0]+x[1]).toLowerCase().includes(q)).map(([x,i])=>`
+ <div class="item" onclick="showIS(${i})"><span class="pill ${i%2?'o':''}" style="font-size:14px;padding:10px 14px">${x[0]}</span>
+ <div class="grow"><b>${x[1]}</b></div><span>›</span></div>`).join('')||'<div class="empty">Koi code nahi mila.</div>'}
+function showIS(i){const x=IS[i];$('isDetail').innerHTML=`<div class="card"><span class="pill o">${x[0]}</span>
+ <h3>${x[1]}</h3><p>${x[2]}</p>
+ <a class="btn orange" href="https://www.bis.gov.in" target="_blank" rel="noopener">Open Official Link (BIS)</a>
+ <p class="mut">IS code BIS ka copyright document hai — official source se hi lo.</p></div>`;
+ $('isDetail').scrollIntoView({behavior:'smooth'})}
+
+let expr='';
+const KEYS=['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','±','0','.','='];
+$('keys').innerHTML=KEYS.map(k=>`<button class="${k==='='?'eq':['C','⌫','%','÷','×','−','+'].includes(k)?'op':''}" onclick="key('${k}')">${k}</button>`).join('');
+function key(k){if(k==='C')expr='';else if(k==='⌫')expr=expr.slice(0,-1);
+ else if(k==='±')expr=expr.startsWith('-')?expr.slice(1):'-'+expr;
+ else if(k==='='){try{const js=expr.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/%/g,'/100');
+   if(!/^[0-9+\-*/.() ]+$/.test(js)||!js)throw 0;const r=Math.round(eval(js)*1e10)/1e10;
+   if(!isFinite(r))throw 0;
+   calcHist.unshift({e:expr,r});calcHist=calcHist.slice(0,12);store.set('insiter_calc',calcHist);
+   $('calcExpr').textContent=expr+' =';expr=String(r);renderHist()}catch(e){toast('Galat calculation');return}}
+ else expr+=k;
+ $('calcRes').textContent=expr||'0';if(k!=='=')$('calcExpr').textContent=''}
+function renderHist(){$('histList').innerHTML=calcHist.length?calcHist.map(h=>
+ `<div class="item" style="box-shadow:none;border:1px solid var(--line);cursor:default"><span class="grow">${esc(h.e)}</span><b>= ${h.r}</b></div>`).join('')
+ :'<p class="mut">Abhi koi calculation nahi hai.</p>'}
+function toggleHist(){const c=$('histCard');c.style.display=c.style.display==='none'?'block':'none';renderHist()}
+function clearHist(){calcHist=[];store.set('insiter_calc',calcHist);renderHist()}
+
+$('scanPhoto').onchange=e=>{[...e.target.files].forEach(f=>readImg(f,d=>{scanImgs.push(d);renderScanPages()}))};
+function renderScanPages(){$('scanPages').innerHTML=scanImgs.map((d,i)=>`
+ <div class="card" style="margin:0;padding:10px"><img src="${d}" style="width:100%;height:170px;object-fit:cover;border-radius:12px">
+ <div class="row"><b class="grow">Page ${i+1}</b><button class="del" onclick="scanImgs.splice(${i},1);renderScanPages()">🗑</button></div></div>`).join('')}
+async function makeScanPdf(){if(!scanImgs.length)return toast('Pehle scan photo lo');
+ const name=($('scanName').value.trim()||'InSitEr_Scan').replace(/\W+/g,'_');
+ const items=[];for(let i=0;i<scanImgs.length;i++){const s=await imgSize(scanImgs[i]);
+  items.push({img:scanImgs[i],...s,label:'Page '+(i+1)})}
+ makePdf(name.replace(/_/g,' '),'Scanned with InSitEr  |  '+fmtDate(new Date().toISOString().slice(0,10)),items,name+'.pdf');
+ scanHist.unshift({name:name+'.pdf',date:new Date().toISOString().slice(0,10),pages:scanImgs.length});
+ store.set('insiter_scans',scanHist);scanImgs=[];renderScanPages();renderScanHist();toast('PDF save ho gaya ✓')}
+function renderScanHist(){$('scanList').innerHTML=scanHist.length?scanHist.map(s=>`
+ <div class="item" style="box-shadow:none;border:1px solid var(--line);cursor:default"><span style="font-size:24px">📄</span>
+ <div class="grow"><b>${esc(s.name)}</b><div class="mut">${fmtDate(s.date)} · ${s.pages} page</div></div></div>`).join('')
+ :'<p class="mut">Abhi koi PDF nahi hai.</p>'}
+
+function renderAll(){renderSites();renderCracks();renderFeed();renderIS();renderHist();renderScanHist()}
+renderAll();
+</script>
 </body>
 </html>
