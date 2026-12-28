@@ -1771,6 +1771,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
     var confirmDemo by remember { mutableStateOf(false) }
     var confirmImport by remember { mutableStateOf<android.net.Uri?>(null) }
     var legalPage by remember { mutableStateOf<String?>(null) }
+    var showAbout by remember { mutableStateOf(false) }
     var dataSize by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(Unit) {
@@ -1789,6 +1790,15 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
         } catch (e: Exception) {
             "1.0"
         }
+    }
+
+    if (showAbout) {
+        AboutAppScreen(
+            versionName = versionName,
+            onBack = { showAbout = false },
+            onOpenTerms = { showAbout = false; legalPage = "terms" }
+        )
+        return
     }
 
     if (legalPage != null) {
@@ -1920,6 +1930,12 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = { showAbout = true },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)
+        ) { Text("About App") }
+        Spacer(Modifier.height(8.dp))
         Text(
             DISCLAIMER, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1967,6 +1983,108 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
                 TextButton(onClick = { confirmImport = null }) { Text(strings.cancel) }
             }
         )
+    }
+}
+
+
+@Composable
+fun AboutAppScreen(versionName: String, onBack: () -> Unit, onOpenTerms: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState()).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = onBack) { Text("← Settings") }
+        }
+        Spacer(Modifier.height(8.dp))
+        Image(
+            painter = painterResource(R.drawable.insiter_logo),
+            contentDescription = "InSitEr logo",
+            modifier = Modifier.size(84.dp).clip(RoundedCornerShape(18.dp))
+        )
+        Spacer(Modifier.height(12.dp))
+        Text("InSitEr", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(
+            "Site records, made simple",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Version $versionName",
+            color = BrandOrange,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(20.dp))
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            SectionTitle("What is InSitEr?")
+            Text(
+                "InSitEr helps building owners, schools, contractors and engineers " +
+                    "keep site records in one place. Add a site, save crack photos " +
+                    "date-wise, and generate a clean PDF report.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(16.dp))
+            SectionTitle("Features")
+            listOf(
+                "Site records with crack photos, automatic date and optional remark",
+                "PDF report with photo, date and remark",
+                "Feed with learning articles, opened inside the app",
+                "Important IS Codes with key points, formulas and PDF",
+                "Simple calculator with history",
+                "Scanner PDF with saved document history"
+            ).forEach { feature ->
+                Text("•  $feature", modifier = Modifier.padding(vertical = 3.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+            SectionTitle("Your data")
+            Text(
+                "No login is needed. Your sites and photos are saved only on this phone.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(16.dp))
+            SectionTitle("Important note")
+            Text(
+                "InSitEr is for records and learning only. Whether a building is " +
+                    "safe or not, the final decision must be taken by a qualified engineer.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(16.dp))
+            SectionTitle("Contact")
+            Text(
+                "Questions or feedback? Write to us.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    val intent = android.content.Intent(
+                        android.content.Intent.ACTION_SENDTO,
+                        android.net.Uri.parse("mailto:info.insiter@gmail.com")
+                    )
+                    try {
+                        context.startActivity(
+                            android.content.Intent.createChooser(intent, "Contact InSitEr")
+                        )
+                    } catch (_: Exception) {
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)
+            ) { Text("info.insiter@gmail.com") }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { openUrl(context, BLOG_URL) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Blog") }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onOpenTerms,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Terms and Sources") }
+        }
     }
 }
 
@@ -2030,6 +2148,23 @@ private const val TERMS_TEXT =
         "References to IS codes are for learning and identification only. IS codes " +
         "are published by the Bureau of Indian Standards (BIS); always check the " +
         "current edition before use.\n\n" +
+        "Copyright: The InSitEr name, logo, app design and original content in " +
+        "the app, on the website and on the blog are the property of InSitEr. " +
+        "Please do not copy them for commercial use without written permission. " +
+        "Sharing links is welcome.\n\n" +
+        "Blog articles are original learning content written for InSitEr. Where " +
+        "an image from another source is used, the source, author and licence " +
+        "credit are given in that article, and that image remains the property " +
+        "of its owner under its licence.\n\n" +
+        "Indian Standards are published by BIS and their copyright belongs to " +
+        "BIS. InSitEr does not own, host or sell IS code PDFs. Key points and " +
+        "formulas shown in the app are short learning summaries in our own " +
+        "words, not a copy of the standard.\n\n" +
+        "Photos and records you add are yours. They are saved only on your " +
+        "phone and are not sent to us. Reports you generate are your own " +
+        "records, not certificates issued by any authority.\n\n" +
+        "If you believe any content here affects your copyright, write to us " +
+        "and we will review it promptly.\n\n" +
         "The app is provided as it is. Features and these Terms may change in future " +
         "versions; the updated version will be posted on the blog.\n\n" +
         "Contact: info.insiter@gmail.com"

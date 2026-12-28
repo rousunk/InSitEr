@@ -38,6 +38,18 @@ The app and blog are provided as they are. Features may be added, changed or rem
 
 To the extent permitted by law, we are not liable for any loss or damage arising from reliance on app summaries, reports or blog articles without independent verification by a qualified engineer, or from loss of records stored on your device.
 
+## Copyright
+
+The InSitEr name, logo, app design and original content in the app, on the website and on this blog are the property of InSitEr. Please do not copy them for commercial use without written permission. Sharing links is welcome.
+
+Blog articles are original learning content written for InSitEr. Where an image from another source is used, the source, author and licence credit are given in that article, and that image remains the property of its owner under its licence.
+
+Indian Standards are published by the Bureau of Indian Standards (BIS) and their copyright belongs to BIS. InSitEr does not own, host or sell IS code PDFs. Key points and formulas shown in the app are short learning summaries in our own words, not a copy of the standard. Always verify the current edition with BIS before use.
+
+Photos and records you add in the app are yours. They are saved only on your device and are not sent to us. Reports you generate are your own records, not certificates issued by any authority.
+
+If you believe any content here affects your copyright, write to us at info.insiter@gmail.com and we will review it promptly.
+
 ## Contact
 
 For any question about these Terms, write to us at info.insiter@gmail.com.
