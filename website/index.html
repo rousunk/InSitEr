@@ -42,7 +42,7 @@ a{color:var(--blue);text-decoration:none}
 .btn.orange{background:var(--orange)}.btn.navy{background:var(--navy)}.btn.white{background:#fff;color:var(--orange)}.btn.ghost{background:#fff;color:var(--navy);border:1.5px solid var(--line)}
 .btn:active{transform:scale(.98)}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}@media(min-width:720px){.tiles{grid-template-columns:repeat(4,1fr)}}
-.tile{background:#fff;border-radius:20px;padding:20px;cursor:pointer;box-shadow:0 4px 16px rgba(0,39,78,.07);transition:.15s;height:184px;box-sizing:border-box;display:flex;flex-direction:column}
+.tile{background:#fff;border-radius:20px;padding:20px;cursor:pointer;box-shadow:0 4px 16px rgba(0,39,78,.07);transition:.15s;min-height:184px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}
 .tile:hover{transform:translateY(-3px)}
 .ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px;background:#E3F0FB;margin-bottom:12px;flex:none}
 .ic.o{background:#FFE7D6}.tile h3{margin:0 0 4px;font-size:17px}.tile p{margin:0;color:var(--mut);font-size:13px}
@@ -80,6 +80,9 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 .keys button.op{color:var(--orange);background:#FFF2E8}.keys button.eq{background:var(--orange);color:#fff}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(12px);background:rgba(30,30,30,.68);color:#fff;padding:9px 16px;border-radius:99px;font-size:13.5px;font-weight:500;letter-spacing:.1px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:80;max-width:88vw;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.14);backdrop-filter:blur(6px)}
 .toast.show{opacity:1;transform:translateX(-50%)}
+.refreshbar{position:fixed;top:0;left:0;height:3px;width:0;background:var(--orange);z-index:90;opacity:0}
+.refreshbar.on{opacity:1;animation:refreshslide .8s ease}
+@keyframes refreshslide{0%{width:0}60%{width:75%}100%{width:100%;opacity:0}}
 .reader{background:#fff;border-radius:20px;padding:22px;box-shadow:0 4px 16px rgba(0,39,78,.07);line-height:1.65}
 .reader img{display:block;width:100%;max-width:100%;height:auto;border-radius:14px;background:#eaf2fa}
 .reader .separator{margin:0!important}.reader .separator a{display:block;margin:0!important}
@@ -169,7 +172,7 @@ window.addEventListener('unhandledrejection',function(e){
       <div class="bar"><i id="bannerBar" style="width:15%"></i></div>
       <div class="row" style="position:relative;z-index:1">
         <button class="btn white" onclick="openSiteForm()">+ Add Site</button>
-        <button class="btn navy" onclick="go('crack')">Site Photo Check</button>
+        <button class="btn navy" onclick="openCrackFlow()">Site Photo Check</button>
       </div>
     </div></div>
     <div class="slide"><div class="banner">
@@ -201,7 +204,7 @@ window.addEventListener('unhandledrejection',function(e){
   </div>
   <div class="tiles">
     <div class="tile" onclick="go('sites')"><div class="ic">🏢</div><h3>Recent Sites</h3><p>All your sites</p></div>
-    <div class="tile" onclick="go('crack')"><div class="ic o">📷</div><h3>Add Crack Photo</h3><p>Date-wise photos</p></div>
+    <div class="tile" onclick="openCrackFlow()"><div class="ic o">📷</div><h3>Add Crack Photo</h3><p>Date-wise photos</p></div>
     <div class="tile" onclick="go('calc')"><div class="ic">🧮</div><h3>Calculator</h3><p>Simple, with history</p></div>
     <div class="tile" onclick="go('scan')"><div class="ic o">📄</div><h3>Scanner PDF</h3><p>Scan documents</p></div>
   </div>
@@ -256,7 +259,7 @@ window.addEventListener('unhandledrejection',function(e){
     <label>Site</label><select id="crackSite"></select>
     <label>Crack photo *</label><p style="margin:6px 0"><button class="btn ghost" onclick="choosePhoto('crackPhoto')">📷 Add Crack Photo</button></p><input type="file" id="crackPhoto" accept="image/*" style="display:none">
     <img id="crackPreview" style="display:none;width:100%;max-height:300px;object-fit:cover;border-radius:16px;margin-top:12px" alt="Crack preview">
-    <div class="grid2">
+    <div class="grid2" id="crackRemarkWrap" style="display:none">
       <div><label>Date (auto)</label><input type="date" id="crackDate"></div>
       <div><label>Remark</label><input id="crackRemark" placeholder="Wall crack, Block A"></div>
     </div>
@@ -291,7 +294,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 <section class="view" id="v-scan">
   <div class="row"><div class="grow"><p class="sub" style="margin:0">Take a photo, create a PDF and save it here.</p></div>
-  <button class="btn ghost" onclick="$('scanHist').scrollIntoView({behavior:'smooth'})">View All PDF</button></div>
+  <button class="btn ghost" onclick="toggleScanList(true)">View All PDF</button></div>
   <div class="card" style="text-align:center">
     <div style="font-size:54px">📷</div><p class="sub">Point camera at document</p>
     <input type="file" id="scanPhoto" accept="image/*" capture="environment" multiple style="display:none">
@@ -300,7 +303,18 @@ window.addEventListener('unhandledrejection',function(e){
     <label style="text-align:left">PDF name</label><input id="scanName" placeholder="Site_Report">
     <p><button class="btn navy" onclick="makeScanPdf()">Save PDF</button></p>
   </div>
-  <div class="card" id="scanHist"><h3 style="margin-top:0">Recent PDFs</h3><div id="scanList"></div><p class="mut">Local storage</p></div>
+  <div class="card">
+    <h3 style="margin-top:0">PDF Tools</h3>
+    <input type="file" id="imgPdfInput" accept="image/*" multiple style="display:none">
+    <input type="file" id="compressPdfInput" accept="application/pdf" style="display:none">
+    <p class="row" style="margin:0">
+      <button class="btn ghost grow" onclick="$('imgPdfInput').click()">Image to PDF</button>
+      <button class="btn ghost grow" onclick="$('compressPdfInput').click()">Compress PDF</button>
+    </p>
+    <p class="mut" id="pdfToolStatus" style="margin:10px 0 0"></p>
+  </div>
+  <p><button class="btn orange" style="width:100%" onclick="toggleScanList()">PDF List</button></p>
+  <div class="card" id="scanHist" style="display:none"><h3 style="margin-top:0">PDF List</h3><div id="scanList"></div><p class="mut">Local storage</p></div>
 </section>
 
 <section class="view" id="v-article">
@@ -424,6 +438,7 @@ window.addEventListener('unhandledrejection',function(e){
   <button data-v="feed" onclick="navClick('feed')"><span>📰</span>Feed</button>
   <button data-v="is" onclick="navClick('is')"><span>§</span>IS Codes</button>
 </nav>
+<div class="refreshbar" id="refreshBar"></div>
 <div class="toast" id="toast"></div>
 <div class="formmodal" id="sitePhotoModal" onclick="if(event.target===this)closeSitePhoto()"><div class="card">
     <div class="row"><button class="btn ghost" onclick="closeSitePhoto()">← Back</button><h3 class="grow" style="margin:0">Site Photo Update</h3></div>
@@ -451,6 +466,12 @@ window.addEventListener('unhandledrejection',function(e){
   <button class="btn danger" id="confirmYes">Yes, delete</button></div></div>
 </div>
 <div class="modal" id="imgModal" onclick="this.classList.remove('on')"><img id="imgModalImg" alt="Site image preview"></div>
+<div class="formmodal" id="pdfModal" onclick="if(event.target===this)closePdfModal()"><div class="card" style="width:min(860px,100%)">
+  <div class="row"><h3 class="grow" style="margin:0" id="pdfModalTitle">PDF</h3>
+  <a class="btn ghost" id="pdfModalDownload" download>Download</a>
+  <button class="btn ghost" onclick="closePdfModal()">✕</button></div>
+  <iframe id="pdfModalFrame" title="PDF" style="width:100%;height:72vh;border:1.5px solid var(--line);border-radius:16px;margin-top:12px;background:#fff"></iframe>
+</div></div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -521,7 +542,7 @@ Object.assign(HI,{'Complete English':'पूरी अंग्रेज़ी',
 Object.assign(HI,{'Report PDFs':'रिपोर्ट PDF','Generated reports':'बनाई गई रिपोर्ट','No report PDF yet.':'अभी कोई रिपोर्ट PDF नहीं है।','Download':'डाउनलोड','Clear All':'सभी साफ़ करें','Plan / Photos':'योजना / फ़ोटो','Add Plan':'योजना जोड़ें','+ Add Plan / Photo':'+ योजना / फ़ोटो जोड़ें','Add Plan / Photo':'योजना / फ़ोटो जोड़ें','Plan photo':'योजना फ़ोटो','Plan text':'योजना का विवरण','Write about this plan / photo':'इस योजना / फ़ोटो के बारे में लिखें','Save Plan':'योजना सेव करें','No plan / photo yet.':'अभी कोई योजना / फ़ोटो नहीं है।','Choose a plan photo':'योजना फ़ोटो चुनें','Plan saved':'योजना सेव हो गई','Camera':'कैमरा','Gallery':'गैलरी','Save Photo':'फ़ोटो सेव करें','Site photo saved':'साइट फ़ोटो सेव हो गई','Choose a site photo':'साइट फ़ोटो चुनें','Add Location':'स्थान जोड़ें','Use my location':'मेरा स्थान उपयोग करें','Report PDF':'रिपोर्ट PDF','Plan / Photo':'योजना / फ़ोटो'});
 Object.assign(HI,{'Learn and IS Codes':'सीखें और IS कोड','Feed articles and important IS codes, open inside the app':'फ़ीड लेख और ज़रूरी IS कोड, ऐप के अंदर खोलें','Open Feed':'फ़ीड खोलें','Tools for site work':'साइट काम के टूल','Calculator and Scanner PDF in one tap':'कैलकुलेटर और स्कैनर PDF एक टैप में','Tap a site to open its dashboard.':'डैशबोर्ड खोलने के लिए साइट पर टैप करें।','＋ Add New Site':'＋ नई साइट जोड़ें','Add New Site':'नई साइट जोड़ें','Site Dashboard':'साइट डैशबोर्ड','Crack photos':'क्रैक फ़ोटो','Reports':'रिपोर्ट','Notes':'नोट्स','This is a record status only, not a safety certificate. Final decision by qualified engineer.':'यह केवल रिकॉर्ड स्थिति है, सुरक्षा प्रमाणपत्र नहीं। अंतिम निर्णय योग्य इंजीनियर लेगा।','Crack History':'क्रैक हिस्ट्री','Date-wise crack photos':'तारीख़ के हिसाब से क्रैक फ़ोटो','Site Photo / Update':'साइट फ़ोटो / अपडेट','Location':'स्थान','Edit Site':'साइट बदलें','Save Changes':'बदलाव सेव करें','No crack photo yet':'अभी कोई क्रैक फ़ोटो नहीं','Record started':'रिकॉर्ड शुरू हो गया','crack photos saved':'क्रैक फ़ोटो सेव हैं','Open in Google Maps':'Google Maps में खोलें','No sites added yet.':'अभी कोई साइट नहीं जोड़ी गई।','Create your first site to start recording crack photos and reports.':'क्रैक फ़ोटो और रिपोर्ट शुरू करने के लिए अपनी पहली साइट बनाएँ।'});
 Object.assign(HI,{'Notes & Tasks':'नोट्स और काम','Notes and tasks':'नोट्स और काम','Write an important note or plan for this site':'इस साइट के लिए ज़रूरी नोट या योजना लिखें','Add Note':'नोट जोड़ें','No notes yet.':'अभी कोई नोट नहीं।','Site Images':'साइट छवियाँ','Add site image':'साइट छवि जोड़ें','Crop':'क्रॉप','Square':'वर्ग','Original':'मूल','Zoom':'ज़ूम','Save Image':'छवि सेव करें','No site image yet.':'अभी कोई साइट छवि नहीं।','Image saved':'छवि सेव हो गई','Note saved':'नोट सेव हो गया','Edit note':'नोट बदलें'});
-Object.assign(HI,{'Dashboard':'डैशबोर्ड','Article':'लेख','Recycle Bin':'रीसायकल बिन','Pin':'पिन करें','Unpin':'पिन हटाएँ','Hide':'छिपाएँ','Unhide':'वापस दिखाएँ','Hidden':'छिपाए गए','Hide hidden':'छिपाए गए बंद करें','Pinned':'पिन किए गए','Recent':'हाल के','Pehle ek article unpin karo (max 3 pin)':'पहले एक लेख अनपिन करो (अधिकतम 3 पिन)','Delete':'हटाएँ','Add location from Edit Site':'Edit Site से स्थान जोड़ें','Latest Blog':'ताज़ा ब्लॉग',"Today's articles":'आज के लेख','Recent articles':'हाल के लेख','View All':'सभी देखें','Article pinned':'लेख पिन किया गया','Article unpinned':'लेख का पिन हटाया गया','Article hidden':'लेख छिपाया गया','Article unhidden':'लेख वापस दिखाया गया','Moved to Recycle Bin':'रीसायकल बिन में भेजा गया','Restored':'वापस लाया गया','Permanently deleted':'हमेशा के लिए हटाया गया'});
+Object.assign(HI,{'Dashboard':'डैशबोर्ड','Article':'लेख','Recycle Bin':'रीसायकल बिन','Pin':'पिन करें','Unpin':'पिन हटाएँ','Hide':'छिपाएँ','Unhide':'वापस दिखाएँ','Hidden':'छिपाए गए','Hide hidden':'छिपाए गए बंद करें','Pinned':'पिन किए गए','Recent':'हाल के','Unpin one article first (max 3 pins)':'पहले एक लेख अनपिन करो (अधिकतम 3 पिन)','Delete':'हटाएँ','Add location from Edit Site':'Edit Site से स्थान जोड़ें','Latest Blog':'ताज़ा ब्लॉग',"Today's articles":'आज के लेख','Recent articles':'हाल के लेख','View All':'सभी देखें','Article pinned':'लेख पिन किया गया','Article unpinned':'लेख का पिन हटाया गया','Article hidden':'लेख छिपाया गया','Article unhidden':'लेख वापस दिखाया गया','Moved to Recycle Bin':'रीसायकल बिन में भेजा गया','Restored':'वापस लाया गया','Permanently deleted':'हमेशा के लिए हटाया गया'});
 /* Hinglish = same Hindi meaning, written in English (Roman) letters.
    Generated from the Hindi text above, so meaning never changes. */
 const HG_WORDS={'साइट':'site','साइटें':'sites','साइटों':'sites','रिकॉर्ड':'record','फ़ोटो':'photo','क्रैक':'crack','रिपोर्ट':'report','कैलकुलेटर':'calculator','स्कैनर':'scanner','हिस्ट्री':'history','फ़ीड':'feed','कोड':'code','ऐप':'app','सेटिंग्स':'settings','ब्लॉग':'blog','होम':'home','डेटा':'data','डिवाइस':'device','लोकल':'local','स्टोरेज':'storage','ऑनलाइन':'online','इंटरनेट':'internet','कनेक्शन':'connection','चेक':'check','फ़ॉर्म':'form','टाइप':'type','पेज':'page','लिंक':'link','ईमेल':'email','कॉपीराइट':'copyright','लाइसेंस':'licence','डिज़ाइन':'design','इंजीनियर':'engineer','इंजीनियरों':'engineers','कंक्रीट':'concrete','क्यूब':'cube','टेस्ट':'test','परिणाम':'result','ग्रेड':'grade','कवर':'cover','क्योरिंग':'curing','सीमेंट':'cement','स्टील':'steel','सरिया':'sariya','कॉलम':'column','बीम':'beam','दीवार':'wall','भवन':'building','भवनों':'buildings','विद्यालयों':'schools','ठेकेदारों':'contractors','मालिकों':'owners','टंकी':'tank','पानी':'water','भार':'load','पवन':'wind','भूकंप':'earthquake','क्षेत्र':'area','शहर':'city','नाम':'name','तारीख़':'date','टिप्पणी':'remark','महत्वपूर्ण':'important','बिंदु':'points','फ़ॉर्मूले':'formulas','फ़ॉर्मूला':'formula','सुरक्षा':'safety','नियम':'terms','शर्तें':'conditions','गोपनीयता':'privacy','नीति':'policy','जानकारी':'about','संपर्क':'contact','भाषा':'language','अंग्रेज़ी':'English','हिन्दी':'Hindi','पूरी':'complete','अक्षरों':'text','में':'mein','है':'hai','हैं':'hain','नहीं':'nahin','करें':'karen','करना':'karna','जोड़ें':'joden','देखें':'dekhen','खोलें':'kholen','चुनें':'chunen','लिखें':'likhen','जाँचें':'janchen','बनाएँ':'banayen','सेव':'save','होगा':'hoga','होगी':'hogi','चाहिए':'chahiye','के':'ke','की':'ki','का':'ka','को':'ko','से':'se','पर':'par','और':'aur','या':'ya','भी':'bhi','ही':'hi','यह':'yeh','वह':'woh','इस':'is','उस':'us','अपनी':'apni','अपना':'apna','अपने':'apne','आपकी':'aapki','आपका':'aapka','आपके':'aapke','आप':'aap','सभी':'sabhi','कोई':'koi','कुछ':'kuch','अभी':'abhi','पहले':'pehle','बाद':'baad','ऊपर':'upar','नीचे':'neeche','यहाँ':'yahan','वहाँ':'wahan','कैसे':'kaise','कब':'kab','क्यों':'kyon','क्या':'kya','सही':'sahi','अच्छा':'achha','सरल':'simple','आसान':'aasaan','तरीके':'tareeke','हिसाब':'hisaab','साथ':'saath','बिना':'bina','लिए':'liye','द्वारा':'dwara','अनुसार':'anusar','स्थिति':'condition','सामान्य':'normal','विशेष':'special','मुख्य':'main','नया':'naya','पुराना':'purana','पुराने':'purane','छोटा':'chhota','बड़ा':'bada','कम':'kam','ज़्यादा':'zyada','अधिक':'adhik','न्यूनतम':'minimum','अधिकतम':'maximum','दिन':'din','दिनों':'dinon','समय':'samay','काम':'kaam','तरह':'tarah','प्रकार':'type','विवरण':'detail','सूची':'list','विषय':'topic','लेख':'article','लेखों':'articles','छवि':'image','छवियाँ':'images','स्रोत':'source','मूल':'original','सामग्री':'content','शैक्षणिक':'learning','सीखने':'seekhne','ट्रेंडिंग':'trending','गाइड':'guide','व्यावहारिक':'practical','क्षेत्रों':'areas','ग़लतियाँ':'mistakes','आम':'common','रीडिंग':'reading','गुणवत्ता':'quality','तोड़':'tod','बिना':'bina','मेरी':'meri','मेरे':'mere','जोड़ी':'jodi','गई':'gayi','गया':'gaya','लर्निंग':'learning','डिफ़ॉल्ट':'default','जुड़े':'jude','होता':'hota','होती':'hoti','होते':'hote','इसी':'isi','उसी':'usi','विषय':'topics','तुम्हारी':'tumhari','हमारी':'hamari','उनकी':'unki','इनकी':'inki','जिसकी':'jiski','किसी':'kisi','कभी':'kabhi','साथी':'saathi'};
@@ -601,15 +622,17 @@ function showView(v){currentView=v;closeMenus();updateHeader(v);
  document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.v===navV));
  saveRoute(v)}
 function go(v){if(v!==currentView){viewStack.push(currentView);if(viewStack.length>30)viewStack.shift()}
- showView(v);window.scrollTo({top:0,behavior:'smooth'})}
+ showView(v);window.scrollTo({top:0,behavior:'smooth'});
+ if(v==='scan'&&isPhone()&&!scanImgs.length)setTimeout(()=>choosePhoto('scanPhoto'),120)}
 function goBack(){const prev=viewStack.pop()||'home';showView(prev);
  window.scrollTo({top:0,behavior:'smooth'})}
 function navClick(v){
+ const same=v===currentView;
  viewStack=[];currentView=v;showView(v);
  renderAll();
- if(v==='feed'||v==='home')refreshFeed();
+ if(same){const bar=$('refreshBar');bar.classList.remove('on');void bar.offsetWidth;bar.classList.add('on');
+  if(v==='feed'||v==='home')refreshFeed()}
  window.scrollTo({top:0,behavior:'smooth'});
- toast('Refreshed');
 }
 function restoreRoute(){
  let h=location.hash||'';
@@ -726,7 +749,8 @@ function renderSites(){$('siteList').innerHTML=sites.length?sites.map(s=>{
   $('bannerBar').style.width=Math.min(100,20+cracks.length*15)+'%'}
  }
 function openSite(id){currentSiteId=id;routeSiteId=id;renderDashboard();go('dashboard')}
-function siteCrack(id){currentSiteId=id;routeSiteId=id;go('crack');$('crackSite').value=id;renderCracks()}
+function siteCrack(id){currentSiteId=id;routeSiteId=id;go('crack');$('crackSite').value=id;renderCracks();setTimeout(()=>choosePhoto('crackPhoto'),80)}
+function openCrackFlow(){go('crack');renderCracks();setTimeout(()=>choosePhoto('crackPhoto'),80)}
 function renderNotes(siteId){const list=siteNotes.filter(n=>n.siteId===siteId).sort((a,b)=>b.date.localeCompare(a.date));
  return list.length?list.map(n=>`<div class="note"><input type="checkbox" ${n.done?'checked':''} onchange="toggleNote(${n.id},this.checked)">
  <div class="grow"><div class="${n.done?'done':''}">${esc(n.text)}</div><div class="mut">${fmtDate(n.date)}</div></div>
@@ -900,12 +924,12 @@ function renderDashboard(){const s=sites.find(x=>x.id===currentSiteId);const box
 </div>`}
 
 $('crackDate').value=new Date().toISOString().slice(0,10);
-$('crackPhoto').onchange=e=>{const f=e.target.files[0];if(f)readImg(f,d=>{crackImg=d;$('crackPreview').src=d;$('crackPreview').style.display='block';setTimeout(()=>$('crackRemark').focus(),150)})};
+$('crackPhoto').onchange=e=>{const f=e.target.files[0];if(f)readImg(f,d=>{crackImg=d;$('crackPreview').src=d;$('crackPreview').style.display='block';$('crackRemarkWrap').style.display='grid';setTimeout(()=>$('crackRemark').focus(),150)})};
 function addCrack(){const siteId=+$('crackSite').value;if(!siteId)return toast('Add a site first');
  if(!crackImg)return toast('Choose a crack photo');
  cracks.unshift({id:Date.now(),siteId,img:crackImg,date:$('crackDate').value||new Date().toISOString().slice(0,10),remark:$('crackRemark').value.trim()});
  store.set('insiter_cracks',cracks);crackImg='';$('crackPhoto').value='';$('crackRemark').value='';$('crackPreview').style.display='none';
- renderAll();toast('Crack photo saved')}
+ $('crackRemarkWrap').style.display='none';renderAll();toast('Crack photo saved')}
 function delCrack(id){const c=cracks.find(x=>x.id===id);if(!c)return;
  const s=sites.find(x=>x.id===c.siteId);
  askDelete((s?s.name+' · ':'')+fmtDate(c.date),()=>{toBin('crack',(s?s.name+' · ':'')+fmtDate(c.date),c);
@@ -919,7 +943,7 @@ function renderCracks(){const siteId=+$('crackSite').value;
 $('crackSite').onchange=renderCracks;
 
 /* Real PDF download with watermark */
-function makePdf(title,subtitle,items,filename){
+function makePdf(title,subtitle,items,filename,silent){
  const enc=new TextEncoder(),objs=[],off=[];
  const add=o=>{objs.push(o);return objs.length};
  const clean=s=>String(s).replace(/[()\\]/g,'').replace(/[^\x20-\x7E]/g,'');
@@ -954,8 +978,8 @@ function makePdf(title,subtitle,items,filename){
  x+=`trailer\n<< /Size ${objs.length+1} /Root ${catId} 0 R >>\nstartxref\n${xref}\n%%EOF`;
  push(enc.encode(x));
  const blob=new Blob(parts,{type:'application/pdf'});
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);
- a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ if(!silent){const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+ a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
  return new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=()=>r('');fr.readAsDataURL(blob)})}
 function imgSize(d){return new Promise(r=>{const im=new Image();im.onload=()=>r({w:im.width,h:im.height});im.src=d})}
 async function makeReport(){const siteId=+$('crackSite').value,site=sites.find(s=>s.id===siteId);
@@ -1003,7 +1027,7 @@ function toggleHidePost(enc){const url=decodeURIComponent(enc),i=hiddenPosts.fin
  store.set('insiter_hidden_posts',hiddenPosts);renderFeed();toast(i>=0?'Article unhidden':'Article hidden')}
 function togglePin(enc){const url=decodeURIComponent(enc);const i=pinned.findIndex(x=>x.url===url);
  if(i>=0){pinned.splice(i,1)}else{
-  if(pinned.length>=3)return toast(tr('Pehle ek article unpin karo (max 3 pin)'));
+  if(pinned.length>=3)return toast('Unpin one article first (max 3 pins)');
   const f=feedItems.find(x=>x.url===url);if(!f)return;pinned.unshift(f)}
  store.set('insiter_pins',pinned);renderFeed();toast(i>=0?'Article unpinned':'Article pinned')}
 function openFeedUrl(enc){const url=decodeURIComponent(enc);
@@ -1030,7 +1054,7 @@ function renderFeed(){const q=($('feedSearch').value||'').toLowerCase();
  $('feedList').innerHTML=(pinList.length?'<h3 style="margin:10px 0 4px">📌 '+tr('Pinned')+'</h3>'+pinList.map(feedCard).join('')+'<h3 style="margin:16px 0 4px">'+tr('Recent')+'</h3>':'')
   +(list.length?list.map(feedCard).join(''):'<div class="empty">'+tr(feedBusy?'Loading article…':'No article found.')+'</div>')
   +(hidList.length?'<p style="text-align:center"><button class="btn ghost" onclick="showHidden=!showHidden;renderFeed()">'+(showHidden?tr('Hide hidden'):tr('Hidden')+' ('+hidList.length+')')+'</button></p>'+(showHidden?'<h3 style="margin:10px 0 4px">'+tr('Hidden')+'</h3>'+hidList.map(feedCard).join(''):''):'');
- $('feedLoading').textContent=feedBusy?'Loading…':(feedDone&&feedItems.length?feedItems.length+' articles':'');renderHomeBlog()}
+ $('feedLoading').textContent=(feedBusy&&!feedItems.length)?'Loading…':(feedDone&&feedItems.length?feedItems.length+' articles':'');renderHomeBlog()}
 function refreshFeed(){if(feedBusy)return;feedBusy=true;
  fetch('/api/feed?start=1').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
   feedBusy=false;const entries=(d.feed&&d.feed.entry)||[];const fresh=[];
@@ -1040,7 +1064,7 @@ function refreshFeed(){if(feedBusy)return;feedBusy=true;
    const text=html.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
    fresh.push({title:e.title.$t,sub:text.slice(0,110),url:link.href,img:feedThumb(e),html,date:(e.published&&e.published.$t)||''})});
   const seen=new Set(feedItems.map(f=>f.url));
-  feedItems=[...fresh.filter(f=>!seen.has(f.url)),...feedItems];
+  feedItems=[...fresh,...feedItems.filter(f=>!fresh.some(x=>x.url===f.url))];
   try{store.set('insiter_feed_items',{at:Date.now(),items:feedItems,start:feedStart,total:feedTotal,done:feedDone})}catch(err){}
   renderFeed()}).catch(()=>{feedBusy=false;renderFeed()})}
 function loadFeedPage(){if(feedBusy||feedDone)return;feedBusy=true;renderFeed();
@@ -1076,7 +1100,8 @@ function openArticle(i){const f=feedItems[i];if(!f)return;routeArticleUrl=f.url;
   +'<div class="src">'+tr('Source: InSitEr blog')+' — insiterapp.blogspot.com · <a href="'+f.url+'" target="_blank" rel="noopener">'+tr('Original article')+'</a></div>';fixArticleImages();return}
  $('articleBody').innerHTML='<h2>'+esc(f.title)+'</h2><p>'+tr('The article could not be loaded. Check your internet connection.')+'</p><p><a class="btn orange" href="'+f.url+'" target="_blank" rel="noopener">'+tr('Open on the blog')+'</a></p>'}
 (function initFeed(){const c=store.get('insiter_feed_items',null);
- if(c&&c.items&&c.items.length&&c.items.every(x=>x.date)&&Date.now()-c.at<36e5){feedItems=c.items.filter(f=>!isPolicyPost(f));feedStart=c.start||feedItems.length+1;feedTotal=c.total;feedDone=!!c.done;renderFeed()}
+ if(c&&c.items&&c.items.length){feedItems=c.items.filter(f=>!isPolicyPost(f));feedStart=c.start||feedItems.length+1;feedTotal=c.total;feedDone=!!c.done;
+  renderFeed();refreshFeed()}
  else loadFeedPage();
  const io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&$('v-feed').classList.contains('on'))loadFeedPage()},{rootMargin:'300px'});
  const sen=$('feedSentinel');if(sen)io.observe(sen)})();
@@ -1185,7 +1210,15 @@ function clearHist(){if(!calcHist.length)return;askDelete(tr('Calculation histor
 $('scanPhoto').onchange=e=>{[...e.target.files].forEach(f=>readImg(f,d=>{scanImgs.push(d);renderScanPages()}))};
 function renderScanPages(){$('scanPages').innerHTML=scanImgs.map((d,i)=>`
  <div class="card" style="margin:0;padding:10px"><img src="${d}" style="width:100%;height:170px;object-fit:cover;border-radius:12px">
- <div class="row"><b class="grow">${tr('Page')} ${i+1}</b><button class="del" onclick="delScanPage(${i})">🗑</button></div></div>`).join('')}
+ <div class="row"><b class="grow">${tr('Page')} ${i+1}</b>
+ <button class="btn ghost" style="padding:7px 10px" onclick="rotateScanPage(${i})">Rotate</button>
+ <button class="btn ghost" style="padding:7px 10px" onclick="cropScanPage(${i})">Crop 4:3</button>
+ <button class="del" onclick="delScanPage(${i})">🗑</button></div></div>`).join('')}
+function rotateScanPage(i){const im=new Image();im.onload=()=>{const c=document.createElement('canvas');
+ c.width=im.height;c.height=im.width;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);
+ x.rotate(Math.PI/2);x.drawImage(im,-im.width/2,-im.height/2);
+ scanImgs[i]=c.toDataURL('image/jpeg',.8);renderScanPages()};im.src=scanImgs[i]}
+function cropScanPage(i){cropDataUrl(scanImgs[i],'43',1,1100,.8,d=>{scanImgs[i]=d;renderScanPages()})}
 function delScanPage(i){askDelete(tr('Scan page')+' '+(i+1),()=>{scanImgs.splice(i,1);renderScanPages()},true)}
 function delScan(i){const sc=scanHist[i];if(!sc)return;
  askDelete(sc.name,()=>{toBin('scan',sc.name,sc);scanHist.splice(i,1);
@@ -1194,14 +1227,76 @@ async function makeScanPdf(){if(!scanImgs.length)return toast('Take a scan photo
  const name=($('scanName').value.trim()||'InSitEr_Scan').replace(/\W+/g,'_');
  const items=[];for(let i=0;i<scanImgs.length;i++){const s=await imgSize(scanImgs[i]);
   items.push({img:scanImgs[i],...s,label:'Page '+(i+1)})}
- makePdf(name.replace(/_/g,' '),'Scanned with InSitEr  |  '+fmtDate(new Date().toISOString().slice(0,10)),items,name+'.pdf');
- scanHist.unshift({name:name+'.pdf',date:new Date().toISOString().slice(0,10),pages:scanImgs.length});
- store.set('insiter_scans',scanHist);scanImgs=[];renderScanPages();renderScanHist();toast('PDF saved')}
+ const data=await makePdf(name.replace(/_/g,' '),'Scanned with InSitEr  |  '+fmtDate(new Date().toISOString().slice(0,10)),items,name+'.pdf');
+ scanHist.unshift({id:Date.now(),name:name+'.pdf',date:new Date().toISOString().slice(0,10),pages:scanImgs.length,data});
+ store.set('insiter_scans',scanHist);scanImgs=[];$('scanName').value='';renderScanPages();renderScanHist();
+ $('scanHist').style.display='block';toast('PDF saved')}
+function toggleScanList(show){const el=$('scanHist');const on=show===true?true:el.style.display==='none';
+ el.style.display=on?'block':'none';if(on)el.scrollIntoView({behavior:'smooth'})}
+function openScanPdf(i){const sc=scanHist[i];if(!sc||!sc.data)return toast('PDF data not saved on this device');
+ $('pdfModalTitle').textContent=sc.name;$('pdfModalFrame').src=sc.data;
+ const dl=$('pdfModalDownload');dl.href=sc.data;dl.download=sc.name;
+ document.body.appendChild($('pdfModal'));$('pdfModal').classList.add('on')}
+function closePdfModal(){$('pdfModal').classList.remove('on');$('pdfModalFrame').src=''}
+function editScan(i){const sc=scanHist[i];if(!sc)return;
+ const name=prompt(tr('Edit PDF name'),sc.name.replace(/\.pdf$/i,''));
+ if(name&&name.trim()){sc.name=name.trim().replace(/[^A-Za-z0-9 _-]/g,'')+'.pdf';
+  store.set('insiter_scans',scanHist);renderScanHist();toast('Saved')}}
 function renderScanHist(){$('scanList').innerHTML=scanHist.length?scanHist.map((s,i)=>`
  <div class="item" style="box-shadow:none;border:1px solid var(--line);cursor:default"><span style="font-size:24px">📄</span>
- <div class="grow"><b>${esc(s.name)}</b><div class="mut">${fmtDate(s.date)} · ${s.pages} ${tr('pages')}</div></div>
- <button class="del" onclick="delScan(${i})">🗑</button></div>`).join('')
+ <div class="grow"><b>${esc(s.name)}</b><div class="mut">${fmtDate(s.date)} · ${s.pages||1} ${tr('pages')}${s.data?' · '+Math.round(s.data.length*0.75/1024)+' KB':''}</div></div>
+ <button class="btn orange" onclick="openScanPdf(${i})">${tr('Open')}</button>
+ <div class="sitemenuwrap"><button class="dotsbtn" aria-label="PDF options" onclick="toggleSiteMenu(event,'scanmenu-${i}')">⋮</button>
+ <div class="sitemenu" id="scanmenu-${i}" onclick="event.stopPropagation()">
+ <button onclick="openScanPdf(${i})">${tr('Open')}</button>
+ <button onclick="editScan(${i})">✏️ ${tr('Edit')}</button>
+ <button class="danger" onclick="delScan(${i})">🗑 ${tr('Delete')}</button>
+ </div></div></div>`).join('')
  :'<p class="mut">'+tr('No PDFs yet.')+'</p>'}
+
+function saveToolPdf(name,data,pages){scanHist.unshift({id:Date.now(),name,date:new Date().toISOString().slice(0,10),pages,data});
+ store.set('insiter_scans',scanHist);renderScanHist();$('scanHist').style.display='block'}
+$('imgPdfInput').onchange=async e=>{const files=[...e.target.files];if(!files.length)return;
+ $('pdfToolStatus').textContent='Making PDF…';const items=[];
+ for(const f of files){const d=await new Promise(r=>readImg(f,r));const s=await imgSize(d);
+  items.push({img:d,...s,label:f.name.slice(0,40)})}
+ const name='InSitEr_Images_'+Date.now()+'.pdf';
+ const data=await makePdf('Image to PDF','Made with InSitEr',items,name);
+ saveToolPdf(name,data,items.length);$('pdfToolStatus').textContent=name+' saved';
+ toast('PDF saved');e.target.value=''};
+let pdfJsPromise=null;
+function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
+ if(pdfJsPromise)return pdfJsPromise;
+ pdfJsPromise=new Promise((res,rej)=>{const sc=document.createElement('script');
+  sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  sc.onload=()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc=
+   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';res(window.pdfjsLib)};
+  sc.onerror=rej;document.head.appendChild(sc)});return pdfJsPromise}
+$('compressPdfInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ $('pdfToolStatus').textContent='Compressing PDF…';
+ try{const lib=await loadPdfJs();const buf=await f.arrayBuffer();
+  const pdf=await lib.getDocument({data:buf}).promise;
+  const attempts=[[1.4,.72],[1.1,.6],[0.85,.48],[0.65,.38],[0.5,.3]];
+  let best=null;
+  for(const [scale,q] of attempts){const items=[];
+   for(let i=1;i<=pdf.numPages;i++){const page=await pdf.getPage(i);
+    const vp=page.getViewport({scale});const c=document.createElement('canvas');
+    c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+    await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    items.push({img:c.toDataURL('image/jpeg',q),w:c.width,h:c.height,label:'Page '+i})}
+   const data=await makePdf(f.name.replace(/\.pdf$/i,''),'Compressed with InSitEr',items,'compressed.pdf',true);
+   const size=Math.round(data.length*0.75);
+   if(!best||size<best.size)best={data,size,pages:pdf.numPages};
+   if(best.size<f.size)break}
+  if(!best||best.size>=f.size){$('pdfToolStatus').textContent='This PDF is already the smallest size.';
+   toast('Already smallest size');return}
+  const name=f.name.replace(/\.pdf$/i,'')+'_compressed.pdf';
+  const a=document.createElement('a');a.href=best.data;a.download=name;a.click();
+  saveToolPdf(name,best.data,best.pages);
+  $('pdfToolStatus').textContent=Math.round(f.size/1024)+' KB → '+Math.round(best.size/1024)+' KB';
+  toast('PDF compressed')}catch(err){$('pdfToolStatus').textContent='Compress failed. Check internet and try again.';
+  toast('Compress failed')}
+ e.target.value=''};
 
 function renderAll(){renderSites();renderDashboard();renderCracks();renderFeed();renderIS();renderHist();renderScanHist();renderBin()}
 renderAll();applyLang();restoreRoute();

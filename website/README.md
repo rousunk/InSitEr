@@ -54,3 +54,11 @@ website/
 
 Dashboard: 4 cards only (Add Crack Photo, Crack History, Add Plan, Notes & Tasks); report inside Crack History; plan image/PDF + text. Local, deploy pending owner approval.
 - Header final: main bottom-tab pages (Home/Sites/Feed/IS Codes) par back button NAHI, header me sirf page naam (Home par logo); inner pages (Dashboard/Crack History/Add Plan/article/IS detail/Calculator/Scanner/Settings) par back arrow + title. Toast: delete/pin/hide/save har action par professional plain-text toast, koi emoji/check nahi, halka chhota message. (Local, pending deploy approval.)
+
+## 28 Dec 2026 final fixes (app + website synced)
+- Home **Add Crack Photo / Site Photo Check** opens Camera/Gallery directly (no Add Site popup); choose the site in the form, remark appears after the photo.
+- Bottom tab double-tap refreshes with a top refresh bar only — content never blanks, no "Refreshed" toast. Feed is cached on device and updates in the background.
+- No repeated body headings (Sites/Feed/IS Codes heading is in the header only); Settings gear icon is visible in the header.
+- Dashboard is only 4 cards (Add Crack Photo, Crack History, Add Plan with + inside the card, Notes & Tasks) — old Elements/Testing clutter removed, card text fully visible.
+- Feed article and IS detail back arrow is in the header. IS PDFs open **inside the app** (page scroll, table-of-contents page jump) and inside the website.
+- Feed pin maximum 3; pin toast follows the selected language (English in English mode).

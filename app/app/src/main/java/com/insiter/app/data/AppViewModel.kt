@@ -113,6 +113,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { File(r.filePath).delete() }; dao.deleteReport(r)
     }
     fun addReport(r: ReportRecord) = viewModelScope.launch { dao.insertReport(r) }
+    fun renameReport(r: ReportRecord, newName: String) = viewModelScope.launch {
+        val clean = newName.trim().replace(Regex("[^A-Za-z0-9 _-]"), "").ifBlank { return@launch }
+        val fileName = if (clean.endsWith(".pdf", true)) clean else "$clean.pdf"
+        val old = File(r.filePath)
+        val dest = File(old.parentFile, fileName)
+        val moved = if (old.exists() && old.absolutePath != dest.absolutePath)
+            runCatching { old.renameTo(dest) }.getOrDefault(false) else false
+        dao.updateReport(r.copy(fileName = fileName,
+            filePath = if (moved) dest.absolutePath else r.filePath))
+    }
     fun deleteReport(r: ReportRecord) = viewModelScope.launch {
         dao.updateReport(r.copy(deletedAt = System.currentTimeMillis()))
     }

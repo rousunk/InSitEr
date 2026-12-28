@@ -9,7 +9,7 @@
 - Contact: info.insiter@gmail.com
 
 ## Home
-- One orange banner **slider with 3 slides** (Add Site / Site Photo Check, Feed / IS Codes, Calculator / Scanner PDF). It does **not auto-rotate** — swipe with your finger or tap the dots. The main Add Site slide stays first.
+- One orange banner **slider with 3 slides** (Add Site / Site Photo Check, Feed / IS Codes, Calculator / Scanner PDF). It does **not auto-rotate** — swipe with your finger or tap the dots. The slide you leave it on stays there when you come back from Feed/Calculator; a fresh app open starts on slide 1.
 - Tiles: Recent Sites / Add Crack Photo / Calculator / Scanner PDF.
 - **Latest Blog** on Home (replaces the old Latest Check): today's 3–4 blog articles with image, short title and date, fetched automatically from Blogspot; if no post today, the most recent 4 are shown with their dates. Tap opens the article in-app; **View All** opens Feed.
 - Bottom navigation: Home / Sites / Feed / IS Codes.
@@ -27,13 +27,13 @@
 ## Feed
 - Blog articles load **automatically** from https://insiterapp.blogspot.com — new posts appear without any app update.
 - Articles load as you **scroll** (first 6, then more), recent post first, lazy images, cache for speed.
-- **Pin** up to 2 important articles; pinned articles stay in a section at the top.
+- **Pin** up to 3 important articles; pinned articles stay in a section at the top.
 - Tapping an article opens the full article inside the app/website.
 
 ## IS Codes, Calculator, Scanner PDF
 - **IS Codes** — 10 codes (IS 456, 516, 1893, 13920, 875, 15988, 3370, 800, 2062, 383). Important points, formula/quick check and table of contents first; the exact PDF opens in-app from the source archive. IS PDFs are BIS copyright; InSitEr does not host them. Verify the current edition with BIS.
 - **Calculator** — simple calculator, recent 12 calculations saved locally.
-- **Scanner PDF** — scan/photo to PDF, saved locally with history.
+- **Scanner PDF** — opens straight to the camera/scanner; Add Page, Rotate, Crop 4:3, PDF name, Save PDF. Below (scroll): **Image to PDF** and **Compress PDF** tools (compress output is always smaller than the original, or it says the PDF is already the smallest). **PDF List** is a separate option; each PDF has a ⋮ menu (Open in-app, Edit name, Share, Delete to Recycle Bin).
 
 ## Delete confirmation and Recycle Bin
 - Every delete first asks: **"Are you sure you want to delete this?"** — Cancel / Yes, delete.
@@ -73,3 +73,11 @@ app/ website/ api/ docs/ design/ logo/ blog-posts/ blog-pages/
 - Notes & Tasks card scrolls to the Notes section below the cards.
 - Reload stays on the same page; bottom Home/Sites/Feed/IS Codes refresh the same page; popups/menus close on outside click, and a card click while a menu is open only closes the menu.
 - Header final: main bottom-tab pages (Home/Sites/Feed/IS Codes) par back button NAHI, header me sirf page naam (Home par logo); inner pages (Dashboard/Crack History/Add Plan/article/IS detail/Calculator/Scanner/Settings) par back arrow + title. Toast: delete/pin/hide/save har action par professional plain-text toast, koi emoji/check nahi, halka chhota message. (Local, pending deploy approval.)
+
+## 28 Dec 2026 final fixes (app + website synced)
+- Home **Add Crack Photo / Site Photo Check** opens Camera/Gallery directly (no Add Site popup); choose the site in the form, remark appears after the photo.
+- Bottom tab double-tap refreshes with a top refresh bar only — content never blanks, no "Refreshed" toast. Feed is cached on device and updates in the background.
+- No repeated body headings (Sites/Feed/IS Codes heading is in the header only); Settings gear icon is visible in the header.
+- Dashboard is only 4 cards (Add Crack Photo, Crack History, Add Plan with + inside the card, Notes & Tasks) — old Elements/Testing clutter removed, card text fully visible.
+- Feed article and IS detail back arrow is in the header. IS PDFs open **inside the app** (page scroll, table-of-contents page jump) and inside the website.
+- Feed pin maximum 3; pin toast follows the selected language (English in English mode).

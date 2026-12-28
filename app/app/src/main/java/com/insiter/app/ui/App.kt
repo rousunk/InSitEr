@@ -3,6 +3,8 @@ package com.insiter.app.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import android.text.Html
 import android.widget.TextView
 import android.widget.Toast
@@ -66,6 +68,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -98,6 +103,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -147,6 +155,7 @@ import com.insiter.app.util.newCameraFile
 import com.insiter.app.util.openFile
 import com.insiter.app.util.openPdf
 import com.insiter.app.util.openUrl
+import com.insiter.app.util.rotatePhotoFile
 import com.insiter.app.util.parseDate
 import com.insiter.app.util.pruneGeneratedFiles
 import com.insiter.app.util.shareFile
@@ -154,6 +163,7 @@ import com.insiter.app.util.trimAppCache
 import com.insiter.app.util.uiStrings
 import com.insiter.app.util.startOfToday
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -163,6 +173,7 @@ import java.util.Calendar
 import java.util.Locale
 import java.text.SimpleDateFormat
 import org.json.JSONObject
+import org.json.JSONArray
 
 enum class Tab { HOME, SITES, FEED, IS_CODES }
 
@@ -278,18 +289,28 @@ fun InSitErApp(vm: AppViewModel) {
     var homeArticle by rememberSaveable(stateSaver = LearnArticleSaver) { mutableStateOf<LearnArticle?>(null) }
     var showCalculator by rememberSaveable { mutableStateOf(false) }
     var showScanner by rememberSaveable { mutableStateOf(false) }
+    var feedArticle by rememberSaveable(stateSaver = LearnArticleSaver) { mutableStateOf<LearnArticle?>(null) }
+    var isSelectedCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var isPdfUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var isPdfLabel by rememberSaveable { mutableStateOf("") }
+    var isPdfPage by rememberSaveable { mutableStateOf(1) }
+    var localPdfPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var localPdfLabel by rememberSaveable { mutableStateOf("") }
+    var homeSlide by rememberSaveable { mutableStateOf(0) }
+    var refreshing by remember { mutableStateOf(false) }
+    var feedRefreshSignal by remember { mutableStateOf(0) }
     val context = LocalContext.current
-    var refreshKey by remember { mutableStateOf(0) }
-    var lastNavTab by remember { mutableStateOf<Tab?>(null) }
-    var lastNavTime by remember { mutableStateOf(0L) }
+    LaunchedEffect(refreshing) { if (refreshing) { delay(800); refreshing = false } }
 
     fun navClick(target: Tab) {
-        // Har bottom-nav click par wahi page refresh hota hai, dobara click par bhi.
+        val sameTab = target == tab && buildingId == null && !showSettings &&
+            !showLearn && !showCalculator && !showScanner && homeArticle == null &&
+            feedArticle == null && isSelectedCode == null && isPdfUrl == null
         tab = target; buildingId = null; dashSection = "home"; crackId = null
         pourId = null; showSettings = false; showLearn = false; homeArticle = null
-        showCalculator = false; showScanner = false
-        refreshKey++
-        Toast.makeText(context, "Refreshed", Toast.LENGTH_SHORT).show()
+        showCalculator = false; showScanner = false; feedArticle = null
+        isSelectedCode = null; isPdfUrl = null; localPdfPath = null
+        if (sameTab) { refreshing = true; feedRefreshSignal++ }
     }
 
     // Form dialogs. A null building in buildingForm with flag true means "add".
@@ -312,26 +333,22 @@ fun InSitErApp(vm: AppViewModel) {
         }
     }
 
-    fun needSite(): Boolean {
-        if (data.buildings.isEmpty()) {
-            Toast.makeText(context, strings.addSiteFirst, Toast.LENGTH_SHORT).show()
-            buildingFormTarget = null
-            buildingFormOpen = true
-            return true
-        }
-        return false
-    }
+    fun needSite(): Boolean = false
 
     fun tt(en: String, hi: String): String = when (language) {
         AppLanguage.HINDI -> hi
         AppLanguage.HINGLISH -> hinglishText(hi)
         AppLanguage.ENGLISH -> en
     }
-    val isHome = homeArticle == null && !showLearn && !showScanner && !showCalculator &&
+    val isHome = homeArticle == null && feedArticle == null && isSelectedCode == null &&
+        isPdfUrl == null && !showLearn && !showScanner && !showCalculator &&
         !showSettings && crackId == null && pourId == null && buildingId == null &&
         tab == Tab.HOME
     val title = when {
-        homeArticle != null -> tt("Article", "लेख")
+        localPdfPath != null -> localPdfLabel.ifBlank { "PDF" }
+        isPdfUrl != null -> isPdfLabel.ifBlank { "IS Codes" }
+        isSelectedCode != null -> isSelectedCode!!
+        homeArticle != null || feedArticle != null -> tt("Article", "लेख")
         showLearn -> strings.learn
         showScanner -> "Scanner PDF"
         showCalculator -> strings.calculator
@@ -352,11 +369,16 @@ fun InSitErApp(vm: AppViewModel) {
     }
     // Main bottom-tab pages (Home/Sites/Feed/IS Codes) show only the page
     // name in the header, no back button. Back arrow is for inner pages only.
-    val isMainTab = homeArticle == null && !showLearn && !showScanner && !showCalculator &&
+    val isMainTab = homeArticle == null && feedArticle == null && isSelectedCode == null &&
+        isPdfUrl == null && localPdfPath == null && !showLearn && !showScanner && !showCalculator &&
         !showSettings && crackId == null && pourId == null && buildingId == null
     val showBack = !isMainTab
     fun goBack() {
         when {
+            localPdfPath != null -> localPdfPath = null
+            isPdfUrl != null -> isPdfUrl = null
+            isSelectedCode != null -> isSelectedCode = null
+            feedArticle != null -> feedArticle = null
             homeArticle != null -> homeArticle = null
             showLearn -> showLearn = false
             showScanner -> showScanner = false
@@ -400,7 +422,7 @@ fun InSitErApp(vm: AppViewModel) {
                     }
                 },
                 actions = {
-                    if (false) {
+                    if (!showSettings) {
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Filled.Settings, contentDescription = strings.settings)
                         }
@@ -438,11 +460,16 @@ fun InSitErApp(vm: AppViewModel) {
         }
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            key(refreshKey) {
             when {
+                localPdfPath != null -> IsPdfScreen("", localPdfLabel, 1, localPdfPath)
+                isPdfUrl != null -> IsPdfScreen(isPdfUrl!!, isPdfLabel, isPdfPage)
+                feedArticle != null -> ArticleScreen(feedArticle!!) { feedArticle = null }
                 homeArticle != null -> ArticleScreen(homeArticle!!) { homeArticle = null }
-                showScanner -> ReportsScreen(vm, data, reportSiteId) { showScanner = false; reportSiteId = null }
-                showLearn -> LearnScreen()
+                showScanner -> ReportsScreen(vm, data, reportSiteId,
+                    onOpenPdf = { path, label -> localPdfPath = path; localPdfLabel = label }) {
+                    showScanner = false; reportSiteId = null
+                }
+                showLearn -> LearnScreen(feedArticle, { feedArticle = it }, feedRefreshSignal)
                 showCalculator -> CalculatorScreen { showCalculator = false }
                 showSettings -> SettingsScreen(
                     vm,
@@ -479,12 +506,8 @@ fun InSitErApp(vm: AppViewModel) {
                 tab == Tab.HOME -> HomeScreen(
                     data = data,
                     onAddSite = { buildingFormTarget = null; buildingFormOpen = true },
-                    onSitePhoto = {
-                        if (!needSite()) { photoFormBuildingId = null; photoFormOpen = true }
-                    },
-                    onCrackPhoto = {
-                        if (!needSite()) { crackFormBuildingId = null; crackFormOpen = true }
-                    },
+                    onSitePhoto = { crackFormBuildingId = null; crackFormOpen = true },
+                    onCrackPhoto = { crackFormBuildingId = null; crackFormOpen = true },
                     onMySites = { tab = Tab.SITES },
                     onOpenDue = { tab = Tab.SITES },
                     onOpenReports = { showScanner = true },
@@ -492,7 +515,10 @@ fun InSitErApp(vm: AppViewModel) {
                     onOpenIsCodes = { tab = Tab.IS_CODES },
                     onOpenCalculator = { showCalculator = true },
                     onOpenSite = { dashSection = "home"; buildingId = it },
-                    onOpenArticle = { homeArticle = it }
+                    onOpenArticle = { homeArticle = it },
+                    homeSlide = homeSlide,
+                    onHomeSlide = { homeSlide = it },
+                    feedRefreshSignal = feedRefreshSignal
                 )
                 tab == Tab.SITES -> SitesScreen(
                     data = data,
@@ -503,10 +529,15 @@ fun InSitErApp(vm: AppViewModel) {
                     },
                     onDeleteSite = { site -> vm.deleteBuilding(site) }
                 )
-                tab == Tab.FEED -> LearnScreen()
-                tab == Tab.IS_CODES -> IsCodesScreen()
+                tab == Tab.FEED -> LearnScreen(feedArticle, { feedArticle = it }, feedRefreshSignal)
+                tab == Tab.IS_CODES -> IsCodesScreen(isSelectedCode, { isSelectedCode = it }) { url, label, page ->
+                    isPdfUrl = url; isPdfLabel = label; isPdfPage = page
+                }
             }
-            }
+            if (refreshing) LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
+                color = BrandOrange
+            )
         }
     }
 
@@ -538,6 +569,7 @@ fun InSitErApp(vm: AppViewModel) {
     if (crackFormOpen) {
         CrackFormDialog(
             data = data, presetBuildingId = crackFormBuildingId,
+            onAddSite = { crackFormOpen = false; buildingFormTarget = null; buildingFormOpen = true },
             onDismiss = { crackFormOpen = false },
             onSave = { vm.saveCrack(it); crackFormOpen = false; showToast(context, tt("Crack photo saved", "क्रैक फ़ोटो सेव हो गई")) }
         )
@@ -624,7 +656,7 @@ fun OptionField(label: String, value: String, options: List<String>, onSelect: (
 
 /** Photo picker + camera. Stores a copy in app-private storage. */
 @Composable
-fun PhotoField(label: String, path: String, allowPdf: Boolean = false, onPath: (String) -> Unit) {
+fun PhotoField(label: String, path: String, allowPdf: Boolean = false, autoOpenChoice: Boolean = false, onPath: (String) -> Unit) {
     val context = LocalContext.current
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
@@ -661,6 +693,7 @@ fun PhotoField(label: String, path: String, allowPdf: Boolean = false, onPath: (
         }
     }
     var showChoice by remember { mutableStateOf(false) }
+    LaunchedEffect(autoOpenChoice) { if (autoOpenChoice && path.isBlank()) showChoice = true }
     Column(modifier = Modifier.padding(vertical = 4.dp)) {
         Text(label, fontWeight = FontWeight.SemiBold)
         if (path.isNotBlank() && path.endsWith(".pdf", true)) {
@@ -778,7 +811,10 @@ fun HomeScreen(
     onOpenIsCodes: () -> Unit,
     onOpenCalculator: () -> Unit,
     onOpenSite: (Long) -> Unit,
-    onOpenArticle: (LearnArticle) -> Unit
+    onOpenArticle: (LearnArticle) -> Unit,
+    homeSlide: Int = 0,
+    onHomeSlide: (Int) -> Unit = {},
+    feedRefreshSignal: Int = 0
 ) {
     val strings = LocalStrings.current
     val allDues = buildDueItems(data)
@@ -808,7 +844,8 @@ fun HomeScreen(
         item {
 
             // Orange banner slider: 3 fast-access slides, auto + swipe + dots.
-            val pagerState = rememberPagerState(pageCount = { 3 })
+            val pagerState = rememberPagerState(initialPage = homeSlide.coerceIn(0, 2), pageCount = { 3 })
+            LaunchedEffect(pagerState.currentPage) { onHomeSlide(pagerState.currentPage) }
             val pagerScope = rememberCoroutineScope()
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth().height(218.dp)) { page ->
                 Card(
@@ -822,7 +859,6 @@ fun HomeScreen(
                                 Text("📷 " + strings.sitePhotoCheck, fontWeight = FontWeight.Bold, color = Color.White)
                                 Text(healthSite?.name ?: "Add your first site", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
                                 Text("Crack photos, date-wise record and PDF report", color = Color.White)
-                                Text("Health Score ${health.complete} of ${health.complete + health.pending + health.overdue} complete", color = Color.White, style = MaterialTheme.typography.bodySmall)
                                 Spacer(Modifier.height(12.dp))
                                 Row {
                                     Button(onClick = onAddSite, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = BrandOrange)) { Text("+ Add Site") }
@@ -893,7 +929,7 @@ fun HomeScreen(
                 )
             }
             Spacer(Modifier.height(16.dp))
-            LatestBlogSection(onOpenLearn = onOpenLearn, onOpenArticle = onOpenArticle)
+            LatestBlogSection(onOpenLearn = onOpenLearn, onOpenArticle = onOpenArticle, feedRefreshSignal = feedRefreshSignal)
             Spacer(Modifier.height(16.dp))
         }
         item {
@@ -1089,7 +1125,7 @@ fun HomeTile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -1099,7 +1135,7 @@ fun HomeTile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -
                 modifier = Modifier.size(30.dp)
             )
             Spacer(Modifier.height(8.dp))
-            Text(label, fontWeight = FontWeight.SemiBold)
+            Text(label, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -1162,9 +1198,54 @@ fun isPolicyPost(url: String, title: String): Boolean {
 object FeedCache {
     private val images = mutableMapOf<String, Bitmap>()
     private var articles: Map<String, String>? = null
+    private var items: List<LearnArticle>? = null
 
     fun cachedImage(url: String): Bitmap? = images[url]
-    fun cachedArticle(url: String): String? = articles?.get(url)
+    fun cachedArticle(context: Context, url: String): String? {
+        if (articles == null) {
+            try {
+                val f = File(context.filesDir, "feed-article-html.json")
+                if (f.exists()) {
+                    val obj = JSONObject(f.readText()); val map = mutableMapOf<String, String>()
+                    obj.keys().forEach { map[it] = obj.optString(it) }
+                    articles = map
+                }
+            } catch (e: Exception) { }
+        }
+        return articles?.get(url)
+    }
+    fun cachedItems(context: Context): List<LearnArticle> {
+        items?.let { return it }
+        try {
+            val f = File(context.filesDir, "feed-items.json")
+            if (f.exists()) {
+                val arr = JSONArray(f.readText()); val out = mutableListOf<LearnArticle>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    out.add(LearnArticle(o.optString("topic"), o.optString("title"),
+                        o.optString("shortTitle"), o.optString("keywords"), o.optString("url"),
+                        o.optString("imageUrl"), o.optString("published")))
+                }
+                items = out.filter { !isPolicyPost(it.url, it.title) }
+                return items!!
+            }
+        } catch (e: Exception) { }
+        return emptyList()
+    }
+    fun saveItems(context: Context, list: List<LearnArticle>) {
+        val clean = list.filter { !isPolicyPost(it.url, it.title) }.distinctBy { it.url }
+        items = clean
+        try {
+            val arr = JSONArray()
+            clean.forEach { a -> arr.put(JSONObject().put("topic", a.topic).put("title", a.title)
+                .put("shortTitle", a.shortTitle).put("keywords", a.keywords).put("url", a.url)
+                .put("imageUrl", a.imageUrl).put("published", a.published)) }
+            File(context.filesDir, "feed-items.json").writeText(arr.toString())
+            val htmlObj = JSONObject()
+            (articles ?: emptyMap()).forEach { (k, v) -> htmlObj.put(k, v) }
+            File(context.filesDir, "feed-article-html.json").writeText(htmlObj.toString())
+        } catch (e: Exception) { }
+    }
 
     fun loadImage(context: Context, url: String, targetWidth: Int = 320): Bitmap? {
         images[url]?.let { return it }
@@ -1257,6 +1338,11 @@ object FeedCache {
             }
             articles = map
         } catch (e: Exception) { /* return parsed so far */ }
+        if (out.isNotEmpty()) {
+            val merged = if (startIndex <= 1) (out + cachedItems(context))
+                else (cachedItems(context) + out)
+            saveItems(context, merged)
+        }
         return out
     }
 
@@ -1361,16 +1447,18 @@ private fun blogDateText(iso: String): String =
 
 /** Home Latest Blog: today's 3-4 articles, else most recent 4. */
 @Composable
-fun LatestBlogSection(onOpenLearn: () -> Unit, onOpenArticle: (LearnArticle) -> Unit) {
+fun LatestBlogSection(onOpenLearn: () -> Unit, onOpenArticle: (LearnArticle) -> Unit, feedRefreshSignal: Int = 0) {
     val context = LocalContext.current
-    var articles by remember { mutableStateOf<List<LearnArticle>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
+    var articles by remember { mutableStateOf(FeedCache.cachedItems(context)) }
+    var loading by remember { mutableStateOf(articles.isEmpty()) }
+    LaunchedEffect(feedRefreshSignal) {
+        if (feedRefreshSignal == 0 && articles.isNotEmpty()) { loading = false; return@LaunchedEffect }
         val page = withContext(Dispatchers.IO) { FeedCache.loadPage(context, 1) }
         val hiddenUrls = context.getSharedPreferences("insiter_hidden_posts", Context.MODE_PRIVATE)
             .getStringSet("urls", emptySet()) ?: emptySet()
-        articles = page.ifEmpty { LEARN_ARTICLES }
-            .filter { !isPolicyPost(it.url, it.title) && it.url !in hiddenUrls }
+        if (page.isNotEmpty()) articles = (page + articles).distinctBy { it.url }
+        else if (articles.isEmpty()) articles = LEARN_ARTICLES
+        articles = articles.filter { !isPolicyPost(it.url, it.title) && it.url !in hiddenUrls }
         loading = false
     }
     val todays = articles.filter { isTodayBlog(it.published) }
@@ -1424,7 +1512,7 @@ fun LatestBlogSection(onOpenLearn: () -> Unit, onOpenArticle: (LearnArticle) -> 
 }
 
 @Composable
-fun LearnScreen() {
+fun LearnScreen(selected: LearnArticle?, onSelected: (LearnArticle?) -> Unit, feedRefreshSignal: Int = 0) {
     val strings = LocalStrings.current
     val pinnedMsg = trText("Article pinned", "लेख पिन किया गया")
     val unpinnedMsg = trText("Article unpinned", "लेख का पिन हटाया गया")
@@ -1432,21 +1520,21 @@ fun LearnScreen() {
     val unhiddenMsg = trText("Article unhidden", "लेख वापस दिखाया गया")
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
-    var selected by rememberSaveable(stateSaver = LearnArticleSaver) { mutableStateOf<LearnArticle?>(null) }
-    var feedItems by remember { mutableStateOf<List<LearnArticle>>(emptyList()) }
-    var feedStart by remember { mutableStateOf(1) }
+    var feedItems by remember { mutableStateOf(FeedCache.cachedItems(context)) }
+    var feedStart by remember { mutableStateOf(if (feedItems.isEmpty()) 1 else feedItems.size + 1) }
     var feedBusy by remember { mutableStateOf(false) }
     var feedDone by remember { mutableStateOf(false) }
     val pinPrefs = remember { context.getSharedPreferences("insiter_pins", Context.MODE_PRIVATE) }
     var pinnedUrls by remember { mutableStateOf(pinPrefs.getStringSet("urls", emptySet())?.toList() ?: emptyList()) }
-    val maxPinMsg = trText("Pehle ek article unpin karo (max 3 pin)", "पहले एक लेख अनपिन करो (अधिकतम 3 पिन)")
+    val maxPinMsg = trText("Unpin one article first (max 3 pins)", "पहले एक लेख अनपिन करो (अधिकतम 3 पिन)")
     fun togglePin(article: LearnArticle) {
+        if (article.url !in pinnedUrls && pinnedUrls.size >= 3) {
+            showToast(context, maxPinMsg); return
+        }
         pinnedUrls = if (article.url in pinnedUrls) pinnedUrls - article.url
-            else if (pinnedUrls.size >= 3) { Toast.makeText(context, maxPinMsg, Toast.LENGTH_LONG).show(); pinnedUrls }
             else pinnedUrls + article.url
         pinPrefs.edit().putStringSet("urls", pinnedUrls.toSet()).apply()
-        if (!(pinnedUrls.size >= 3 && article.url !in pinnedUrls))
-            showToast(context, if (article.url in pinnedUrls) pinnedMsg else unpinnedMsg)
+        showToast(context, if (article.url in pinnedUrls) pinnedMsg else unpinnedMsg)
     }
     val hidePrefs = remember { context.getSharedPreferences("insiter_hidden_posts", Context.MODE_PRIVATE) }
     var hiddenUrls by remember { mutableStateOf(hidePrefs.getStringSet("urls", emptySet())?.toList() ?: emptyList()) }
@@ -1478,10 +1566,18 @@ fun LearnScreen() {
             feedBusy = false
         }
     }
-    LaunchedEffect(Unit) { loadNextPage() }
+    LaunchedEffect(feedRefreshSignal) {
+        if (feedItems.isEmpty()) loadNextPage()
+        else if (feedRefreshSignal > 0 && !feedBusy) {
+            feedBusy = true
+            val page = withContext(Dispatchers.IO) { FeedCache.loadPage(context, 1) }
+            if (page.isNotEmpty()) feedItems = (page + feedItems).distinctBy { it.url }
+            feedBusy = false
+        }
+    }
     val article = selected
     if (article != null) {
-        ArticleScreen(article) { selected = null }
+        ArticleScreen(article) { onSelected(null) }
         return
     }
     val visibleItems = feedItems.filter { !isPolicyPost(it.url, it.title) }
@@ -1496,7 +1592,6 @@ fun LearnScreen() {
     }
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         item {
-            Text(strings.learn, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
                 strings.learnSub,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1505,12 +1600,12 @@ fun LearnScreen() {
             Spacer(Modifier.height(12.dp))
             FormField(strings.searchArticles, query) { query = it }
             Spacer(Modifier.height(8.dp))
-            if (filtered.isEmpty()) EmptyText(strings.noArticles)
+            if (filtered.isEmpty() && !feedBusy) EmptyText(strings.noArticles)
         }
         items(filtered) { a ->
             Card(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                    .clickable { selected = a },
+                    .clickable { onSelected(a) },
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Row(
@@ -1562,7 +1657,7 @@ fun LearnScreen() {
             if (showHidden) items(hiddenItems) { a ->
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                        .clickable { selected = a },
+                        .clickable { onSelected(a) },
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1592,11 +1687,6 @@ fun LearnScreen() {
             } else if (feedItems.isNotEmpty()) {
                 Text(feedItems.size.toString() + " articles", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(
-                onClick = { openUrl(context, BLOG_URL) },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(strings.learnBlog) }
         }
     }
 }
@@ -1605,7 +1695,7 @@ fun LearnScreen() {
 fun ArticleScreen(article: LearnArticle, onBack: () -> Unit) {
     val context = LocalContext.current
     var html by remember(article.url) {
-        mutableStateOf(FeedCache.cachedArticle(article.url))
+        mutableStateOf(FeedCache.cachedArticle(context, article.url))
     }
     var failed by remember(article.url) { mutableStateOf(false) }
     LaunchedEffect(article.url) {
@@ -1620,7 +1710,6 @@ fun ArticleScreen(article: LearnArticle, onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        BackButtonRow(onBack)
         Text(article.title, style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
@@ -1818,10 +1907,120 @@ private val IS_HI = mapOf(
     "Fineness modulus = Sum of cumulative % retained / 100" to "महीनता मापांक = संचयी % रुका हुआ का योग / 100",
     "Silt % = Silt volume / Sand volume × 100" to "गाद % = गाद आयतन / रेत आयतन × 100"
 )
-data class IsCodeInfo(val code:String,val name:String,val about:String,val points:List<String>,
-    val formulas:List<String>,val toc:List<Pair<String,Int>>,val pdfLabel:String,val pdfUrl:String)
+
+/** In-app IS PDF viewer: downloads once to cache, renders pages with
+ *  PdfRenderer and scrolls to the requested page. No external viewer. */
 @Composable
-fun IsCodesScreen() {
+fun IsPdfScreen(url: String, label: String, initialPage: Int, localPath: String? = null) {
+    val context = LocalContext.current
+    var renderer by remember(url) { mutableStateOf<PdfRenderer?>(null) }
+    var descriptor by remember(url) { mutableStateOf<ParcelFileDescriptor?>(null) }
+    var pageCount by remember(url) { mutableStateOf(0) }
+    var failed by remember(url) { mutableStateOf(false) }
+    var loading by remember(url) { mutableStateOf(true) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(url) {
+        val result = withContext(Dispatchers.IO) {
+            try {
+                val dir = File(context.cacheDir, "is-pdf").apply { mkdirs() }
+                val file = if (localPath != null) File(localPath)
+                    else File(dir, url.hashCode().toString() + ".pdf")
+                if (localPath != null && !file.exists()) return@withContext null
+                if (localPath == null && (!file.exists() || file.length() < 1024)) {
+                    val conn = URL(url).openConnection() as HttpURLConnection
+                    conn.connectTimeout = 15000; conn.readTimeout = 30000
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) InSitEr/1.0")
+                    try {
+                        if (conn.responseCode != 200) return@withContext null
+                        val tmp = File(dir, file.name + ".tmp")
+                        conn.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                        if (!tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+                    } finally { conn.disconnect() }
+                }
+                val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                fd to PdfRenderer(fd)
+            } catch (e: Exception) { null }
+        }
+        loading = false
+        if (result == null) failed = true
+        else {
+            descriptor = result.first; renderer = result.second
+            pageCount = result.second.pageCount
+            val target = (initialPage - 1).coerceIn(0, maxOf(0, pageCount - 1))
+            if (target > 0) listState.scrollToItem(target)
+        }
+    }
+    DisposableEffect(url) {
+        onDispose { try { renderer?.close() } catch (e: Exception) { }
+            try { descriptor?.close() } catch (e: Exception) { } }
+    }
+    when {
+        loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = BrandOrange)
+                Spacer(Modifier.height(12.dp))
+                Text(trText("Loading PDF…", "PDF लोड हो रहा है…"))
+            }
+        }
+        failed || renderer == null -> Column(
+            Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(trText("The PDF could not be loaded. Check your internet connection.",
+                "PDF लोड नहीं हो सका। अपना इंटरनेट कनेक्शन जाँचें।"), textAlign = TextAlign.Center)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = { openUrl(context, url) },
+                colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
+                Text(trText("Open PDF", "PDF खोलें"))
+            }
+        }
+        else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize()
+            .background(Color(0xFF5B7186)).padding(horizontal = 8.dp)) {
+            items(pageCount) { index ->
+                var bmp by remember(url, index) { mutableStateOf<Bitmap?>(null) }
+                LaunchedEffect(url, index) {
+                    bmp = withContext(Dispatchers.IO) {
+                        try {
+                            synchronized(renderer!!) {
+                                val page = renderer!!.openPage(index)
+                                try {
+                                    val w = 1080
+                                    val h = (w.toFloat() * page.height / page.width).toInt()
+                                    val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                                    b.eraseColor(android.graphics.Color.WHITE)
+                                    page.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                    b
+                                } finally { page.close() }
+                            }
+                        } catch (e: Exception) { null }
+                    }
+                }
+                DisposableEffect(url, index) { onDispose { bmp?.recycle() } }
+                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    val image = bmp
+                    if (image != null && !image.isRecycled) Image(
+                        bitmap = image.asImageBitmap(), contentDescription = "Page " + (index + 1),
+                        modifier = Modifier.fillMaxWidth().background(Color.White),
+                        contentScale = ContentScale.FillWidth
+                    ) else Box(Modifier.fillMaxWidth().height(420.dp).background(Color.White),
+                        contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = BrandOrange)
+                    }
+                    Text("Page " + (index + 1) + " / " + pageCount, color = Color.White,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
+                }
+            }
+        }
+    }
+}
+
+data class IsCodeInfo(val code:String,val name:String,val about:String,val points:List<String>,
+    val formulas:List<String>,val toc:List<Pair<String,Int>>,val pdfLabel:String,val pdfUrl:String,
+    val extraPdfs:List<Pair<String,String>> = emptyList())
+@Composable
+fun IsCodesScreen(selectedCode: String?, onSelectedCode: (String?) -> Unit, onOpenPdf: (String, String, Int) -> Unit) {
     val appLang = LocalLanguage.current
     fun t(x: String) = when (appLang) {
         AppLanguage.HINDI -> IS_HI[x] ?: x
@@ -1854,7 +2053,8 @@ fun IsCodesScreen() {
             listOf("Part 1: dead load. Part 2: imposed or live load. Part 3: wind load.","Choose the correct load combination; do not design for only one load."),
             listOf("Wind pressure: pz = 0.6 × Vz²","Vz = Vb × k1 × k2 × k3 × k4","Example: 1.5 × (DL + LL)"),
             listOf("Dead load unit weight (Part 1)" to 9,"Basic wind speed (Part 3)" to 12,"Design wind pressure (Part 3)" to 16,"Pressure coefficients (Part 3)" to 17),
-            "IS 875 (Part 3) Wind PDF","https://law.resource.org/pub/in/bis/S03/is.875.3.1987.pdf"),
+            "IS 875 (Part 3) Wind PDF","https://law.resource.org/pub/in/bis/S03/is.875.3.1987.pdf",
+            listOf("IS 875 (Part 1) Dead Load PDF" to "https://law.resource.org/pub/in/bis/S03/is.875.1.1987.pdf", "IS 875 (Part 2) Imposed Load PDF" to "https://law.resource.org/pub/in/bis/S03/is.875.2.1987.pdf")),
         IsCodeInfo("IS 15988","Seismic Evaluation and Retrofitting","Earthquake safety evaluation and strengthening of existing buildings.",
             listOf("First screen the building: cracks, soft storeys, irregularities and old drawings or records.","Then carry out detailed evaluation by a qualified engineer.","Weak members can be strengthened by jacketing, bracing or shear walls."),
             listOf("DCR = Demand / Capacity (DCR above 1 means retrofitting is needed)"),
@@ -1864,7 +2064,8 @@ fun IsCodesScreen() {
             listOf("For RCC liquid-retaining structures use minimum M30 grade, maximum water-cement ratio 0.45 and minimum cement content 320 kg/m³.","Treat the liquid face as severe exposure; give proper cover and dense, low-permeability concrete.","Control cracking with closely spaced small-diameter bars; leakage usually starts at cracks and joints.","Provide water bars at movement and construction joints; keep joints minimum and well detailed.","Fill the tank slowly the first time and check for leakage before regular use."),
             listOf("Hydrostatic pressure: p ≈ 9.81 × h (kPa), h = depth of liquid (m)","Water load on base = 9.81 × Volume (kN)"),
             listOf("Concrete grade / water-cement ratio" to 5,"Exposure and durability" to 5,"Causes and control of cracking" to 7,"Joints and water bars" to 9),
-            "IS 3370 (Part 1) : 2009 PDF","https://law.resource.org/pub/in/bis/S03/is.3370.1.2009.pdf"),
+            "IS 3370 (Part 1) : 2009 PDF","https://law.resource.org/pub/in/bis/S03/is.3370.1.2009.pdf",
+            listOf("IS 3370 (Part 2) : 2009 PDF" to "https://law.resource.org/pub/in/bis/S03/is.3370.2.2009.pdf")),
         IsCodeInfo("IS 800","General Construction in Steel","Design of steel structures by the limit state method.",
             listOf("Design is by the limit state method: factored loads are checked against design strength.","Material safety factor γm0 = 1.10 for yielding and γm1 = 1.25 for rupture.","Keep the slenderness ratio (KL/r) of a main compression member within 180.","Classify the section first — plastic, compact, semi-compact or slender — before calculating strength.","Check deflection too: floor beam live-load deflection is commonly limited to span/300.","Check connections (bolts and welds) separately; a strong member with a weak joint still fails."),
             listOf("Tension strength: Tdg = Ag × fy / γm0","Bending strength: Md = βb × Zp × fy / γm0","Slenderness ratio: λ = KL / r"),
@@ -1881,17 +2082,15 @@ fun IsCodesScreen() {
             listOf("Classification of aggregate" to 4,"Quality and deleterious materials" to 4,"Size and grading" to 9,"Fine aggregate grading zones" to 10,"Sampling and testing" to 12),
             "IS 383 : 2016 PDF","https://law.resource.org/pub/in/bis/S03/is.383.2016.pdf")
     )
-    var selectedCode by rememberSaveable { mutableStateOf<String?>(null) }
     val sel = codes.firstOrNull { it.code == selectedCode }
     if (sel == null) {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             item {
-                Text(t("Important IS Codes"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(t("Tap a code to see important points, formulas and the table of contents first. Open the PDF with the button below."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(12.dp))
             }
             items(codes) { c ->
-                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { selectedCode = c.code }, shape = RoundedCornerShape(18.dp)) {
+                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { onSelectedCode(c.code) }, shape = RoundedCornerShape(18.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -1919,7 +2118,6 @@ fun IsCodesScreen() {
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             item {
-                BackButtonRow { selectedCode = null }
                 Text(sel.code + " — " + t(sel.name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(t(sel.about), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
@@ -1933,15 +2131,20 @@ fun IsCodesScreen() {
                 Text(t("Tap an important topic to open the PDF directly on that page. Page numbers are PDF viewer page numbers."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(sel.toc) { (topic, page) ->
-                Row(modifier = Modifier.fillMaxWidth().clickable { openUrl(context, sel.pdfUrl + "#page=" + page) }.padding(vertical = 10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().clickable { onOpenPdf(sel.pdfUrl, sel.code + " PDF", page) }.padding(vertical = 10.dp)) {
                     Text(t(topic), Modifier.weight(1f))
                     Text(t("Page ") + page + " ›", color = BrandOrange, fontWeight = FontWeight.Bold)
                 }
             }
             item {
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = { openUrl(context, sel.pdfUrl) }, modifier = Modifier.fillMaxWidth(),
+                Button(onClick = { onOpenPdf(sel.pdfUrl, sel.code + " PDF", 1) }, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) { Text(t("📄 Open ") + sel.pdfLabel) }
+                sel.extraPdfs.forEach { (extraLabel, extraUrl) ->
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { onOpenPdf(extraUrl, sel.code + " PDF", 1) },
+                        modifier = Modifier.fillMaxWidth()) { Text(t("📄 Open ") + extraLabel) }
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(t("Source: a standard published by BIS; copyright belongs to BIS. InSitEr does not host it. Verify the current edition and amendments with BIS (bis.gov.in)."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -2019,7 +2222,7 @@ fun SitesScreen(
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(strings.mySites, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
                 Button(onClick = onAddSite, colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
                     Icon(Icons.Filled.Add, contentDescription = null)
                     Spacer(Modifier.width(4.dp)); Text("Add New Site")
@@ -2027,11 +2230,6 @@ fun SitesScreen(
             }
             Text("Tap a site to open its dashboard.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(4.dp))
-            Text(
-                strings.hierarchyNote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
             Spacer(Modifier.height(8.dp))
             if (data.buildings.isEmpty()) {
                 EmptyText(strings.noSitesYet)
@@ -2178,7 +2376,8 @@ strings.dueNote,
 // ---------------- Reports and PDF tools ----------------
 
 @Composable
-fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null, onBack: () -> Unit = {}) {
+fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
+    onOpenPdf: (String, String) -> Unit = { _, _ -> }, onBack: () -> Unit = {}) {
     val strings = LocalStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -2188,6 +2387,15 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null, o
     var lastOutput by remember { mutableStateOf<OutputFile?>(null) }
     var deleteReport by remember { mutableStateOf<ReportRecord?>(null) }
     var clearReportsSite by remember { mutableStateOf<Building?>(null) }
+    var menuReportId by remember { mutableStateOf<Long?>(null) }
+    var editReport by remember { mutableStateOf<ReportRecord?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var showPdfList by remember { mutableStateOf(presetSiteId != null) }
+    var scanPages by remember { mutableStateOf<List<String>>(emptyList()) }
+    var scanName by remember { mutableStateOf("") }
+    var scanCameraPath by remember { mutableStateOf("") }
+    var autoScanned by remember { mutableStateOf(false) }
+    val scannerMode = presetSiteId == null
     val shownSites = if (presetSiteId != null)
         data.buildings.filter { it.id == presetSiteId } else data.buildings
     val shownReports = data.reports
@@ -2206,6 +2414,12 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null, o
                 Toast.makeText(context, strings.failedTryAgain, Toast.LENGTH_LONG).show()
             } else {
                 lastOutput = output.copy(label = label)
+                if (output.mimeType == "application/pdf") {
+                    vm.addReport(ReportRecord(buildingId = presetSiteId ?: 0L,
+                        siteName = label, fileName = output.file.name,
+                        filePath = output.file.absolutePath))
+                    showPdfList = true
+                }
             }
         }
     }
@@ -2240,8 +2454,153 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null, o
         }
     }
 
+    val scanCamera = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success && scanCameraPath.isNotBlank()) scope.launch {
+            val stored = withContext(Dispatchers.IO) { compressPhotoFileInPlace(scanCameraPath) }
+            scanPages = scanPages + stored
+        }
+    }
+    fun launchScanCamera() {
+        val file = newCameraFile(context); scanCameraPath = file.absolutePath
+        scanCamera.launch(fileUri(context, file))
+    }
+    val scanGallery = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            val paths = withContext(Dispatchers.IO) {
+                uris.mapNotNull { copyPhotoToApp(context, it) }
+            }
+            scanPages = scanPages + paths
+        }
+    }
+    // Scanner khulte hi camera direct (sirf pehli baar).
+    LaunchedEffect(Unit) {
+        if (scannerMode && !autoScanned) { autoScanned = true; launchScanCamera() }
+    }
+
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        item {
+        if (scannerMode) item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Filled.CameraAlt, contentDescription = null,
+                        tint = BrandOrange, modifier = Modifier.size(44.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text(trText("Scan document", "दस्तावेज़ स्कैन करें"),
+                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(trText("Point camera at document", "कैमरा दस्तावेज़ की ओर रखें"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        Button(onClick = { launchScanCamera() }, modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
+                            Text(if (scanPages.isEmpty()) trText("Scan Now", "अभी स्कैन करें")
+                                else trText("Add Page", "पेज जोड़ें"))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(onClick = {
+                            scanGallery.launch(PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }, modifier = Modifier.weight(1f)) {
+                            Text(trText("Gallery", "गैलरी"))
+                        }
+                    }
+                    scanPages.forEachIndexed { index, path ->
+                        Spacer(Modifier.height(10.dp))
+                        PhotoThumb(path, Modifier.fillMaxWidth().height(200.dp)
+                            .clip(RoundedCornerShape(14.dp)))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(trText("Page", "पेज") + " " + (index + 1),
+                                modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                            TextButton(onClick = {
+                                scope.launch { withContext(Dispatchers.IO) { rotatePhotoFile(path) }
+                                    scanPages = scanPages.toList() }
+                            }) { Text(trText("Rotate", "घुमाएँ")) }
+                            TextButton(onClick = {
+                                scope.launch { withContext(Dispatchers.IO) { cropPhotoCenter43(path) }
+                                    scanPages = scanPages.toList() }
+                            }) { Text("Crop 4:3") }
+                            IconButton(onClick = { scanPages = scanPages - path }) {
+                                Icon(Icons.Filled.Delete, contentDescription = strings.delete)
+                            }
+                        }
+                    }
+                    if (scanPages.isNotEmpty()) {
+                        FormField(trText("PDF name", "PDF का नाम"), scanName) { scanName = it }
+                        Button(onClick = {
+                            val pages = scanPages
+                            runTool(trText("Scanner PDF", "स्कैनर PDF")) {
+                                val uris = pages.map { android.net.Uri.fromFile(java.io.File(it)) }
+                                imagesToPdf(context, uris, quality)?.let { f ->
+                                    val wanted = scanName.trim()
+                                        .replace(Regex("[^A-Za-z0-9 _-]"), "")
+                                    val dest = if (wanted.isBlank()) f else {
+                                        val d = java.io.File(f.parentFile,
+                                            if (wanted.endsWith(".pdf", true)) wanted else "$wanted.pdf")
+                                        if (f.renameTo(d)) d else f
+                                    }
+                                    OutputFile(dest, "application/pdf", "Scanner PDF")
+                                }
+                            }
+                            scanPages = emptyList(); scanName = ""
+                        }, enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Navy)) {
+                            Text(trText("Save PDF", "PDF सेव करें"))
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(onClick = { showPdfList = !showPdfList },
+                        modifier = Modifier.fillMaxWidth()) {
+                        Text(trText("PDF List", "PDF सूची") + " (" + shownReports.size + ")")
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            SectionTitle(strings.pdfTools)
+            OutlinedButton(onClick = {
+                imagesToPdfPicker.launch(PickVisualMediaRequest(
+                    ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(strings.imagesToPdf) }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { compressPdfPicker.launch(arrayOf("application/pdf")) },
+                enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(strings.compressPdf) }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = {
+                compressImagesPicker.launch(PickVisualMediaRequest(
+                    ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(strings.compressImages) }
+            if (busy) {
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(Modifier.fillMaxWidth(), color = BrandOrange)
+            }
+            lastOutput?.let { output ->
+                Spacer(Modifier.height(12.dp))
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(output.label, fontWeight = FontWeight.Bold)
+                        Text(output.file.name + " | " + formatFileSize(output.file.length()),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(8.dp))
+                        Row {
+                            Button(onClick = {
+                                if (output.mimeType == "application/pdf")
+                                    onOpenPdf(output.file.absolutePath, output.file.name)
+                                else openFile(context, output.file, output.mimeType)
+                            }, modifier = Modifier.weight(1f)) { Text(strings.open) }
+                            Spacer(Modifier.width(8.dp))
+                            OutlinedButton(onClick = {
+                                shareFile(context, output.file, output.mimeType, strings.share)
+                            }, modifier = Modifier.weight(1f)) { Text(strings.share) }
+                        }
+                    }
+                }
+            }
+        }
+        if (!scannerMode) item {
             SectionTitle(strings.sitePdfReport)
             Text(
                 strings.sitePdfNote,
@@ -2350,9 +2709,9 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null, o
                 }
             }
         }
-        item {
+        if (showPdfList) item {
             Spacer(Modifier.height(16.dp))
-            SectionTitle(trText("Report PDFs", "रिपोर्ट PDF"))
+            SectionTitle(trText("PDF List", "PDF सूची"))
             Text(trText("Generated reports", "बनाई गई रिपोर्ट"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (shownReports.isEmpty())
@@ -2364,7 +2723,7 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null, o
                 ) { Text(trText("Clear All", "सभी साफ़ करें")) }
             }
         }
-        items(shownReports) { report ->
+        if (showPdfList) items(shownReports) { report ->
             Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 shape = RoundedCornerShape(14.dp)) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -2375,26 +2734,49 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null, o
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(8.dp))
-                    Row {
-                        Button(onClick = {
-                            if (!openPdf(context, java.io.File(report.filePath)))
-                                Toast.makeText(context, strings.noViewer, Toast.LENGTH_LONG).show()
-                        }, modifier = Modifier.weight(1f)) {
-                            Text(trText("Download", "डाउनलोड"))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = { onOpenPdf(report.filePath, report.fileName) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
+                            Text(strings.open)
                         }
                         Spacer(Modifier.width(8.dp))
                         OutlinedButton(onClick = {
                             shareFile(context, java.io.File(report.filePath),
                                 "application/pdf", strings.share)
                         }, modifier = Modifier.weight(1f)) { Text(strings.share) }
-                        IconButton(onClick = { deleteReport = report }) {
-                            Icon(Icons.Filled.Delete, contentDescription = strings.delete)
+                        Box {
+                            IconButton(onClick = { menuReportId = report.id }) {
+                                Icon(Icons.Filled.MoreVert,
+                                    contentDescription = trText("PDF options", "PDF विकल्प"))
+                            }
+                            DropdownMenu(expanded = menuReportId == report.id,
+                                onDismissRequest = { menuReportId = null }) {
+                                DropdownMenuItem(
+                                    text = { Text(strings.open) },
+                                    onClick = { menuReportId = null
+                                        onOpenPdf(report.filePath, report.fileName) })
+                                DropdownMenuItem(
+                                    text = { Text(trText("Edit", "बदलें")) },
+                                    leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                                    onClick = { menuReportId = null; editReport = report
+                                        editName = report.fileName.removeSuffix(".pdf") })
+                                DropdownMenuItem(
+                                    text = { Text(strings.share) },
+                                    onClick = { menuReportId = null
+                                        shareFile(context, java.io.File(report.filePath),
+                                            "application/pdf", strings.share) })
+                                DropdownMenuItem(
+                                    text = { Text(strings.delete) },
+                                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                                    onClick = { menuReportId = null; deleteReport = report })
+                            }
                         }
                     }
                 }
             }
         }
-        item {
+        if (!scannerMode) item {
             Spacer(Modifier.height(16.dp))
             SectionTitle(strings.pdfTools)
             Text(
@@ -2485,6 +2867,22 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null, o
         ConfirmDeleteDialog(report.fileName,
             onDismiss = { deleteReport = null },
             onConfirm = { vm.deleteReport(report); deleteReport = null })
+    }
+    editReport?.let { report ->
+        AlertDialog(
+            onDismissRequest = { editReport = null },
+            title = { Text(trText("Edit PDF name", "PDF नाम बदलें")) },
+            text = { FormField(trText("PDF name", "PDF का नाम"), editName) { editName = it } },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.renameReport(report, editName); editReport = null
+                    showToast(context, trText("Saved", "सेव हो गया"))
+                }, enabled = editName.isNotBlank()) { Text(strings.save) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editReport = null }) { Text(strings.cancel) }
+            }
+        )
     }
     clearReportsSite?.let { site ->
         ConfirmDeleteDialog(site.name + " · " + shownReports.size + " PDF",
@@ -3142,7 +3540,6 @@ fun SiteDetailScreen(
     if (dashSection == "cracks") {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             item {
-                SectionTitle(trText("Crack History", "क्रैक हिस्ट्री"))
                 val ctx = LocalContext.current
                 val scope = rememberCoroutineScope()
                 var generating by remember { mutableStateOf(false) }
@@ -3229,7 +3626,6 @@ fun SiteDetailScreen(
     if (dashSection == "plans") {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             item {
-                SectionTitle(trText("Add Plan", "योजना जोड़ें"))
                 Button(onClick = onAddPhoto, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
                     Text(trText("+ Add Plan", "+ योजना जोड़ें"))
@@ -3289,7 +3685,6 @@ fun SiteDetailScreen(
     if (dashSection == "notes") {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             item {
-                SectionTitle("📝 Notes & Tasks")
                 FormField(strings.progressNote, progressText,
                     onValueChange = { progressText = it }, singleLine = false)
                 Button(onClick = {
@@ -3338,7 +3733,6 @@ fun SiteDetailScreen(
         val ctx = androidx.compose.ui.platform.LocalContext.current
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(16.dp)) {
-            SectionTitle(trText("Location", "स्थान"))
             Text(building.address.ifBlank {
                 trText("Add Location", "स्थान जोड़ें")
             }, fontWeight = FontWeight.SemiBold)
@@ -3375,15 +3769,6 @@ fun SiteDetailScreen(
             )
             if (building.notes.isNotBlank()) Text(building.notes)
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = { deleteSite = true }, modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Filled.Delete, contentDescription = null)
-                Spacer(Modifier.width(6.dp)); Text(strings.deleteSite)
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Text("Site Dashboard", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
                 trText("Crack photos", "क्रैक फ़ोटो") + " ${cracks.size} · " +
                     trText("Reports", "रिपोर्ट") + " ${data.reports.count { it.buildingId == building.id }} · " +
@@ -3402,13 +3787,15 @@ fun SiteDetailScreen(
             Spacer(Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically) {
-                HomeTile(Icons.Filled.PhotoLibrary, "Add Plan", Modifier.weight(1f)) {
-                    onDashSection("plans")
-                }
-                Spacer(Modifier.width(6.dp))
-                Button(onClick = onAddPhoto,
-                    colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
-                    Text("+", fontWeight = FontWeight.Bold)
+                Box(Modifier.weight(1f)) {
+                    HomeTile(Icons.Filled.PhotoLibrary, "Add Plan", Modifier.fillMaxWidth()) {
+                        onDashSection("plans")
+                    }
+                    SmallFloatingActionButton(
+                        onClick = onAddPhoto,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(38.dp),
+                        containerColor = BrandOrange, contentColor = Color.White
+                    ) { Icon(Icons.Filled.Add, contentDescription = "Add Plan") }
                 }
                 Spacer(Modifier.width(10.dp))
                 HomeTile(Icons.Filled.Edit, "Notes & Tasks", Modifier.weight(1f)) {
@@ -3417,86 +3804,6 @@ fun SiteDetailScreen(
             }
             Spacer(Modifier.height(12.dp))
 
-            SectionTitle(strings.elementsMembers)
-            Text(
-                strings.hierarchyNote,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
-            Button(
-                onClick = { memberFormTarget = null; memberFormOpen = true },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(strings.addElementMember) }
-            if (members.isEmpty()) EmptyText(strings.noElementsYet)
-        }
-        memberGroups.forEach { (groupLabel, groupMembers) ->
-            item {
-                Text(
-                    groupLabel, fontWeight = FontWeight.Bold, color = BrandBlue,
-                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
-                )
-            }
-            items(groupMembers) { member ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(member.name, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                listOf(member.type, member.notes)
-                                    .filter { it.isNotBlank() }.joinToString(" | "),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        IconButton(
-                            onClick = { memberFormTarget = member; memberFormOpen = true }
-                        ) {
-                            Icon(
-                                Icons.Filled.Edit,
-                                contentDescription = strings.editElementMember
-                            )
-                        }
-                        IconButton(onClick = { deleteMember = member }) {
-                            Icon(Icons.Filled.Delete, contentDescription = strings.delete)
-                        }
-                    }
-                }
-            }
-        }
-        item {
-            SectionTitle(strings.testing)
-            Text(
-                strings.concretePours,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
-            Button(onClick = onAddPour, modifier = Modifier.fillMaxWidth()) {
-                Text(strings.addPour)
-            }
-            if (pours.isEmpty()) EmptyText(strings.noPoursYet)
-        }
-        items(pours) { pour ->
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                    .clickable { onOpenPour(pour.id) },
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(pour.title, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Grade ${pour.grade} | Cast ${formatDate(pour.castingDate)}" +
-                            (if (pour.membersText.isNotBlank()) " | ${pour.membersText}" else ""),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
         }
     }
 
@@ -3976,7 +4283,7 @@ fun SitePicker(data: AppData, selectedId: Long?, onSelect: (Long) -> Unit) {
     val strings = LocalStrings.current
     val labels = siteLabels(data)
     val selectedName = labels[selectedId] ?: strings.selectSite
-    OptionField(strings.sites, selectedName, data.buildings.map { labels[it.id] ?: it.name }) { label ->
+    OptionField(trText("Site", "साइट"), selectedName, data.buildings.map { labels[it.id] ?: it.name }) { label ->
         data.buildings.firstOrNull { labels[it.id] == label }?.let { onSelect(it.id) }
     }
 }
@@ -4057,8 +4364,7 @@ fun PhotoFormDialog(
         }
     ) {
         SitePicker(data, buildingId) { buildingId = it; memberId = null }
-        MemberPicker(data, buildingId, memberId) { memberId = it }
-        PhotoField(trText("Plan photo / PDF *", "योजना फ़ोटो / PDF *"), path, allowPdf = true) { path = it }
+        PhotoField(trText("Plan photo / PDF *", "योजना फ़ोटो / PDF *"), path, allowPdf = true, autoOpenChoice = true) { path = it }
         FormField("Date (yyyy-MM-dd)", dateText) { dateText = it }
         FormField(trText("Plan text", "योजना का विवरण"), note) { note = it }
     }
@@ -4067,6 +4373,7 @@ fun PhotoFormDialog(
 @Composable
 fun CrackFormDialog(
     data: AppData, presetBuildingId: Long?, existing: CrackRecord? = null,
+    onAddSite: () -> Unit = {},
     onDismiss: () -> Unit, onSave: (CrackRecord) -> Unit
 ) {
     var buildingId by remember {
@@ -4098,7 +4405,7 @@ fun CrackFormDialog(
 
     FormDialog(
         title = if (existing == null) "Crack Record" else "Edit Crack Record",
-        saveEnabled = buildingId != null && date != null && repeatValid,
+        saveEnabled = buildingId != null && closePath.isNotBlank() && date != null && repeatValid,
         onDismiss = onDismiss,
         onSave = {
             val base = existing ?: CrackRecord(
@@ -4117,35 +4424,20 @@ fun CrackFormDialog(
             )
         }
     ) {
-        SitePicker(data, buildingId) { buildingId = it; memberId = null }
-        MemberPicker(data, buildingId, memberId) { memberId = it }
-        PhotoField("Crack photo", closePath) { closePath = it }
-        FormField("Remark", remark) { remark = it }
-        FormField("Title", title) { title = it }
-        FormField("Location", location) { location = it }
-        PhotoField("Wide photo", widePath) { widePath = it }
-        FormField("Date (yyyy-MM-dd)", dateText) { dateText = it }
-        FormField("Measured width (mm)", widthText) { widthText = it }
-        Spacer(Modifier.height(8.dp))
-        Text(LocalStrings.current.seriousSigns, fontWeight = FontWeight.Bold)
-        Text(
-            "Tick anything you see. This does not decide safety; " +
-                "it only helps an engineer review faster.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        SERIOUS_SIGNS.forEach { sign ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = signs.contains(sign),
-                    onCheckedChange = { checked ->
-                        signs = if (checked) signs + sign else signs - sign
-                    }
-                )
-                Text(sign)
+        if (data.buildings.isEmpty()) {
+            Text(trText("Add a site first", "पहले साइट जोड़ें"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onAddSite, modifier = Modifier.fillMaxWidth()) {
+                Text(trText("+ Add Site", "+ साइट जोड़ें"))
             }
+        } else {
+            SitePicker(data, buildingId) { buildingId = it; memberId = null }
         }
-        FormField("Note", note) { note = it }
-        FormField("Repeat check date (yyyy-MM-dd)", repeatText) { repeatText = it }
+        PhotoField(trText("Crack photo", "क्रैक फ़ोटो"), closePath, autoOpenChoice = existing == null) { closePath = it }
+        if (closePath.isNotBlank()) {
+            FormField(trText("Remark", "टिप्पणी"), remark) { remark = it }
+        }
     }
 }
 

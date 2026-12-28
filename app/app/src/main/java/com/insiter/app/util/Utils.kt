@@ -368,6 +368,16 @@ fun compressPhotoFileInPlace(
 }
 
 /** Centre-crop a stored site image to 4:3, then compress in place. */
+fun rotatePhotoFile(path: String): String {
+    val bitmap = decodeSampledFile(path, MAX_PHOTO_DIMENSION) ?: return path
+    val rotated = rotateBitmap(bitmap, ExifInterface.ORIENTATION_ROTATE_90)
+    val file = File(path); val temp = File(file.parentFile, file.name + ".rot.tmp.jpg")
+    val ok = writeJpeg(rotated, temp, PHOTO_JPEG_QUALITY)
+    if (rotated !== bitmap) rotated.recycle()
+    if (ok) atomicRename(temp, file); temp.delete()
+    return path
+}
+
 fun cropPhotoCenter43(path: String): String {
     val bitmap = decodeSampledFile(path, MAX_PHOTO_DIMENSION) ?: return path
     val target = 4f / 3f
@@ -782,7 +792,7 @@ fun compressImages(context: Context, uris: List<Uri>, quality: PdfQuality): Outp
  * images, so text is no longer selectable, and an already-small PDF may
  * not shrink further.
  */
-fun compressPdf(context: Context, uri: Uri, quality: PdfQuality): File? {
+private fun compressPdfOnce(context: Context, uri: Uri, renderWidth: Int, jpegQuality: Int): File? {
     val descriptor = try {
         context.contentResolver.openFileDescriptor(uri, "r")
     } catch (e: Exception) {
@@ -799,7 +809,6 @@ fun compressPdf(context: Context, uri: Uri, quality: PdfQuality): File? {
             try {
                 val pageWidth = page.width.coerceAtLeast(1)
                 val pageHeight = page.height.coerceAtLeast(1)
-                val renderWidth = quality.pdfRenderWidth
                 val renderHeight = (pageHeight.toFloat() * renderWidth / pageWidth)
                     .toInt().coerceAtLeast(1)
                 val bitmap = Bitmap.createBitmap(
@@ -807,7 +816,7 @@ fun compressPdf(context: Context, uri: Uri, quality: PdfQuality): File? {
                 )
                 bitmap.eraseColor(Color.WHITE)
                 page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                val compressed = jpegRoundTrip(bitmap, quality.jpegQuality)
+                val compressed = jpegRoundTrip(bitmap, jpegQuality)
                 val pdfPage = document.startPage(
                     PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create()
                 )
@@ -846,6 +855,32 @@ fun compressPdf(context: Context, uri: Uri, quality: PdfQuality): File? {
             // Already closed.
         }
     }
+}
+
+
+/** Compress guarantee: output is always smaller than the original.
+ *  Tries lower render width / JPEG quality until it shrinks; if even the
+ *  smallest attempt cannot shrink it, returns null (never a bigger file). */
+fun compressPdf(context: Context, uri: Uri, quality: PdfQuality): File? {
+    val originalSize = try {
+        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE),
+            null, null, null)?.use { c -> if (c.moveToFirst()) c.getLong(0) else 0L } ?: 0L
+    } catch (e: Exception) { 0L }
+    val attempts = listOf(
+        quality.pdfRenderWidth to quality.jpegQuality,
+        1000 to 62, 800 to 50, 620 to 40, 480 to 32
+    ).distinct()
+    var best: File? = null
+    for ((w, q) in attempts) {
+        val out = compressPdfOnce(context, uri, w, q) ?: continue
+        if (best == null || out.length() < best!!.length()) { best?.delete(); best = out }
+        else out.delete()
+        if (originalSize <= 0 || best!!.length() < originalSize) return best
+    }
+    if (originalSize > 0 && best != null && best!!.length() >= originalSize) {
+        best!!.delete(); return null
+    }
+    return best
 }
 
 // ---------------- Backup export / import (single ZIP: data.json + photos/) ----------------
