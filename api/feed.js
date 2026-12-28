@@ -7,6 +7,18 @@ module.exports = async (req, res) => {
     const r = await fetch(url);
     if (!r.ok) throw new Error('feed ' + r.status);
     const data = await r.json();
+    // Terms / Privacy / About posts live in Settings/About, not in Feed.
+    const isPolicy = (e) => {
+      const link = (e.link || []).find((l) => l.rel === 'alternate');
+      const u = ((link && link.href) || '').toLowerCase();
+      const t = (((e.title || {}).$t) || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+      return /terms-and-conditions|privacy-policy|about-insiter/.test(u) ||
+        t === 'terms and conditions' || t === 'privacy policy' ||
+        t === 'about insiter' || t.startsWith('about insiter ');
+    };
+    if (data.feed && Array.isArray(data.feed.entry)) {
+      data.feed.entry = data.feed.entry.filter((e) => !isPolicy(e));
+    }
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
     res.status(200).json(data);
   } catch (e) {

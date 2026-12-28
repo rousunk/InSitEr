@@ -1082,6 +1082,14 @@ fun DueRow(due: DueItem, onClick: () -> Unit) {
  * w320 thumbnails. Articles and images are cached in memory and in
  * cacheDir, so tapping a card opens instantly with no reload.
  */
+fun isPolicyPost(url: String, title: String): Boolean {
+    val u = url.lowercase()
+    val t = title.lowercase().replace(Regex("[^a-z]+"), " ").trim()
+    return u.contains("terms-and-conditions") || u.contains("privacy-policy") ||
+        u.contains("about-insiter") || t == "terms and conditions" ||
+        t == "privacy policy" || t == "about insiter" || t.startsWith("about insiter ")
+}
+
 object FeedCache {
     private val images = mutableMapOf<String, Bitmap>()
     private var articles: Map<String, String>? = null
@@ -1163,6 +1171,8 @@ object FeedCache {
                     if (l.optString("rel") == "alternate") href = l.optString("href")
                 }
                 if (href.isEmpty()) continue
+                val title0 = e.optJSONObject("title")?.optString("\$t") ?: ""
+                if (isPolicyPost(href, title0)) continue
                 val title = e.optJSONObject("title")?.optString("\$t") ?: ""
                 val html = e.optJSONObject("content")?.optString("\$t")
                     ?: e.optJSONObject("summary")?.optString("\$t") ?: ""
@@ -1288,7 +1298,10 @@ fun LatestBlogSection(onOpenLearn: () -> Unit, onOpenArticle: (LearnArticle) -> 
     var loading by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         val page = withContext(Dispatchers.IO) { FeedCache.loadPage(context, 1) }
+        val hiddenUrls = context.getSharedPreferences("insiter_hidden_posts", Context.MODE_PRIVATE)
+            .getStringSet("urls", emptySet()) ?: emptySet()
         articles = page.ifEmpty { LEARN_ARTICLES }
+            .filter { !isPolicyPost(it.url, it.title) && it.url !in hiddenUrls }
         loading = false
     }
     val todays = articles.filter { isTodayBlog(it.published) }
@@ -1355,9 +1368,21 @@ fun LearnScreen() {
     var pinnedUrls by remember { mutableStateOf(pinPrefs.getStringSet("urls", emptySet())?.toList() ?: emptyList()) }
     fun togglePin(article: LearnArticle) {
         pinnedUrls = if (article.url in pinnedUrls) pinnedUrls - article.url
-            else if (pinnedUrls.size >= 2) { Toast.makeText(context, "Pehle ek article unpin karo (max 2 pin)", Toast.LENGTH_LONG).show(); pinnedUrls }
+            else if (pinnedUrls.size >= 3) { Toast.makeText(context, trText("Pehle ek article unpin karo (max 3 pin)", "पहले एक लेख अनपिन करो (अधिकतम 3 पिन)"), Toast.LENGTH_LONG).show(); pinnedUrls }
             else pinnedUrls + article.url
         pinPrefs.edit().putStringSet("urls", pinnedUrls.toSet()).apply()
+    }
+    val hidePrefs = remember { context.getSharedPreferences("insiter_hidden_posts", Context.MODE_PRIVATE) }
+    var hiddenUrls by remember { mutableStateOf(hidePrefs.getStringSet("urls", emptySet())?.toList() ?: emptyList()) }
+    var showHidden by remember { mutableStateOf(false) }
+    var menuUrl by remember { mutableStateOf<String?>(null) }
+    fun toggleHide(article: LearnArticle) {
+        hiddenUrls = if (article.url in hiddenUrls) hiddenUrls - article.url else hiddenUrls + article.url
+        if (article.url in hiddenUrls) {
+            pinnedUrls = pinnedUrls - article.url
+            pinPrefs.edit().putStringSet("urls", pinnedUrls.toSet()).apply()
+        }
+        hidePrefs.edit().putStringSet("urls", hiddenUrls.toSet()).apply()
     }
     val scope = rememberCoroutineScope()
     fun loadNextPage() {
@@ -1382,7 +1407,10 @@ fun LearnScreen() {
         ArticleScreen(article) { selected = null }
         return
     }
-    val filtered = feedItems.sortedByDescending { it.url in pinnedUrls }.filter { a ->
+    val visibleItems = feedItems.filter { !isPolicyPost(it.url, it.title) }
+    val hiddenItems = visibleItems.filter { it.url in hiddenUrls }
+    val filtered = visibleItems.filter { it.url !in hiddenUrls }
+        .sortedByDescending { it.url in pinnedUrls }.filter { a ->
         query.isBlank() ||
             a.title.contains(query, ignoreCase = true) ||
             a.shortTitle.contains(query, ignoreCase = true) ||
@@ -1429,8 +1457,53 @@ fun LearnScreen() {
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    IconButton(onClick = { togglePin(a) }) {
-                        Text(if (a.url in pinnedUrls) "📌" else "📍")
+                    Box {
+                        IconButton(onClick = { menuUrl = a.url }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = trText("Article options", "लेख विकल्प"))
+                        }
+                        DropdownMenu(expanded = menuUrl == a.url, onDismissRequest = { menuUrl = null }) {
+                            DropdownMenuItem(
+                                text = { Text(if (a.url in pinnedUrls) trText("Unpin", "पिन हटाएँ") else trText("Pin", "पिन करें")) },
+                                onClick = { menuUrl = null; togglePin(a) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(trText("Hide", "छिपाएँ")) },
+                                onClick = { menuUrl = null; toggleHide(a) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (hiddenItems.isNotEmpty()) {
+            item {
+                OutlinedButton(onClick = { showHidden = !showHidden }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (showHidden) trText("Hide hidden", "छिपाए गए बंद करें")
+                        else trText("Hidden", "छिपाए गए") + " (" + hiddenItems.size + ")")
+                }
+            }
+            if (showHidden) items(hiddenItems) { a ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        .clickable { selected = a },
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FeedCardImage(a)
+                        Spacer(Modifier.width(12.dp))
+                        Text(a.shortTitle, modifier = Modifier.weight(1f),
+                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Box {
+                            IconButton(onClick = { menuUrl = a.url }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = trText("Article options", "लेख विकल्प"))
+                            }
+                            DropdownMenu(expanded = menuUrl == a.url, onDismissRequest = { menuUrl = null }) {
+                                DropdownMenuItem(
+                                    text = { Text(trText("Unhide", "वापस दिखाएँ")) },
+                                    onClick = { menuUrl = null; toggleHide(a) }
+                                )
+                            }
+                        }
                     }
                 }
             }

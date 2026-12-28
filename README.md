@@ -61,3 +61,4 @@ Made for owner, school, contractor, engineer, auditor and tester. Photo check is
 app/ website/ api/ docs/ design/ logo/ blog-posts/ blog-pages/
 ```
 - My Sites card: three-dot (⋮) menu with Edit Site (name/city/type/location), Open in Google Maps and Delete (confirmation, Recycle Bin); no separate Open/Relocate buttons on the card or dashboard Location tile — location changes from Edit Site. Small crack-photos count on the card.
+- Feed cards: three-dot (⋮) menu with Pin/Unpin (max 3 pin, pinned on top; 4th pin asks to unpin one first) and Hide/Unhide (hidden posts stay local, bring back from the Hidden button). Terms and Conditions, Privacy Policy and About InSitEr blog posts are filtered out of Feed and Latest Blog for every user (URL slug + title, website + app + /api/feed); they stay inside Settings/About.
