@@ -2332,6 +2332,9 @@ fun SiteDetailScreen(
                     .filter { it.isNotBlank() }.joinToString(" | "),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (building.photoPath.isNotBlank()) {
+                PhotoThumb(building.photoPath, Modifier.fillMaxWidth().height(200.dp).padding(vertical = 8.dp))
+            }
             if (building.notes.isNotBlank()) Text(building.notes)
             if (building.mapsUrl.isNotBlank()) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -2898,6 +2901,7 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
         "House" -> "Residential"; "School", "Office", "Hospital", "Shop" -> "Commercial"
         null -> "Commercial"; else -> existing.type }) }
     var mapsUrl by remember { mutableStateOf(existing?.mapsUrl ?: "") }
+    var photoPath by remember { mutableStateOf(existing?.photoPath ?: "") }
     var locStatus by remember { mutableStateOf("") }
     val context = androidx.compose.ui.platform.LocalContext.current
     fun saveDeviceLocation() {
@@ -2923,7 +2927,7 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
         onSave = {
             onSave(
                 (existing ?: Building(name = name)).copy(
-                    name = capWords(name.trim()).take(60), address = capWords(city.trim()).take(40), type = type, mapsUrl = mapsUrl
+                    name = capWords(name.trim()).take(60), address = capWords(city.trim()).take(40), type = type, mapsUrl = mapsUrl, photoPath = photoPath
                 )
             )
         }
@@ -2934,6 +2938,7 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
             listOf("Commercial", "Residential", "Personal", "Other")
         ) { type = it }
         FormField("City (e.g. Delhi)", city) { city = capWords(it).take(40) }
+        PhotoField(trText("Site photo (optional) — camera or gallery", "साइट फ़ोटो (वैकल्पिक) — कैमरा या गैलरी"), photoPath) { photoPath = it }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = {
             locPermission.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
