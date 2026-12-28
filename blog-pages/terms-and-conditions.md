@@ -6,6 +6,10 @@ Last updated: 28 December 2026
 
 These Terms apply to the InSitEr Android app and this blog. By using the app or reading this blog, you accept these Terms.
 
+## Age
+
+InSitEr is for users aged 13 years and above (13+). If you are under 13, please do not use the app or this blog.
+
 ## What InSitEr is
 
 InSitEr is a record-keeping and learning tool. It helps you record site and structure details, concrete cube test, rebound hammer and UPV readings, crack photographs with dates, test due dates and inspection notes, and to prepare reports from your own records. This blog publishes general learning articles on concrete testing and structural safety.

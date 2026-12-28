@@ -498,7 +498,7 @@ fun InSitErApp(vm: AppViewModel) {
                                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                             type = "text/plain"
                                             putExtra(android.content.Intent.EXTRA_TEXT,
-                                                "👷🏠 InSitEr – Your site record, in your pocket.\n\n📷 Crack photos, PDF reports, document scan and IS Codes, sab ek app me.\n\n📲 Download: https://play.google.com/store/apps/details?id=com.InSitEr.app")
+                                                "👷🏠 InSitEr – Your site record, in your pocket.\n\n📷 Crack photos, PDF reports, document scan and IS Codes, sab ek app me.\n\n📲 Download: https://play.google.com/store/apps/details?id=com.insiter.app")
                                         }
                                         context.startActivity(android.content.Intent.createChooser(send, "Share App"))
                                     } catch (e: Throwable) { }
@@ -3699,7 +3699,9 @@ private const val PRIVACY_TEXT =
         "Contact: info.insiter@gmail.com"
 
 private const val TERMS_TEXT =
-    "InSitEr is a record-keeping and learning tool.\n\n" +
+    "Age: InSitEr is for users aged 13 years and above (13+). If you are " +
+        "under 13, please do not use this app.\n\n" +
+        "InSitEr is a record-keeping and learning tool.\n\n" +
         "It helps you record site details, elements/members, concrete testing, " +
         "progress notes, crack photographs, due dates and reports from your own " +
         "records. It does not certify that any site, structure, element or concrete " +
@@ -3746,7 +3748,9 @@ private const val PRIVACY_TEXT_HI =
         "संपर्क: info.insiter@gmail.com"
 
 private const val TERMS_TEXT_HI =
-    "InSitEr रिकॉर्ड रखने और सीखने का साधन है।\n\n" +
+    "उम्र: InSitEr 13 साल और उससे अधिक उम्र (13+) के उपयोगकर्ताओं के लिए है। " +
+        "यदि आपकी उम्र 13 से कम है, तो कृपया इस ऐप का उपयोग न करें।\n\n" +
+        "InSitEr रिकॉर्ड रखने और सीखने का साधन है।\n\n" +
         "यह आपके अपने रिकॉर्ड से साइट विवरण, एलिमेंट/मेंबर, कंक्रीट परीक्षण, प्रगति नोट, क्रैक फ़ोटो, देय तारीख़ें और रिपोर्ट रिकॉर्ड करने में मदद करता है। यह प्रमाणित नहीं करता कि कोई साइट, संरचना, एलिमेंट या कंक्रीट सुरक्षित है या असुरक्षित। कोई भी स्वास्थ्य सारांश केवल आपके दर्ज रिकॉर्ड पर आधारित संकेत है, सुरक्षा प्रमाणपत्र नहीं।\n\n" +
         "सुरक्षा, मरम्मत या निरंतर उपयोग का अंतिम निर्णय हमेशा उचित निरीक्षण और परीक्षण के बाद योग्य इंजीनियर द्वारा लिया जाना चाहिए। ऐप, कैलकुलेटर अनुमान या ब्लॉग लेखों को पेशेवर इंजीनियरिंग निर्णय का विकल्प न मानें।\n\n" +
         "प्रविष्टियों की शुद्धता और महत्वपूर्ण रिपोर्टों का बैकअप रखना आपकी ज़िम्मेदारी है। ऐप द्वारा बनाई रिपोर्टों को किसी प्राधिकरण द्वारा जारी प्रमाणपत्र के रूप में प्रस्तुत न करें।\n\n" +
