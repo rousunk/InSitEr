@@ -1,0 +1,66 @@
+name: Android APK + AAB
+
+# Manual run only: GitHub repo > Actions tab > "Android APK + AAB" > Run workflow.
+# Builds debug APK (phone par install/test) + debug AAB (Play Store format check).
+# Signed release build baad me, keystore ke saath alag se hoga.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept SDK licences and install platform 35
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      # Gradle cache: dependencies + wrapper dobara download nahi honge,
+      # dusri run fast hogi aur system par load kam padega.
+      - name: Set up Gradle (with cache)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+          cache-read-only: false
+
+      # gradle-wrapper.jar binary hai; repo me na ho to .b64 copy se restore karo.
+      - name: Restore gradle wrapper jar if missing
+        run: |
+          if [ ! -f app/gradle/wrapper/gradle-wrapper.jar ] && [ -f app/gradle/wrapper/gradle-wrapper.jar.b64 ]; then
+            base64 -d app/gradle/wrapper/gradle-wrapper.jar.b64 > app/gradle/wrapper/gradle-wrapper.jar
+          fi
+          chmod +x app/gradlew
+          ls -l app/gradle/wrapper/
+
+      - name: Build debug APK and AAB
+        working-directory: app
+        run: ./gradlew assembleDebug bundleDebug --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: InSitEr-debug-apk
+          path: app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: InSitEr-debug-aab
+          path: app/app/build/outputs/bundle/debug/app-debug.aab
+          if-no-files-found: error
