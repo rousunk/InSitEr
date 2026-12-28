@@ -234,7 +234,7 @@ private val ENGLISH_STRINGS: Map<String, String> = mapOf(
     "my_sites" to "My Sites",
     "site_photo" to "Site Photo",
     "crack_photo" to "Crack Photo",
-    "learn" to "Learn",
+    "learn" to "Feed",
     "learn_sub" to "Cube test, crack inspection and more guides (online)",
     "tagline" to "Site records, photos and tests",
     "health_score" to "Health Score",

@@ -136,7 +136,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-enum class Tab { HOME, SITES, DUE, REPORTS }
+enum class Tab { HOME, SITES, FEED, IS_CODES }
 
 /** Current language's main UI labels, provided at the app root. */
 val LocalStrings = staticCompositionLocalOf { uiStrings(AppLanguage.ENGLISH) }
@@ -234,6 +234,7 @@ fun InSitErApp(vm: AppViewModel) {
     var showSettings by remember { mutableStateOf(false) }
     var showLearn by remember { mutableStateOf(false) }
     var showCalculator by remember { mutableStateOf(false) }
+    var showScanner by remember { mutableStateOf(false) }
 
     // Form dialogs. A null building in buildingForm with flag true means "add".
     var buildingFormOpen by remember { mutableStateOf(false) }
@@ -266,6 +267,7 @@ fun InSitErApp(vm: AppViewModel) {
 
     val title = when {
         showLearn -> strings.learn
+        showScanner -> "Scanner PDF"
         showCalculator -> strings.calculator
         showSettings -> strings.settings
         crackId != null -> strings.crackRecord
@@ -274,11 +276,12 @@ fun InSitErApp(vm: AppViewModel) {
             ?: strings.sites
         else -> "InSitEr"
     }
-    val showBack = showSettings || showLearn || showCalculator ||
+    val showBack = showSettings || showLearn || showCalculator || showScanner ||
         crackId != null || pourId != null || buildingId != null
     fun goBack() {
         when {
             showLearn -> showLearn = false
+            showScanner -> showScanner = false
             showCalculator -> showCalculator = false
             crackId != null -> crackId = null
             pourId != null -> pourId = null
@@ -302,7 +305,7 @@ fun InSitErApp(vm: AppViewModel) {
                     }
                 },
                 actions = {
-                    if (!showSettings && !showLearn && !showCalculator) {
+                    if (false) {
                         IconButton(onClick = { showSettings = true }) {
                             Icon(Icons.Filled.Settings, contentDescription = strings.settings)
                         }
@@ -316,7 +319,7 @@ fun InSitErApp(vm: AppViewModel) {
                     selected = tab == Tab.HOME && !showBack,
                     onClick = {
                         tab = Tab.HOME; buildingId = null; crackId = null
-                        pourId = null; showSettings = false; showLearn = false; showCalculator = false
+                        pourId = null; showSettings = false; showLearn = false; showCalculator = false; showScanner = false
                     },
                     icon = { Icon(Icons.Filled.Home, contentDescription = strings.home) },
                     label = { Text(strings.home) }
@@ -325,34 +328,35 @@ fun InSitErApp(vm: AppViewModel) {
                     selected = tab == Tab.SITES && !showBack,
                     onClick = {
                         tab = Tab.SITES; buildingId = null; crackId = null
-                        pourId = null; showSettings = false; showLearn = false; showCalculator = false
+                        pourId = null; showSettings = false; showLearn = false; showCalculator = false; showScanner = false
                     },
                     icon = { Icon(Icons.Filled.Apartment, contentDescription = strings.sites) },
                     label = { Text(strings.sites) }
                 )
                 NavigationBarItem(
-                    selected = tab == Tab.DUE && !showBack,
+                    selected = tab == Tab.FEED && !showBack,
                     onClick = {
-                        tab = Tab.DUE; buildingId = null; crackId = null
-                        pourId = null; showSettings = false; showLearn = false; showCalculator = false
+                        tab = Tab.FEED; buildingId = null; crackId = null
+                        pourId = null; showSettings = false; showLearn = false; showCalculator = false; showScanner = false
                     },
-                    icon = { Icon(Icons.Filled.Schedule, contentDescription = strings.due) },
-                    label = { Text(strings.due) }
+                    icon = { Icon(Icons.Filled.MenuBook, contentDescription = "Feed") },
+                    label = { Text("Feed") }
                 )
                 NavigationBarItem(
-                    selected = tab == Tab.REPORTS && !showBack,
+                    selected = tab == Tab.IS_CODES && !showBack,
                     onClick = {
-                        tab = Tab.REPORTS; buildingId = null; crackId = null
-                        pourId = null; showSettings = false; showLearn = false; showCalculator = false
+                        tab = Tab.IS_CODES; buildingId = null; crackId = null
+                        pourId = null; showSettings = false; showLearn = false; showCalculator = false; showScanner = false
                     },
-                    icon = { Icon(Icons.Filled.Assignment, contentDescription = strings.reports) },
-                    label = { Text(strings.reports) }
+                    icon = { Icon(Icons.Filled.Assignment, contentDescription = "IS Codes") },
+                    label = { Text("IS Codes") }
                 )
             }
         }
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             when {
+                showScanner -> ReportsScreen(data)
                 showLearn -> LearnScreen()
                 showCalculator -> CalculatorScreen()
                 showSettings -> SettingsScreen(
@@ -392,8 +396,8 @@ fun InSitErApp(vm: AppViewModel) {
                         if (!needSite()) { crackFormBuildingId = null; crackFormOpen = true }
                     },
                     onMySites = { tab = Tab.SITES },
-                    onOpenDue = { tab = Tab.DUE },
-                    onOpenReports = { tab = Tab.REPORTS },
+                    onOpenDue = { tab = Tab.SITES },
+                    onOpenReports = { showScanner = true },
                     onOpenLearn = { showLearn = true },
                     onOpenCalculator = { showCalculator = true },
                     onOpenSite = { buildingId = it }
@@ -406,13 +410,8 @@ fun InSitErApp(vm: AppViewModel) {
                         buildingFormTarget = site; buildingFormOpen = true
                     }
                 )
-                tab == Tab.DUE -> DueScreen(
-                    vm = vm, data = data,
-                    onAddReminder = { reminderFormOpen = true },
-                    onOpenCrack = { crackId = it },
-                    onOpenPour = { pourId = it }
-                )
-                tab == Tab.REPORTS -> ReportsScreen(data)
+                tab == Tab.FEED -> LearnScreen()
+                tab == Tab.IS_CODES -> IsCodesScreen()
             }
         }
     }
@@ -681,92 +680,34 @@ fun HomeScreen(
             }
             Spacer(Modifier.height(12.dp))
 
-            // Compact site health (record status only, no safety claim).
-            Card(
-                modifier = Modifier.fillMaxWidth()
-                    .clickable(enabled = healthSite != null) {
-                        healthSite?.let { onOpenSite(it.id) }
-                    },
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        if (healthSite == null) strings.siteHealth
-                        else "${strings.siteHealth}: ${healthSite.name}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        HealthStat(strings.complete, health.complete, BrandBlue)
-                        HealthStat(strings.pending, health.pending, BrandOrange)
-                        HealthStat(strings.overdue, health.overdue, BrandOrange)
-                        HealthStat(
-                            strings.records, health.recordCount,
-                            MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        strings.healthNote,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-
-            HomeCarousel(
-                onAddSite = onAddSite,
-                onCrackPhoto = onCrackPhoto,
-                onMySites = onMySites,
-                onOpenDue = onOpenDue,
-                onOpenReports = onOpenReports,
-                onOpenLearn = onOpenLearn,
-                onOpenCalculator = onOpenCalculator,
-                onSitePhoto = onSitePhoto
-            )
             Spacer(Modifier.height(16.dp))
 
             // Few tiles only. No duplicate Add Site tile (it is in the carousel).
             Row(modifier = Modifier.fillMaxWidth()) {
                 HomeTile(
-                    Icons.Filled.Apartment, strings.mySites,
+                    Icons.Filled.Apartment, "Recent Sites",
                     Modifier.weight(1f), onMySites
                 )
                 Spacer(Modifier.width(12.dp))
                 HomeTile(
-                    Icons.Filled.CameraAlt, strings.sitePhoto,
-                    Modifier.weight(1f), onSitePhoto
+                    Icons.Filled.CameraAlt, strings.crackPhoto,
+                    Modifier.weight(1f), onCrackPhoto
                 )
             }
             Spacer(Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
                 HomeTile(
-                    Icons.Filled.PhotoLibrary, strings.crackPhoto,
-                    Modifier.weight(1f), onCrackPhoto
+                    Icons.Filled.Calculate, strings.calculator,
+                    Modifier.weight(1f), onOpenCalculator
                 )
                 Spacer(Modifier.width(12.dp))
                 HomeTile(
-                    Icons.Filled.Schedule, strings.dueToday,
-                    Modifier.weight(1f), onOpenDue
+                    Icons.Filled.PhotoLibrary, "Scanner PDF",
+                    Modifier.weight(1f), onOpenReports
                 )
             }
             Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SectionTitle(strings.dueToday)
-                TextButton(onClick = onOpenDue) { Text(strings.seeAll) }
-            }
-            if (dueToday.isEmpty()) EmptyText(strings.nothingDueToday)
         }
-        items(dueToday.take(5)) { due -> DueRow(due, onClick = onOpenDue) }
         item {
             if (data.buildings.isNotEmpty()) {
                 SectionTitle(strings.mySites)
@@ -1074,6 +1015,36 @@ fun LearnScreen() {
                 onClick = { openUrl(context, BLOG_URL) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text(strings.learnBlog) }
+        }
+    }
+}
+
+
+// ---------------- IS Codes (5-7 important, official links only) ----------------
+@Composable
+fun IsCodesScreen() {
+    val context = LocalContext.current
+    val codes = listOf(
+        Triple("IS 456", "Plain and Reinforced Concrete", "https://www.bis.gov.in"),
+        Triple("IS 516", "Methods of Tests for Strength of Concrete", "https://www.bis.gov.in"),
+        Triple("IS 1893", "Earthquake Resistant Design", "https://www.bis.gov.in"),
+        Triple("IS 13920", "Ductile Detailing of RC Structures", "https://www.bis.gov.in"),
+        Triple("IS 875", "Design Loads for Buildings", "https://www.bis.gov.in"),
+        Triple("IS 15988", "Seismic Evaluation and Retrofitting", "https://www.bis.gov.in")
+    )
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        item {
+            Text("Important IS Codes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Official BIS link opens in browser. Full code is BIS copyright, not stored in app.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(12.dp))
+        }
+        items(codes) { (code, name, url) ->
+            Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { openUrl(context, url) }, shape = RoundedCornerShape(14.dp)) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(code, fontWeight = FontWeight.Bold, color = BrandOrange)
+                    Text(name)
+                }
+            }
         }
     }
 }
