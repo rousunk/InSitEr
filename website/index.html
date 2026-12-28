@@ -303,8 +303,11 @@ window.addEventListener('unhandledrejection',function(e){
     <div id="scanActions" style="display:none;text-align:left;margin-top:14px">
       <label>Quality</label>
       <select id="scanQuality"><option value="high" selected>High quality</option><option value="balanced">Balanced</option><option value="small">Small size (compress)</option></select>
-      <p class="row"><button class="btn ghost grow" onclick="choosePhoto('scanPhoto')">Add Page</button>
-      <button class="btn navy grow" onclick="makeScanPdf()">OK, Make PDF</button></p>
+      <p class="row"><button class="btn ghost grow" onclick="choosePhoto('scanPhoto')">Add Page</button></p>
+      <p class="row" style="flex-wrap:wrap">
+      <button class="btn navy grow" onclick="makeScanPdf('save')">Save PDF</button>
+      <button class="btn orange grow" onclick="makeScanPdf('share')">Share</button>
+      <button class="btn ghost grow" onclick="makeScanPdf('compress')">Compress</button></p>
     </div>
   </div>
   <div class="card">
@@ -1244,8 +1247,12 @@ function delScanPage(i){askDelete(tr('Scan page')+' '+(i+1),()=>{scanImgs.splice
 function delScan(i){const sc=scanHist[i];if(!sc)return;
  askDelete(sc.name,()=>{toBin('scan',sc.name,sc);scanHist.splice(i,1);
  store.set('insiter_scans',scanHist);renderScanHist()})}
-async function makeScanPdf(){if(!scanImgs.length)return toast('Take a scan photo first');
- const qv=$('scanQuality').value;
+async function sharePdfData(name,data){try{const blob=await(await fetch(data)).blob();
+ const file=new File([blob],name,{type:'application/pdf'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return true}}catch(e){if(e&&e.name==='AbortError')return true}
+ const a=document.createElement('a');a.href=data;a.download=name;a.click();return false}
+async function makeScanPdf(mode){if(!scanImgs.length)return toast('Take a scan photo first');
+ const qv=mode==='compress'?'small':$('scanQuality').value;
  const [maxDim,q]=qv==='small'?[1200,.62]:qv==='balanced'?[1800,.82]:[2400,.92];
  const stamp=new Date().toISOString().slice(0,16).replace(/[-:T]/g,'');
  const name='InSitEr_Scan_'+stamp;
@@ -1255,7 +1262,9 @@ async function makeScanPdf(){if(!scanImgs.length)return toast('Take a scan photo
  const data=await makePdf('Scanned Document','Scanned with InSitEr  |  '+fmtDate(new Date().toISOString().slice(0,10)),items,name+'.pdf');
  scanHist.unshift({id:Date.now(),name:name+'.pdf',date:new Date().toISOString().slice(0,10),pages:scanImgs.length,data});
  store.set('insiter_scans',scanHist);scanImgs=[];renderScanPages();renderScanHist();
- $('scanHist').style.display='block';toast('PDF saved')}
+ $('scanHist').style.display='block';
+ if(mode==='share')await sharePdfData(name+'.pdf',data);
+ toast(mode==='compress'?'Compressed PDF saved':'PDF saved')}
 function toggleScanList(show){const el=$('scanHist');const on=show===true?true:el.style.display==='none';
  el.style.display=on?'block':'none';if(on)el.scrollIntoView({behavior:'smooth'})}
 function openScanPdf(i){const sc=scanHist[i];if(!sc||!sc.data)return toast('PDF data not saved on this device');
@@ -1263,6 +1272,7 @@ function openScanPdf(i){const sc=scanHist[i];if(!sc||!sc.data)return toast('PDF 
  const dl=$('pdfModalDownload');dl.href=sc.data;dl.download=sc.name;
  document.body.appendChild($('pdfModal'));$('pdfModal').classList.add('on')}
 function closePdfModal(){$('pdfModal').classList.remove('on');$('pdfModalFrame').src=''}
+async function shareScan(i){const sc=scanHist[i];if(!sc||!sc.data)return toast('PDF data not saved on this device');await sharePdfData(sc.name,sc.data)}
 function editScan(i){const sc=scanHist[i];if(!sc)return;
  const name=prompt(tr('Edit PDF name'),sc.name.replace(/\.pdf$/i,''));
  if(name&&name.trim()){sc.name=name.trim().replace(/[^A-Za-z0-9 _-]/g,'')+'.pdf';
@@ -1274,6 +1284,7 @@ function renderScanHist(){$('scanList').innerHTML=scanHist.length?scanHist.map((
  <div class="sitemenuwrap"><button class="dotsbtn" aria-label="PDF options" onclick="toggleSiteMenu(event,'scanmenu-${i}')">⋮</button>
  <div class="sitemenu" id="scanmenu-${i}" onclick="event.stopPropagation()">
  <button onclick="openScanPdf(${i})">${tr('Open')}</button>
+ <button onclick="shareScan(${i})">Share</button>
  <button onclick="editScan(${i})">✏️ ${tr('Edit')}</button>
  <button class="danger" onclick="delScan(${i})">🗑 ${tr('Delete')}</button>
  </div></div></div>`).join('')

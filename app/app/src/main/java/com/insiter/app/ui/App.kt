@@ -2409,7 +2409,8 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
         .filter { presetSiteId == null || it.buildingId == presetSiteId }
         .sortedByDescending { it.createdAt }
 
-    fun runTool(label: String, produce: suspend () -> OutputFile?) {
+    fun runTool(label: String, after: ((OutputFile) -> Unit)? = null,
+                produce: suspend () -> OutputFile?) {
         if (busy) return
         busy = true
         scope.launch {
@@ -2427,6 +2428,7 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
                         filePath = output.file.absolutePath))
                     showPdfList = true
                 }
+                after?.invoke(output)
             }
         }
     }
@@ -2552,18 +2554,48 @@ fun ReportsScreen(vm: AppViewModel, data: AppData, presetSiteId: Long? = null,
                             "हाई क्वालिटी सबसे अच्छी है। छोटा आकार PDF कंप्रेस करता है।"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button(onClick = {
-                            val pages = scanPages
-                            runTool(trText("Scanner PDF", "स्कैनर PDF")) {
-                                val uris = pages.map { android.net.Uri.fromFile(java.io.File(it)) }
-                                imagesToPdf(context, uris, quality)?.let { f ->
-                                    OutputFile(f, "application/pdf", "Scanner PDF")
+                        Row(Modifier.fillMaxWidth()) {
+                            Button(onClick = {
+                                val pages = scanPages
+                                runTool(trText("Scanner PDF", "स्कैनर PDF")) {
+                                    val uris = pages.map { android.net.Uri.fromFile(java.io.File(it)) }
+                                    imagesToPdf(context, uris, quality)?.let { f ->
+                                        OutputFile(f, "application/pdf", "Scanner PDF")
+                                    }
                                 }
+                                scanPages = emptyList()
+                            }, enabled = !busy, modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Navy)) {
+                                Text(trText("Save PDF", "PDF सेव करें"))
                             }
-                            scanPages = emptyList()
-                        }, enabled = !busy, modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Navy)) {
-                            Text(trText("OK, Make PDF", "ठीक है, PDF बनाएँ"))
+                            Spacer(Modifier.width(8.dp))
+                            Button(onClick = {
+                                val pages = scanPages
+                                runTool(trText("Scanner PDF", "स्कैनर PDF"),
+                                    after = { out -> shareFile(context, out.file, out.mimeType, strings.share) }) {
+                                    val uris = pages.map { android.net.Uri.fromFile(java.io.File(it)) }
+                                    imagesToPdf(context, uris, quality)?.let { f ->
+                                        OutputFile(f, "application/pdf", "Scanner PDF")
+                                    }
+                                }
+                                scanPages = emptyList()
+                            }, enabled = !busy, modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
+                                Text(strings.share)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            OutlinedButton(onClick = {
+                                val pages = scanPages
+                                runTool(trText("Compressed PDF", "कंप्रेस PDF")) {
+                                    val uris = pages.map { android.net.Uri.fromFile(java.io.File(it)) }
+                                    imagesToPdf(context, uris, PdfQuality.SMALL)?.let { f ->
+                                        OutputFile(f, "application/pdf", "Compressed PDF")
+                                    }
+                                }
+                                scanPages = emptyList()
+                            }, enabled = !busy, modifier = Modifier.weight(1f)) {
+                                Text(trText("Compress", "कंप्रेस"))
+                            }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
