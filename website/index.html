@@ -82,6 +82,11 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 .toast.show{opacity:1;transform:translateX(-50%)}
 .refreshbar{position:fixed;top:0;left:0;height:3px;width:0;background:var(--orange);z-index:90;opacity:0}
 .refreshbar.on{opacity:1;animation:refreshslide .8s ease}
+.view.pulling{animation:pulldown .8s ease}
+@keyframes pulldown{0%{transform:translateY(0)}35%{transform:translateY(34px)}100%{transform:translateY(0)}}
+.refreshspin{position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;margin-left:-17px;width:34px;height:34px;border-radius:50%;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.18);display:none;place-items:center;z-index:91;color:var(--orange);font-size:19px}
+.refreshspin.on{display:grid;animation:spin .8s linear}
+@keyframes spin{to{transform:rotate(360deg)}}
 @keyframes refreshslide{0%{width:0}60%{width:75%}100%{width:100%;opacity:0}}
 .reader{background:#fff;border-radius:20px;padding:22px;box-shadow:0 4px 16px rgba(0,39,78,.07);line-height:1.65}
 .reader img{display:block;width:100%;max-width:100%;height:auto;border-radius:14px;background:#eaf2fa}
@@ -445,7 +450,7 @@ window.addEventListener('unhandledrejection',function(e){
   <button data-v="feed" onclick="navClick('feed')"><span>📰</span>Feed</button>
   <button data-v="is" onclick="navClick('is')"><span>§</span>IS Codes</button>
 </nav>
-<div class="refreshbar" id="refreshBar"></div>
+<div class="refreshbar" id="refreshBar"></div><div class="refreshspin" id="refreshSpin">↻</div>
 <div class="toast" id="toast"></div>
 <div class="formmodal" id="sitePhotoModal" onclick="if(event.target===this)closeSitePhoto()"><div class="card">
     <div class="row"><button class="btn ghost" onclick="closeSitePhoto()">← Back</button><h3 class="grow" style="margin:0">Site Photo Update</h3></div>
@@ -638,6 +643,9 @@ function navClick(v){
  viewStack=[];currentView=v;showView(v);
  renderAll();
  if(same){const bar=$('refreshBar');bar.classList.remove('on');void bar.offsetWidth;bar.classList.add('on');
+  const view=$('v-'+v),spin=$('refreshSpin');view.classList.remove('pulling');void view.offsetWidth;view.classList.add('pulling');
+  spin.classList.remove('on');void spin.offsetWidth;spin.classList.add('on');
+  setTimeout(()=>{view.classList.remove('pulling');spin.classList.remove('on')},850);
   if(v==='feed'||v==='home')refreshFeed()}
  window.scrollTo({top:0,behavior:'smooth'});
 }

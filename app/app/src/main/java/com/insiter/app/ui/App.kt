@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -460,7 +462,9 @@ fun InSitErApp(vm: AppViewModel) {
             }
         }
     ) { padding ->
-        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+        val pullY by animateFloatAsState(if (refreshing) 90f else 0f, label = "pullRefresh")
+        Box(modifier = Modifier.padding(padding).fillMaxSize()
+            .graphicsLayer { translationY = pullY }) {
             when {
                 localPdfPath != null -> IsPdfScreen("", localPdfLabel, 1, localPdfPath)
                 isPdfUrl != null -> IsPdfScreen(isPdfUrl!!, isPdfLabel, isPdfPage)
