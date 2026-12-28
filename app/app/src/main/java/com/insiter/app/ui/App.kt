@@ -2911,7 +2911,23 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
                 .firstNotNullOfOrNull { provider -> try { lm.getLastKnownLocation(provider) } catch (_: Exception) { null } }
             if (loc != null) {
                 mapsUrl = "https://www.google.com/maps?q=" + loc.latitude + "," + loc.longitude
-                locStatus = trText("Location saved ✓", "स्थान सेव हो गया ✓")
+                locStatus = trText("Location saved ✓ — edit the Area / City box above if needed.", "स्थान सेव हो गया ✓ — ज़रूरत हो तो ऊपर क्षेत्र / शहर बॉक्स बदल लें।")
+                // Reverse-geocode on a background thread; detected area/city
+                // fills the editable Area / City box, user can change it.
+                Thread {
+                    try {
+                        @Suppress("DEPRECATION")
+                        val addr = android.location.Geocoder(context, java.util.Locale.ENGLISH)
+                            .getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull()
+                        if (addr != null) {
+                            val area = addr.subLocality ?: addr.locality ?: ""
+                            val cityName = addr.locality ?: addr.subAdminArea ?: ""
+                            val place = listOf(area, cityName)
+                                .filter { it.isNotBlank() }.distinct().joinToString(", ")
+                            if (place.isNotBlank()) city = capWords(place).take(60)
+                        }
+                    } catch (_: Exception) { }
+                }.start()
             } else locStatus = trText("Location not available. You can still create the site.", "स्थान उपलब्ध नहीं है। आप फिर भी साइट बना सकते हैं।")
         } catch (_: Exception) {
             locStatus = trText("Location not available. You can still create the site.", "स्थान उपलब्ध नहीं है। आप फिर भी साइट बना सकते हैं।")
@@ -2927,7 +2943,7 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
         onSave = {
             onSave(
                 (existing ?: Building(name = name)).copy(
-                    name = capWords(name.trim()).take(60), address = capWords(city.trim()).take(40), type = type, mapsUrl = mapsUrl, photoPath = photoPath
+                    name = capWords(name.trim()).take(60), address = capWords(city.trim()).take(60), type = type, mapsUrl = mapsUrl, photoPath = photoPath
                 )
             )
         }
@@ -2937,7 +2953,7 @@ fun SiteFormDialog(existing: Building?, onDismiss: () -> Unit, onSave: (Building
             strings.type, type,
             listOf("Commercial", "Residential", "Personal", "Other")
         ) { type = it }
-        FormField("City (e.g. Delhi)", city) { city = capWords(it).take(40) }
+        FormField(trText("Area / City (e.g. Connaught Place, Delhi)", "क्षेत्र / शहर (जैसे कनॉट प्लेस, दिल्ली)"), city) { city = capWords(it).take(60) }
         PhotoField(trText("Site photo (optional) — camera or gallery", "साइट फ़ोटो (वैकल्पिक) — कैमरा या गैलरी"), photoPath) { photoPath = it }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = {
