@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -1029,7 +1030,7 @@ object FeedCache {
     fun cachedImage(url: String): Bitmap? = images[url]
     fun cachedArticle(url: String): String? = articles?.get(url)
 
-    fun loadImage(context: Context, url: String): Bitmap? {
+    fun loadImage(context: Context, url: String, targetWidth: Int = 320): Bitmap? {
         images[url]?.let { return it }
         val file = File(File(context.cacheDir, "feed-images").apply { mkdirs() },
             url.hashCode().toString() + ".jpg")
@@ -1040,7 +1041,7 @@ object FeedCache {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= 320) sample *= 2
+        while (bounds.outWidth / (sample * 2) >= targetWidth) sample *= 2
         val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
             BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         images[url] = bmp
@@ -1111,7 +1112,8 @@ object FeedCache {
                 out.add(LearnArticle(
                     topic = title, title = title, shortTitle = title,
                     keywords = title.lowercase(), url = href,
-                    imageUrl = thumb.replace("/s72-c/", "/w320/")
+                    imageUrl = thumb.replaceFirst("http://", "https://")
+                        .replace(Regex("/(s\\d+(-c)?|w\\d+)/"), "/w640/")
                 ))
             }
             articles = map
@@ -1123,6 +1125,7 @@ object FeedCache {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 8000
         conn.readTimeout = 8000
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) InSitEr/1.0")
         return try {
             if (conn.responseCode == 200) conn.inputStream.readBytes() else null
         } finally { conn.disconnect() }
@@ -1158,6 +1161,43 @@ fun FeedCardImage(article: LearnArticle) {
         ) {
             Icon(Icons.Filled.MenuBook, contentDescription = null, tint = BrandOrange)
         }
+    }
+}
+
+/** Full-width article hero image (w1200). Hidden completely if it fails,
+ *  so a broken image never leaves blank space. */
+@Composable
+fun FeedHeroImage(article: LearnArticle) {
+    val context = LocalContext.current
+    val heroUrl = article.imageUrl.replace(Regex("/(s\\d+(-c)?|w\\d+)/"), "/w1200/")
+    var bmp by remember(heroUrl) { mutableStateOf(FeedCache.cachedImage(heroUrl)) }
+    var failed by remember(heroUrl) { mutableStateOf(heroUrl.isEmpty()) }
+    LaunchedEffect(heroUrl) {
+        if (bmp == null && !failed) {
+            val loaded = withContext(Dispatchers.IO) {
+                FeedCache.loadImage(context, heroUrl, targetWidth = 1080)
+            }
+            if (loaded != null) bmp = loaded else failed = true
+        }
+    }
+    val image = bmp
+    when {
+        image != null -> Image(
+            bitmap = image.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(16.dp))
+        )
+        !failed -> Box(
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.MenuBook, contentDescription = null, tint = BrandOrange)
+        }
+        else -> { /* broken image: no blank space */ }
     }
 }
 
@@ -1292,10 +1332,10 @@ fun ArticleScreen(article: LearnArticle, onBack: () -> Unit) {
     ) {
         OutlinedButton(onClick = onBack) { Text(trText("← Feed","← फ़ीड")) }
         Spacer(Modifier.height(12.dp))
-        FeedCardImage(article)
-        Spacer(Modifier.height(12.dp))
         Text(article.title, style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        FeedHeroImage(article)
         Spacer(Modifier.height(10.dp))
         val body = html
         when {

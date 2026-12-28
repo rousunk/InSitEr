@@ -78,7 +78,8 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:12px 20px;border-radius:99px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
 .reader{background:#fff;border-radius:20px;padding:22px;box-shadow:0 4px 16px rgba(0,39,78,.07);line-height:1.65}
-.reader img{max-width:100%;height:auto;border-radius:14px}
+.reader img{display:block;width:100%;max-width:100%;height:auto;border-radius:14px;background:#eaf2fa}
+.reader .separator{margin:0!important}.reader .separator a{display:block;margin:0!important}
 .reader h2{font-size:22px}.reader table{max-width:100%}
 .pdfview{width:100%;height:72vh;border:1.5px solid var(--line);border-radius:18px;background:#fff}
 #siteList{max-height:55vh;overflow-y:auto;padding-right:2px}
@@ -703,9 +704,9 @@ const FEED=[
  ['InSitEr App Features','Complete site test record in one place','https://insiterapp.blogspot.com/2026/12/insiter-app-features-site-test-recor.html','https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjUyVD5bOS7Awz69kMPB3gaiA5yJHdZsppEbud0lPujGdprKvNNYKRf17oelwMLTXj2JXMqUeffgCSROjzR8rYAqWw8Kkpr2AdhM26WxuH-TDvphb2SDLodE7CHb3hDlwxwBdIIoBHDhzE3FZGhhw9ivGx4YjEEsjEYNgZx7ggV6HYgAbJ5yhvXSojBT-k/w320/06-insiter-features.jpg']];
 let lastFeedKey='';
 let feedItems=[],feedStart=1,feedTotal=null,feedBusy=false,feedDone=false,pinned=store.get('insiter_pins',[]);
-function feedThumb(e){const t=e['media$thumbnail']&&e['media$thumbnail'].url;return t?t.replace(/\/s72-c\//,'/w320/'):''}
+function feedThumb(e){const t=e['media$thumbnail']&&e['media$thumbnail'].url;return t?t.replace(/^http:/,'https:').replace(/\/(s\d+(-c)?|w\d+)\//,'/w640/'):''}
 function feedCard(f){const isPin=pinned.some(x=>x.url===f.url);
- return `<div class="item" onclick="openFeedUrl('${encodeURIComponent(f.url)}')">${f.img?`<img class="feedimg" src="${f.img}" alt="" width="104" height="76" loading="lazy" decoding="async">`:'<div class="ic">📰</div>'}
+ return `<div class="item" onclick="openFeedUrl('${encodeURIComponent(f.url)}')">${f.img?`<img class="feedimg" src="${f.img}" alt="" width="104" height="76" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=ic>📰</div>'">`:'<div class="ic">📰</div>'}
   <div class="grow"><b class="feedtitle" style="color:var(--navy)">${isPin?'📌 ':''}${esc(f.title)}</b><div class="mut feedsub">${esc(f.sub)}</div></div>
   <button class="del" title="Pin" onclick="event.stopPropagation();togglePin('${encodeURIComponent(f.url)}')">${isPin?'📌':'📍'}</button><span>›</span></div>`}
 function togglePin(enc){const url=decodeURIComponent(enc);const i=pinned.findIndex(x=>x.url===url);
@@ -742,10 +743,16 @@ function loadFeedPage(){if(feedBusy||feedDone)return;feedBusy=true;renderFeed();
   const sc=document.createElement('script');
   sc.src='https://insiterapp.blogspot.com/feeds/posts/default?alt=json-in-script&start-index='+feedStart+'&max-results=6&callback='+cb;
   sc.onerror=fail;document.body.appendChild(sc)})}
+function fixArticleImages(){$('articleBody').querySelectorAll('p').forEach(p=>{if(!p.textContent.trim())p.remove()});
+ $('articleBody').querySelectorAll('img').forEach((im,ix)=>{
+ im.referrerPolicy='no-referrer';im.decoding='async';im.loading=ix?'lazy':'eager';
+ im.onerror=()=>{const sep=im.closest('.separator');(sep||im).remove()};
+ const u=im.src.replace(/^http:/,'https:').replace(/\/(s\d+(-c)?|w\d+)\//,'/w1200/');
+ if(u!==im.src)im.src=u;else if(im.complete&&!im.naturalWidth)im.onerror()})}
 function openArticle(i){const f=feedItems[i];if(!f)return;go('article');
  if(f.html){$('articleBody').innerHTML='<h2>'+esc(f.title)+'</h2>'+(lang!=='en'?'<p class="mut">'+tr('Article is in original English.')+'</p>':'')
-  +f.html.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<img /gi,'<img loading="lazy" decoding="async" ')
-  +'<div class="src">'+tr('Source: InSitEr blog')+' — insiterapp.blogspot.com · <a href="'+f.url+'" target="_blank" rel="noopener">'+tr('Original article')+'</a></div>';return}
+  +f.html.replace(/<script[\s\S]*?<\/script>/gi,'')
+  +'<div class="src">'+tr('Source: InSitEr blog')+' — insiterapp.blogspot.com · <a href="'+f.url+'" target="_blank" rel="noopener">'+tr('Original article')+'</a></div>';fixArticleImages();return}
  $('articleBody').innerHTML='<h2>'+esc(f.title)+'</h2><p>'+tr('The article could not be loaded. Check your internet connection.')+'</p><p><a class="btn orange" href="'+f.url+'" target="_blank" rel="noopener">'+tr('Open on the blog')+'</a></p>'}
 (function initFeed(){const c=store.get('insiter_feed_items',null);
  if(c&&c.items&&c.items.length&&Date.now()-c.at<36e5){feedItems=c.items;feedStart=c.start||feedItems.length+1;feedTotal=c.total;feedDone=!!c.done;renderFeed()}
