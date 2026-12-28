@@ -1265,11 +1265,27 @@ fun IsCodesScreen() {
                 Spacer(Modifier.height(12.dp))
             }
             items(codes) { c ->
-                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { selected = c }, shape = RoundedCornerShape(14.dp)) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(c.code, fontWeight = FontWeight.Bold, color = BrandOrange)
-                        Text(c.name)
-                        Text("⭐ Important points and formulas first", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Card(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { selected = c }, shape = RoundedCornerShape(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(96.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(BrandOrange.copy(alpha = 0.12f))
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(c.code, fontWeight = FontWeight.Bold, color = BrandOrange)
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(c.name, fontWeight = FontWeight.SemiBold)
+                            Text("⭐ Important points · Formulas · PDF", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("›", fontWeight = FontWeight.Bold, color = Navy)
                     }
                 }
             }
