@@ -1124,6 +1124,13 @@ fun LearnScreen() {
     }
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         item {
+            Text(strings.learn, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(
+                strings.learnSub,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(Modifier.height(12.dp))
             FormField(strings.searchArticles, query) { query = it }
             Spacer(Modifier.height(8.dp))
             if (filtered.isEmpty()) EmptyText(strings.noArticles)
@@ -2031,7 +2038,7 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit, onOpenTerms: () -> U
             listOf(
                 "Site records with crack photos, automatic date and optional remark",
                 "PDF report with photo, date and remark",
-                "Feed with learning articles, opened inside the app",
+                "Feed with trending learning articles for your field",
                 "Important IS Codes with key points, formulas and PDF",
                 "Simple calculator with history",
                 "Scanner PDF with saved document history"
