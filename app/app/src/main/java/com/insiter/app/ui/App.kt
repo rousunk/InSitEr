@@ -75,6 +75,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -247,6 +248,26 @@ fun InSitErApp(vm: AppViewModel) {
     var showLearn by remember { mutableStateOf(false) }
     var showCalculator by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var refreshKey by remember { mutableStateOf(0) }
+    var lastNavTab by remember { mutableStateOf<Tab?>(null) }
+    var lastNavTime by remember { mutableStateOf(0L) }
+
+    fun navClick(target: Tab) {
+        val now = System.currentTimeMillis()
+        val isDouble = lastNavTab == target && (now - lastNavTime) < 450
+        lastNavTab = target
+        lastNavTime = now
+        tab = target; buildingId = null; crackId = null
+        pourId = null; showSettings = false; showLearn = false
+        showCalculator = false; showScanner = false
+        if (isDouble) {
+            refreshKey++
+            lastNavTab = null
+            lastNavTime = 0L
+            Toast.makeText(context, "Refreshed", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     // Form dialogs. A null building in buildingForm with flag true means "add".
     var buildingFormOpen by remember { mutableStateOf(false) }
@@ -257,8 +278,7 @@ fun InSitErApp(vm: AppViewModel) {
     var crackFormOpen by remember { mutableStateOf(false) }
     var pourFormBuildingId by remember { mutableStateOf<Long?>(null) }
     var reminderFormOpen by remember { mutableStateOf(false) }
-
-    val context = LocalContext.current
+ 
     // Keep cache/generated files within limits; site data itself is untouched.
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -329,37 +349,25 @@ fun InSitErApp(vm: AppViewModel) {
             NavigationBar {
                 NavigationBarItem(
                     selected = tab == Tab.HOME && !showBack,
-                    onClick = {
-                        tab = Tab.HOME; buildingId = null; crackId = null
-                        pourId = null; showSettings = false; showLearn = false; showCalculator = false; showScanner = false
-                    },
+                    onClick = { navClick(Tab.HOME) },
                     icon = { Icon(Icons.Filled.Home, contentDescription = strings.home) },
                     label = { Text(strings.home) }
                 )
                 NavigationBarItem(
                     selected = tab == Tab.SITES && !showBack,
-                    onClick = {
-                        tab = Tab.SITES; buildingId = null; crackId = null
-                        pourId = null; showSettings = false; showLearn = false; showCalculator = false; showScanner = false
-                    },
+                    onClick = { navClick(Tab.SITES) },
                     icon = { Icon(Icons.Filled.Apartment, contentDescription = strings.sites) },
                     label = { Text(strings.sites) }
                 )
                 NavigationBarItem(
                     selected = tab == Tab.FEED && !showBack,
-                    onClick = {
-                        tab = Tab.FEED; buildingId = null; crackId = null
-                        pourId = null; showSettings = false; showLearn = false; showCalculator = false; showScanner = false
-                    },
+                    onClick = { navClick(Tab.FEED) },
                     icon = { Icon(Icons.Filled.MenuBook, contentDescription = "Feed") },
                     label = { Text("Feed") }
                 )
                 NavigationBarItem(
                     selected = tab == Tab.IS_CODES && !showBack,
-                    onClick = {
-                        tab = Tab.IS_CODES; buildingId = null; crackId = null
-                        pourId = null; showSettings = false; showLearn = false; showCalculator = false; showScanner = false
-                    },
+                    onClick = { navClick(Tab.IS_CODES) },
                     icon = { Icon(Icons.Filled.Assignment, contentDescription = "IS Codes") },
                     label = { Text("IS Codes") }
                 )
@@ -367,6 +375,7 @@ fun InSitErApp(vm: AppViewModel) {
         }
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+            key(refreshKey) {
             when {
                 showScanner -> ReportsScreen(data)
                 showLearn -> LearnScreen()
@@ -424,6 +433,7 @@ fun InSitErApp(vm: AppViewModel) {
                 )
                 tab == Tab.FEED -> LearnScreen()
                 tab == Tab.IS_CODES -> IsCodesScreen()
+            }
             }
         }
     }
