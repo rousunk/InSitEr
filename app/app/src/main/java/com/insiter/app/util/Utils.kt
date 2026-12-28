@@ -927,7 +927,7 @@ suspend fun exportBackup(context: Context, dao: InSitErDao): File {
         sites.forEach { put(JSONObject().apply {
             put("id", it.id); put("name", it.name); put("address", it.address)
             put("type", it.type); put("ownerName", it.ownerName); put("notes", it.notes)
-            put("createdAt", it.createdAt)
+            put("createdAt", it.createdAt); put("pinned", it.pinned)
         }) }
     })
     root.put("members", JSONArray().apply {
@@ -1123,7 +1123,7 @@ suspend fun importBackup(context: Context, dao: InSitErDao, uri: Uri): Boolean {
             if (o.optString("name").isBlank()) return false
             sites.add(Building(o.optLong("id"), o.optString("name"), o.optString("address"),
                 o.optString("type", "House"), o.optString("ownerName"), o.optString("notes"),
-                o.optLong("createdAt")))
+                o.optLong("createdAt"), pinned = o.optBoolean("pinned")))
         }
         if (!validIds(sites.map { it.id })) return false
         val siteIds = sites.map { it.id }.toSet()

@@ -292,6 +292,38 @@ fun InSitErApp(vm: AppViewModel) {
     )
     val language by vm.language.collectAsState()
     val strings = uiStrings(language)
+    val splashContext = LocalContext.current
+    var showSplash by remember {
+        mutableStateOf(!splashContext.getSharedPreferences("insiter_ui", Context.MODE_PRIVATE)
+            .getBoolean("splash_shown", false))
+    }
+    if (showSplash) {
+        var started by remember { mutableStateOf(false) }
+        val splashScale by animateFloatAsState(if (started) 1f else 0.72f, label = "splashScale")
+        val splashAlpha by animateFloatAsState(if (started) 1f else 0f, label = "splashAlpha")
+        fun finishSplash() {
+            splashContext.getSharedPreferences("insiter_ui", Context.MODE_PRIVATE)
+                .edit().putBoolean("splash_shown", true).apply()
+            showSplash = false
+        }
+        LaunchedEffect(Unit) { started = true; delay(950); finishSplash() }
+        Box(modifier = Modifier.fillMaxSize().background(Color.White)
+            .clickable { finishSplash() },
+            contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = splashScale; scaleY = splashScale; alpha = splashAlpha
+                }) {
+                Image(painter = painterResource(R.drawable.insiter_logo),
+                    contentDescription = "InSitEr logo",
+                    modifier = Modifier.size(112.dp).clip(RoundedCornerShape(26.dp)))
+                Spacer(Modifier.height(14.dp))
+                Text("InSitEr", style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold)
+            }
+        }
+        return
+    }
 
     var tab by rememberSaveable(stateSaver = listSaver<Tab, String>(save = { listOf(it.name) }, restore = { Tab.valueOf(it[0]) })) { mutableStateOf(Tab.HOME) }
     var buildingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -575,7 +607,8 @@ fun InSitErApp(vm: AppViewModel) {
                     onRenameSite = { site ->
                         buildingFormTarget = site; buildingFormOpen = true
                     },
-                    onDeleteSite = { site -> vm.deleteBuilding(site) }
+                    onDeleteSite = { site -> vm.deleteBuilding(site) },
+                    onTogglePin = { site -> vm.saveBuilding(site.copy(pinned = !site.pinned)) }
                 )
                 tab == Tab.FEED -> LearnScreen(feedArticle, { feedArticle = it }, feedRefreshSignal)
                 tab == Tab.IS_CODES -> IsCodesScreen(isSelectedCode, { isSelectedCode = it }) { url, label, page ->
@@ -654,16 +687,43 @@ fun EmptyText(text: String) {
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
 }
 
+private object ThumbCache {
+    private val map = LinkedHashMap<String, Bitmap>(16, 0.75f, true)
+    private var bytes = 0L
+    @Synchronized fun get(key: String): Bitmap? = map[key]?.takeIf { !it.isRecycled }
+    @Synchronized fun put(key: String, bmp: Bitmap) {
+        map.put(key, bmp)?.let { bytes -= it.byteCount }
+        bytes += bmp.byteCount
+        val it = map.entries.iterator()
+        while (bytes > 24L * 1024 * 1024 && it.hasNext()) {
+            val e = it.next(); if (e.key == key) continue
+            bytes -= e.value.byteCount; it.remove()
+        }
+    }
+}
+
 @Composable
-fun PhotoThumb(path: String, modifier: Modifier = Modifier, version: Int = 0) {
-    // version badalne par file dobara padho: enhance/rotate/crop file ko
-    // wahi path par badalte hain, bina version ke purani photo hi dikhti thi.
-    val bitmap = remember(path, version) { loadBitmap(path) }
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap.asImageBitmap(), contentDescription = "Photo",
-            contentScale = ContentScale.Crop, modifier = modifier
-        )
+fun PhotoThumb(path: String, modifier: Modifier = Modifier, version: Int = 0,
+               maxDimension: Int = 768) {
+    // Decode background me, size limited, cache bounded: list scroll par
+    // main thread block / OOM crash nahi hoga. version badalne par
+    // enhance/rotate/crop ke baad nayi photo dikhegi.
+    val key = path + "|" + version + "|" + maxDimension
+    var bitmap by remember(key) { mutableStateOf(ThumbCache.get(key)) }
+    LaunchedEffect(key) {
+        if (bitmap == null) {
+            bitmap = withContext(Dispatchers.IO) {
+                try { loadBitmap(path, maxDimension)?.also { ThumbCache.put(key, it) } }
+                catch (e: Throwable) { null }
+            }
+        }
+    }
+    val bmp = bitmap
+    if (bmp != null && !bmp.isRecycled) {
+        Image(bitmap = bmp.asImageBitmap(), contentDescription = "Photo",
+            contentScale = ContentScale.Crop, modifier = modifier)
+    } else {
+        Box(modifier = modifier.background(Color(0xFFE3F0FB)))
     }
 }
 
@@ -1323,9 +1383,14 @@ object FeedCache {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= targetWidth) sample *= 2
-        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
-            BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-        images[url] = bmp
+        val bmp = try {
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+                BitmapFactory.Options().apply { inSampleSize = sample })
+        } catch (e: Throwable) { null } ?: return null
+        synchronized(images) {
+            images[url] = bmp
+            while (images.size > 24) images.remove(images.keys.first())
+        }
         return bmp
     }
 
@@ -1983,7 +2048,7 @@ object IsScrollHolder { var code: String = ""; var index: Int = 0; var offset: I
 @Composable
 fun IsPdfScreen(url: String, label: String, initialPage: Int, localPath: String? = null) {
     val context = LocalContext.current
-    var renderer by remember(url) { mutableStateOf<PdfRenderer?>(null) }
+    var renderer by remember(url, localPath) { mutableStateOf<PdfRenderer?>(null) }
     var descriptor by remember(url) { mutableStateOf<ParcelFileDescriptor?>(null) }
     var pageCount by remember(url) { mutableStateOf(0) }
     var failed by remember(url) { mutableStateOf(false) }
@@ -2057,21 +2122,22 @@ fun IsPdfScreen(url: String, label: String, initialPage: Int, localPath: String?
                 LaunchedEffect(url, index) {
                     bmp = withContext(Dispatchers.IO) {
                         try {
-                            synchronized(renderer!!) {
-                                val page = renderer!!.openPage(index)
+                            val r = renderer ?: return@withContext null
+                            synchronized(r) {
+                                val page = r.openPage(index)
                                 try {
-                                    val w = 1080
-                                    val h = (w.toFloat() * page.height / page.width).toInt()
+                                    val w = 900
+                                    val h = (w.toFloat() * page.height /
+                                        maxOf(1, page.width)).toInt().coerceIn(200, 1600)
                                     val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                                     b.eraseColor(android.graphics.Color.WHITE)
                                     page.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                                     b
                                 } finally { page.close() }
                             }
-                        } catch (e: Exception) { null }
+                        } catch (e: Throwable) { null }
                     }
                 }
-                DisposableEffect(url, index) { onDispose { bmp?.recycle() } }
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                     val image = bmp
                     if (image != null && !image.isRecycled) Image(
@@ -2304,7 +2370,8 @@ fun SitesScreen(
     onAddSite: () -> Unit,
     onOpenSite: (Long) -> Unit,
     onRenameSite: (Building) -> Unit,
-    onDeleteSite: (Building) -> Unit = {}
+    onDeleteSite: (Building) -> Unit = {},
+    onTogglePin: (Building) -> Unit = {}
 ) {
     val strings = LocalStrings.current
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -2326,7 +2393,7 @@ fun SitesScreen(
                 EmptyText(strings.noSitesYet)
             }
         }
-        items(data.buildings) { site ->
+        items(data.buildings.sortedByDescending { it.pinned }) { site ->
             val crackCount = data.cracks.count { it.buildingId == site.id }
             Card(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
@@ -2337,8 +2404,21 @@ fun SitesScreen(
                     modifier = Modifier.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (site.photoPath.isNotBlank()) {
+                        PhotoThumb(site.photoPath,
+                            Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)),
+                            maxDimension = 256)
+                    } else {
+                        Box(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFFE3F0FB)),
+                            contentAlignment = Alignment.Center) {
+                            Text("🏢", style = MaterialTheme.typography.headlineSmall)
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(site.name, fontWeight = FontWeight.Bold)
+                        Text((if (site.pinned) "📌 " else "") + site.name,
+                            fontWeight = FontWeight.Bold)
                         Text(
                             listOf(site.type, site.address)
                                 .filter { it.isNotBlank() }.joinToString(" | "),
@@ -2362,6 +2442,12 @@ fun SitesScreen(
                             onDismissRequest = { menuSiteId = null },
                             modifier = Modifier.width(264.dp)
                         ) {
+                            DropdownMenuItem(
+                                text = { Text(if (site.pinned) trText("Unpin", "पिन हटाएँ")
+                                    else trText("Pin", "पिन करें")) },
+                                leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) },
+                                onClick = { menuSiteId = null; onTogglePin(site) }
+                            )
                             DropdownMenuItem(
                                 text = { Text(trText("Edit Site", "साइट बदलें")) },
                                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },

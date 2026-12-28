@@ -562,6 +562,7 @@ Object.assign(HI,{'Complete English':'पूरी अंग्रेज़ी',
 Object.assign(HI,{'Report PDFs':'रिपोर्ट PDF','Generated reports':'बनाई गई रिपोर्ट','No report PDF yet.':'अभी कोई रिपोर्ट PDF नहीं है।','Download':'डाउनलोड','Clear All':'सभी साफ़ करें','Plan / Photos':'योजना / फ़ोटो','Add Plan':'योजना जोड़ें','+ Add Plan / Photo':'+ योजना / फ़ोटो जोड़ें','Add Plan / Photo':'योजना / फ़ोटो जोड़ें','Plan photo':'योजना फ़ोटो','Plan text':'योजना का विवरण','Write about this plan / photo':'इस योजना / फ़ोटो के बारे में लिखें','Save Plan':'योजना सेव करें','No plan / photo yet.':'अभी कोई योजना / फ़ोटो नहीं है।','Choose a plan photo':'योजना फ़ोटो चुनें','Plan saved':'योजना सेव हो गई','Camera':'कैमरा','Gallery':'गैलरी','Save Photo':'फ़ोटो सेव करें','Site photo saved':'साइट फ़ोटो सेव हो गई','Choose a site photo':'साइट फ़ोटो चुनें','Add Location':'स्थान जोड़ें','Use my location':'मेरा स्थान उपयोग करें','Report PDF':'रिपोर्ट PDF','Plan / Photo':'योजना / फ़ोटो'});
 Object.assign(HI,{'Learn and IS Codes':'सीखें और IS कोड','Feed articles and important IS codes, open inside the app':'फ़ीड लेख और ज़रूरी IS कोड, ऐप के अंदर खोलें','Open Feed':'फ़ीड खोलें','Tools for site work':'साइट काम के टूल','Calculator and Scanner PDF in one tap':'कैलकुलेटर और स्कैनर PDF एक टैप में','Tap a site to open its dashboard.':'डैशबोर्ड खोलने के लिए साइट पर टैप करें।','＋ Add New Site':'＋ नई साइट जोड़ें','Add New Site':'नई साइट जोड़ें','Site Dashboard':'साइट डैशबोर्ड','Crack photos':'क्रैक फ़ोटो','Reports':'रिपोर्ट','Notes':'नोट्स','This is a record status only, not a safety certificate. Final decision by qualified engineer.':'यह केवल रिकॉर्ड स्थिति है, सुरक्षा प्रमाणपत्र नहीं। अंतिम निर्णय योग्य इंजीनियर लेगा।','Crack History':'क्रैक हिस्ट्री','Date-wise crack photos':'तारीख़ के हिसाब से क्रैक फ़ोटो','Site Photo / Update':'साइट फ़ोटो / अपडेट','Location':'स्थान','Edit Site':'साइट बदलें','Save Changes':'बदलाव सेव करें','No crack photo yet':'अभी कोई क्रैक फ़ोटो नहीं','Record started':'रिकॉर्ड शुरू हो गया','crack photos saved':'क्रैक फ़ोटो सेव हैं','Open in Google Maps':'Google Maps में खोलें','No sites added yet.':'अभी कोई साइट नहीं जोड़ी गई।','Create your first site to start recording crack photos and reports.':'क्रैक फ़ोटो और रिपोर्ट शुरू करने के लिए अपनी पहली साइट बनाएँ।'});
 Object.assign(HI,{'Notes & Tasks':'नोट्स और काम','Notes and tasks':'नोट्स और काम','Write an important note or plan for this site':'इस साइट के लिए ज़रूरी नोट या योजना लिखें','Add Note':'नोट जोड़ें','No notes yet.':'अभी कोई नोट नहीं।','Site Images':'साइट छवियाँ','Add site image':'साइट छवि जोड़ें','Crop':'क्रॉप','Square':'वर्ग','Original':'मूल','Zoom':'ज़ूम','Save Image':'छवि सेव करें','No site image yet.':'अभी कोई साइट छवि नहीं।','Image saved':'छवि सेव हो गई','Note saved':'नोट सेव हो गया','Edit note':'नोट बदलें'});
+Object.assign(HI,{'Site pinned':'साइट पिन की गई','Site unpinned':'साइट का पिन हटाया गया'});
 Object.assign(HI,{'Pin to Dashboard':'डैशबोर्ड पर पिन करें','Unpin from Dashboard':'डैशबोर्ड से पिन हटाएँ','Pinned Tasks':'पिन किए गए काम','Pinned to Dashboard':'डैशबोर्ड पर पिन किया गया','Unpinned':'पिन हटाया गया','Edit':'बदलें','Task options':'काम के विकल्प'});
 Object.assign(HI,{'Dashboard':'डैशबोर्ड','Article':'लेख','Recycle Bin':'रीसायकल बिन','Pin':'पिन करें','Unpin':'पिन हटाएँ','Hide':'छिपाएँ','Unhide':'वापस दिखाएँ','Hidden':'छिपाए गए','Hide hidden':'छिपाए गए बंद करें','Pinned':'पिन किए गए','Recent':'हाल के','Unpin one article first (max 3 pins)':'पहले एक लेख अनपिन करो (अधिकतम 3 पिन)','Delete':'हटाएँ','Add location from Edit Site':'Edit Site से स्थान जोड़ें','Latest Blog':'ताज़ा ब्लॉग',"Today's articles":'आज के लेख','Recent articles':'हाल के लेख','View All':'सभी देखें','Article pinned':'लेख पिन किया गया','Article unpinned':'लेख का पिन हटाया गया','Article hidden':'लेख छिपाया गया','Article unhidden':'लेख वापस दिखाया गया','Moved to Recycle Bin':'रीसायकल बिन में भेजा गया','Restored':'वापस लाया गया','Permanently deleted':'हमेशा के लिए हटाया गया'});
 /* Hinglish = same Hindi meaning, written in English (Roman) letters.
@@ -758,12 +759,14 @@ document.addEventListener('click',e=>{
  closeMenus();e.preventDefault();e.stopPropagation()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenus();
  const im=$('imgModal');if(im)im.classList.remove('on')}});
-function renderSites(){$('siteList').innerHTML=sites.length?sites.map(s=>{
+function togglePinSite(id){const s=sites.find(x=>x.id===id);if(!s)return;s.pinned=!s.pinned;saveAll();renderAll();toast(s.pinned?'Site pinned':'Site unpinned')}
+function renderSites(){const ordered=[...sites].sort((a,b)=>((b.pinned?1:0)-(a.pinned?1:0)));$('siteList').innerHTML=sites.length?ordered.map(s=>{
  const n=cracks.filter(c=>c.siteId===s.id).length;return `
- <div class="item" onclick="openSite(${s.id})">${s.photo?`<img src="${s.photo}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:14px">`:'<div class="ic" style="margin:0">🏢</div>'}
- <div class="grow"><b>${esc(s.name)}</b><div class="mut">${esc(tr(s.type))}${s.place?' · '+esc(s.place):''}</div><div class="mut" style="font-size:12px">${n} ${tr('crack photos')}</div></div>
+ <div class="item" onclick="openSite(${s.id})">${s.photo?`<img src="${s.photo}" alt="" loading="lazy" decoding="async" width="64" height="64" style="width:64px;height:64px;object-fit:cover;border-radius:14px;flex:none">`:'<div class="ic" style="margin:0">🏢</div>'}
+ <div class="grow"><b>${s.pinned?'📌 ':''}${esc(s.name)}</b><div class="mut">${esc(tr(s.type))}${s.place?' · '+esc(s.place):''}</div><div class="mut" style="font-size:12px">${n} ${tr('crack photos')}</div></div>
  <div class="sitemenuwrap"><button class="dotsbtn" aria-label="Site options" onclick="toggleSiteMenu(event,${s.id})">⋮</button>
  <div class="sitemenu" id="sitemenu-${s.id}" onclick="event.stopPropagation()">
+ <button onclick="togglePinSite(${s.id})">📌 ${tr(s.pinned?'Unpin':'Pin')}</button>
  <button onclick="openSiteForm(${s.id})">✏️ ${tr('Edit Site')}</button>
  ${s.loc?`<a href="${esc(s.loc)}" target="_blank" rel="noopener">📍 ${tr('Open in Google Maps')}</a>`:`<button class="off" onclick="toast(tr('Add location from Edit Site'))">📍 ${tr('Open in Google Maps')}</button>`}
  <button class="danger" onclick="delSite(${s.id})">🗑 ${tr('Delete')}</button>
@@ -772,7 +775,7 @@ function renderSites(){$('siteList').innerHTML=sites.length?sites.map(s=>{
  const cur=$('crackSite').value;
  $('crackSite').innerHTML=sites.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')||'<option value="">'+tr('Add a site first')+'</option>';
  if(cur&&sites.some(s=>s.id==cur))$('crackSite').value=cur;
- if(sites.length){$('bannerSite').textContent=sites[0].name;
+ if(sites.length){$('bannerSite').textContent=ordered[0].name;
   $('bannerHealth').textContent=sites.length+' '+tr('sites')+' · '+cracks.length+' '+tr('crack photos saved');
   $('bannerBar').style.width=Math.min(100,20+cracks.length*15)+'%'}
  }
