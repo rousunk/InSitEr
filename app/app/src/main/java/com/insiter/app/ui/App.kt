@@ -153,6 +153,8 @@ enum class Tab { HOME, SITES, FEED, IS_CODES }
 
 /** Current language's main UI labels, provided at the app root. */
 val LocalStrings = staticCompositionLocalOf { uiStrings(AppLanguage.ENGLISH) }
+val LocalLanguage = staticCompositionLocalOf { AppLanguage.ENGLISH }
+@Composable fun trText(en: String, hi: String): String = if (LocalLanguage.current == AppLanguage.HINDI) hi else en
 
 fun qualityLabel(quality: PdfQuality, strings: UiStrings): String = when (quality) {
     PdfQuality.HIGH -> strings.high
@@ -324,7 +326,7 @@ fun InSitErApp(vm: AppViewModel) {
     }
     BackHandler(enabled = showBack || tab != Tab.HOME) { goBack() }
 
-    CompositionLocalProvider(LocalStrings provides strings) {
+    CompositionLocalProvider(LocalStrings provides strings, LocalLanguage provides language) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -1194,7 +1196,7 @@ fun ArticleScreen(article: LearnArticle, onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        OutlinedButton(onClick = onBack) { Text("← Feed") }
+        OutlinedButton(onClick = onBack) { Text(trText("← Feed","← फ़ीड")) }
         Spacer(Modifier.height(12.dp))
         FeedCardImage(article)
         Spacer(Modifier.height(12.dp))
@@ -1216,29 +1218,106 @@ fun ArticleScreen(article: LearnArticle, onBack: () -> Unit) {
                 })
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Source: InSitEr blog — insiterapp.blogspot.com",
+                    trText("Source: InSitEr blog — insiterapp.blogspot.com","स्रोत: InSitEr ब्लॉग — insiterapp.blogspot.com · लेख मूल अंग्रेज़ी में है।"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
             failed -> {
-                Text("The article could not be loaded. Check your internet connection.")
+                Text(trText("The article could not be loaded. Check your internet connection.","लेख लोड नहीं हो सका। अपना इंटरनेट कनेक्शन जाँचें।"))
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = { openUrl(context, article.url) }) {
-                    Text("Open on the blog")
+                    Text(trText("Open on the blog","ब्लॉग पर खोलें"))
                 }
             }
-            else -> Text("Loading article…")
+            else -> Text(trText("Loading article…","लेख लोड हो रहा है…"))
         }
     }
 }
 
 
 // ---------------- IS Codes: important points + formula + TOC first, PDF button after ----------------
+private val IS_HI = mapOf(
+    "Plain and Reinforced Concrete" to "सादा और प्रबलित कंक्रीट",
+    "The main code for RCC design and construction." to "RCC डिज़ाइन और निर्माण का मुख्य कोड।",
+    "Use minimum M20 grade for RCC; grade and cover increase with exposure condition." to "RCC के लिए न्यूनतम M20 ग्रेड उपयोग करें; एक्सपोज़र स्थिति के अनुसार ग्रेड और कवर बढ़ता है।",
+    "Crack width should not exceed 0.3 mm in normal conditions." to "सामान्य स्थिति में क्रैक की चौड़ाई 0.3 mm से अधिक नहीं होनी चाहिए।",
+    "Cure for at least 7 days (OPC) and 10 days with blended cement." to "कम से कम 7 दिन (OPC) और ब्लेंडेड सीमेंट के साथ 10 दिन क्योरिंग करें।",
+    "Check cover, development length and lap length for the member and exposure condition." to "सदस्य और एक्सपोज़र स्थिति के अनुसार कवर, डेवलपमेंट लंबाई और लैप लंबाई जाँचें।",
+    "Concrete grades" to "कंक्रीट ग्रेड",
+    "Durability" to "टिकाऊपन",
+    "Curing" to "क्योरिंग",
+    "Acceptance criteria" to "स्वीकृति मानदंड",
+    "Beams" to "बीम",
+    "Development length" to "डेवलपमेंट लंबाई",
+    "Deflection" to "विक्षेपण",
+    "Cracking" to "क्रैकिंग",
+    "Methods of Tests for Strength of Concrete" to "कंक्रीट सामर्थ्य परीक्षण की विधियाँ",
+    "Methods for cube, UPV and rebound hammer tests. The PDF below is the old 1959 edition; verify the current part-wise edition with BIS." to "क्यूब, UPV और रिबाउंड हैमर परीक्षण की विधियाँ। नीचे दिया PDF पुराना 1959 संस्करण है; वर्तमान भाग-वार संस्करण BIS से सत्यापित करें।",
+    "A cube result is the average of three specimens." to "क्यूब परिणाम तीन नमूनों का औसत होता है।",
+    "The 7-day result is only an early indication; final acceptance is based on the 28-day result." to "7 दिन का परिणाम केवल प्रारंभिक संकेत है; अंतिम स्वीकृति 28 दिन के परिणाम पर आधारित होती है।",
+    "UPV indicates concrete uniformity and quality; it is not a direct strength certificate." to "UPV कंक्रीट की एकरूपता और गुणवत्ता दर्शाता है; यह सामर्थ्य का सीधा प्रमाणपत्र नहीं है।",
+    "The rebound hammer indicates surface hardness; do not convert it directly into strength." to "रिबाउंड हैमर सतह की कठोरता दर्शाता है; इसे सीधे सामर्थ्य में न बदलें।",
+    "Test specimen" to "परीक्षण नमूना",
+    "Specimen curing" to "नमूनों की क्योरिंग",
+    "Compressive strength" to "संपीडन सामर्थ्य",
+    "Flexural strength" to "आनमनी सामर्थ्य",
+    "Age at test / report" to "परीक्षण की आयु / रिपोर्ट",
+    "Earthquake Resistant Design" to "भूकंप-रोधी डिज़ाइन",
+    "Seismic zones, earthquake forces and design. The PDF below is Part 1, 2002 edition; verify the current 2016 edition with BIS." to "भूकंपीय क्षेत्र, भूकंप बल और डिज़ाइन। नीचे दिया PDF भाग 1, 2002 संस्करण है; वर्तमान 2016 संस्करण BIS से सत्यापित करें।",
+    "First confirm the seismic zone of the site (II to V)." to "पहले साइट का भूकंपीय क्षेत्र (II से V) निश्चित करें।",
+    "Importance factor is higher for important buildings such as hospitals and schools." to "अस्पताल और विद्यालय जैसे महत्वपूर्ण भवनों के लिए महत्व गुणांक अधिक होता है।",
+    "Identify weak points first, such as soft storeys, irregular shapes and short columns." to "पहले कमज़ोर बिंदु पहचानें, जैसे सॉफ़्ट मंज़िल, अनियमित आकार और छोटे कॉलम।",
+    "Zone / importance factor" to "क्षेत्र / महत्व गुणांक",
+    "Irregular building" to "अनियमित भवन",
+    "Base shear" to "आधार अपरूपण",
+    "Fundamental period" to "मूल आवर्तकाल",
+    "Storey drift" to "मंज़िल विचलन",
+    "Ductile Detailing of RC Structures" to "RC संरचनाओं की तन्य डिटेलिंग",
+    "Beam and column detailing rules for earthquake areas. The PDF below is the 1993 edition; verify the current 2016 edition and amendments with BIS." to "भूकंप क्षेत्रों के लिए बीम और कॉलम डिटेलिंग के नियम। नीचे दिया PDF 1993 संस्करण है; वर्तमान 2016 संस्करण और संशोधन BIS से सत्यापित करें।",
+    "Strong column, weak beam." to "मज़बूत कॉलम, कमज़ोर बीम।",
+    "Always provide confinement ties (close stirrups) in beam-column joints." to "बीम-कॉलम जोड़ों में हमेशा कन्फ़ाइनमेंट टाई (नज़दीकी स्टिरप) दें।",
+    "Do not place lap splices in hinge zones." to "हिंज क्षेत्र में लैप स्प्लाइस न रखें।",
+    "Hinge zone ties spacing ≤ min(d/4, 8φ, 100 mm) — confirm with the current edition" to "हिंज क्षेत्र टाई दूरी ≤ min(d/4, 8φ, 100 mm) — वर्तमान संस्करण से निश्चित करें",
+    "Scope" to "दायरा",
+    "Beam detailing" to "बीम डिटेलिंग",
+    "Column detailing" to "कॉलम डिटेलिंग",
+    "Shear wall" to "अपरूपण दीवार",
+    "Design Loads for Buildings" to "भवनों के लिए डिज़ाइन भार",
+    "Dead load, imposed load and wind load (Parts 1, 2 and 3)." to "मृत भार, आरोपित भार और पवन भार (भाग 1, 2 और 3)।",
+    "Part 1: dead load. Part 2: imposed or live load. Part 3: wind load." to "भाग 1: मृत भार। भाग 2: आरोपित या चल भार। भाग 3: पवन भार।",
+    "Choose the correct load combination; do not design for only one load." to "सही भार संयोजन चुनें; केवल एक भार के लिए डिज़ाइन न करें।",
+    "Dead load unit weight (Part 1)" to "मृत भार इकाई भार (भाग 1)",
+    "Basic wind speed (Part 3)" to "मूल पवन वेग (भाग 3)",
+    "Design wind pressure (Part 3)" to "डिज़ाइन पवन दाब (भाग 3)",
+    "Pressure coefficients (Part 3)" to "दाब गुणांक (भाग 3)",
+    "Seismic Evaluation and Retrofitting" to "भूकंपीय मूल्यांकन और रेट्रोफ़िटिंग",
+    "Earthquake safety evaluation and strengthening of existing buildings." to "मौजूदा भवनों का भूकंप सुरक्षा मूल्यांकन और सुदृढ़ीकरण।",
+    "First screen the building: cracks, soft storeys, irregularities and old drawings or records." to "पहले भवन की जाँच करें: क्रैक, सॉफ़्ट मंज़िल, अनियमितताएँ और पुराने चित्र या रिकॉर्ड।",
+    "Weak members can be strengthened by jacketing, bracing or shear walls." to "कमज़ोर सदस्यों को जैकेटिंग, ब्रेसिंग या अपरूपण दीवार से मज़बूत किया जा सकता है।",
+    "DCR = Demand / Capacity (DCR above 1 means retrofitting is needed)" to "DCR = माँग / क्षमता (1 से अधिक DCR का अर्थ है रेट्रोफ़िटिंग चाहिए)",
+    "Preliminary evaluation" to "प्रारंभिक मूल्यांकन",
+    "Detailed evaluation" to "विस्तृत मूल्यांकन",
+    "Strengthening / jacketing" to "सुदृढ़ीकरण / जैकेटिंग",
+    "Removing irregularity" to "अनियमितता हटाना",
+    "Important IS Codes" to "महत्वपूर्ण IS कोड",
+    "Tap a code to see important points, formulas and the table of contents first. Open the PDF with the button below." to "पहले महत्वपूर्ण बिंदु, फ़ॉर्मूले और विषय सूची देखने के लिए कोड पर टैप करें। नीचे दिए बटन से PDF खोलें।",
+    "⭐ Important points · Formulas · PDF" to "⭐ महत्वपूर्ण बिंदु · फ़ॉर्मूले · PDF",
+    "← IS Codes" to "← IS कोड",
+    "⭐ Important Points" to "⭐ महत्वपूर्ण बिंदु",
+    "🧮 Formula / Quick Check" to "🧮 फ़ॉर्मूला / त्वरित जाँच",
+    "📑 Table of Contents" to "📑 विषय सूची",
+    "Tap an important topic to open the PDF directly on that page. Page numbers are PDF viewer page numbers." to "महत्वपूर्ण विषय पर टैप करें, PDF सीधे उसी पेज पर खुलेगा। पेज नंबर PDF व्यूअर के पेज नंबर हैं।",
+    "Page " to "पेज ",
+    "📄 Open " to "📄 खोलें ",
+    "Source: a standard published by BIS; copyright belongs to BIS. InSitEr does not host it. Verify the current edition and amendments with BIS (bis.gov.in)." to "स्रोत: BIS द्वारा प्रकाशित मानक; कॉपीराइट BIS का है। InSitEr इसे होस्ट नहीं करता। वर्तमान संस्करण और संशोधन BIS (bis.gov.in) से सत्यापित करें।"
+)
 data class IsCodeInfo(val code:String,val name:String,val about:String,val points:List<String>,
     val formulas:List<String>,val toc:List<Pair<String,Int>>,val pdfLabel:String,val pdfUrl:String)
 @Composable
 fun IsCodesScreen() {
+    val hindi = LocalLanguage.current == AppLanguage.HINDI
+    fun t(x: String) = if (hindi) IS_HI[x] ?: x else x
     val context = LocalContext.current
     val codes = listOf(
         IsCodeInfo("IS 456","Plain and Reinforced Concrete","The main code for RCC design and construction.",
@@ -1277,8 +1356,8 @@ fun IsCodesScreen() {
     if (sel == null) {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             item {
-                Text("Important IS Codes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Tap a code to see important points, formulas and the table of contents first. Open the PDF with the button below.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(t("Important IS Codes"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(t("Tap a code to see important points, formulas and the table of contents first. Open the PDF with the button below."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(12.dp))
             }
             items(codes) { c ->
@@ -1299,8 +1378,8 @@ fun IsCodesScreen() {
                         }
                         Spacer(Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(c.name, fontWeight = FontWeight.SemiBold)
-                            Text("⭐ Important points · Formulas · PDF", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(t(c.name), fontWeight = FontWeight.SemiBold)
+                            Text(t("⭐ Important points · Formulas · PDF"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("›", fontWeight = FontWeight.Bold, color = Navy)
                     }
@@ -1310,31 +1389,31 @@ fun IsCodesScreen() {
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             item {
-                TextButton(onClick = { selected = null }) { Text("← IS Codes") }
-                Text(sel.code + " — " + sel.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(sel.about, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { selected = null }) { Text(t("← IS Codes")) }
+                Text(sel.code + " — " + t(sel.name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(t(sel.about), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
-                Text("⭐ Important Points", fontWeight = FontWeight.Bold)
-                sel.points.forEach { Text("•  " + it, Modifier.padding(vertical = 3.dp)) }
+                Text(t("⭐ Important Points"), fontWeight = FontWeight.Bold)
+                sel.points.forEach { Text("•  " + t(it), Modifier.padding(vertical = 3.dp)) }
                 Spacer(Modifier.height(12.dp))
-                Text("🧮 Formula / Quick Check", fontWeight = FontWeight.Bold)
-                sel.formulas.forEach { Text(it, Modifier.padding(vertical = 3.dp), fontWeight = FontWeight.SemiBold) }
+                Text(t("🧮 Formula / Quick Check"), fontWeight = FontWeight.Bold)
+                sel.formulas.forEach { Text(t(it), Modifier.padding(vertical = 3.dp), fontWeight = FontWeight.SemiBold) }
                 Spacer(Modifier.height(12.dp))
-                Text("📑 Table of Contents", fontWeight = FontWeight.Bold)
-                Text("Tap an important topic to open the PDF directly on that page. Page numbers are PDF viewer page numbers.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("📑 Table of Contents"), fontWeight = FontWeight.Bold)
+                Text(t("Tap an important topic to open the PDF directly on that page. Page numbers are PDF viewer page numbers."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(sel.toc) { (topic, page) ->
                 Row(modifier = Modifier.fillMaxWidth().clickable { openUrl(context, sel.pdfUrl + "#page=" + page) }.padding(vertical = 10.dp)) {
-                    Text(topic, Modifier.weight(1f))
-                    Text("Page " + page + " ›", color = BrandOrange, fontWeight = FontWeight.Bold)
+                    Text(t(topic), Modifier.weight(1f))
+                    Text(t("Page ") + page + " ›", color = BrandOrange, fontWeight = FontWeight.Bold)
                 }
             }
             item {
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = { openUrl(context, sel.pdfUrl) }, modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) { Text("📄 Open " + sel.pdfLabel) }
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) { Text(t("📄 Open ") + sel.pdfLabel) }
                 Spacer(Modifier.height(8.dp))
-                Text("Source: a standard published by BIS; copyright belongs to BIS. InSitEr does not host it. Verify the current edition and amendments with BIS (bis.gov.in).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Source: a standard published by BIS; copyright belongs to BIS. InSitEr does not host it. Verify the current edition and amendments with BIS (bis.gov.in)."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -1812,7 +1891,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
         val isPrivacy = legalPage == "privacy"
         LegalScreen(
             title = if (isPrivacy) strings.privacyPolicy else strings.terms,
-            body = if (isPrivacy) PRIVACY_TEXT else TERMS_TEXT,
+            body = if (language == AppLanguage.HINDI) (if (isPrivacy) PRIVACY_TEXT_HI else TERMS_TEXT_HI) else (if (isPrivacy) PRIVACY_TEXT else TERMS_TEXT),
             blogUrl = if (isPrivacy) PRIVACY_URL else TERMS_URL,
             onBack = { legalPage = null }
         )
@@ -1941,7 +2020,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenLearn: () -> Unit) {
             onClick = { showAbout = true },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)
-        ) { Text("About App") }
+        ) { Text(trText("About App","ऐप के बारे में")) }
         Spacer(Modifier.height(8.dp))
         Text(
             DISCLAIMER, style = MaterialTheme.typography.bodySmall,
@@ -2003,7 +2082,7 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit, onOpenTerms: () -> U
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onBack) { Text("← Settings") }
+            TextButton(onClick = onBack) { Text(trText("← Settings","← सेटिंग्स")) }
         }
         Spacer(Modifier.height(8.dp))
         Image(
@@ -2014,28 +2093,34 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit, onOpenTerms: () -> U
         Spacer(Modifier.height(12.dp))
         Text("InSitEr", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "Site records, made simple",
+            trText("Site records, made simple","साइट रिकॉर्ड, आसान तरीके से"),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Version $versionName",
+            trText("Version $versionName","संस्करण $versionName"),
             color = BrandOrange,
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(20.dp))
 
         Column(modifier = Modifier.fillMaxWidth()) {
-            SectionTitle("What is InSitEr?")
+            SectionTitle(trText("What is InSitEr?","InSitEr क्या है?"))
             Text(
-                "InSitEr helps building owners, schools, contractors and engineers " +
-                    "keep site records in one place. Add a site, save crack photos " +
-                    "date-wise, and generate a clean PDF report.",
+                trText("InSitEr helps building owners, schools, contractors and engineers keep site records in one place. Add a site, save crack photos date-wise, and generate a clean PDF report.",
+                    "InSitEr भवन मालिकों, विद्यालयों, ठेकेदारों और इंजीनियरों को साइट रिकॉर्ड एक ही जगह रखने में मदद करता है। साइट जोड़ें, तारीख़ के हिसाब से क्रैक फ़ोटो सेव करें और साफ़ PDF रिपोर्ट बनाएँ।"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(16.dp))
-            SectionTitle("Features")
-            listOf(
+            SectionTitle(trText("Features","विशेषताएँ"))
+            if (LocalLanguage.current == AppLanguage.HINDI) listOf(
+                "क्रैक फ़ोटो, अपने-आप तारीख़ और वैकल्पिक टिप्पणी के साथ साइट रिकॉर्ड",
+                "फ़ोटो, तारीख़ और टिप्पणी के साथ PDF रिपोर्ट",
+                "आपके क्षेत्र के लिए ट्रेंडिंग शैक्षणिक लेखों के साथ फ़ीड",
+                "महत्वपूर्ण बिंदु, फ़ॉर्मूले और PDF के साथ महत्वपूर्ण IS कोड",
+                "हिस्ट्री के साथ सरल कैलकुलेटर",
+                "सेव दस्तावेज़ हिस्ट्री के साथ स्कैनर PDF"
+            ) else listOf(
                 "Site records with crack photos, automatic date and optional remark",
                 "PDF report with photo, date and remark",
                 "Feed with trending learning articles for your field",
@@ -2046,22 +2131,22 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit, onOpenTerms: () -> U
                 Text("•  $feature", modifier = Modifier.padding(vertical = 3.dp))
             }
             Spacer(Modifier.height(16.dp))
-            SectionTitle("Your data")
+            SectionTitle(trText("Your data","आपका डेटा"))
             Text(
-                "No login is needed. Your sites and photos are saved only on this phone.",
+                trText("No login is needed. Your sites and photos are saved only on this phone.","लॉगिन की ज़रूरत नहीं है। आपकी साइटें और फ़ोटो केवल इसी फ़ोन पर सेव होती हैं।"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(16.dp))
-            SectionTitle("Important note")
+            SectionTitle(trText("Important note","महत्वपूर्ण सूचना"))
             Text(
-                "InSitEr is for records and learning only. Whether a building is " +
-                    "safe or not, the final decision must be taken by a qualified engineer.",
+                trText("InSitEr is for records and learning only. Whether a building is safe or not, the final decision must be taken by a qualified engineer.",
+                    "InSitEr केवल रिकॉर्ड और सीखने के लिए है। भवन सुरक्षित है या नहीं, अंतिम निर्णय योग्य इंजीनियर द्वारा ही लिया जाना चाहिए।"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(16.dp))
-            SectionTitle("Contact")
+            SectionTitle(trText("Contact","संपर्क"))
             Text(
-                "Questions or feedback? Write to us.",
+                trText("Questions or feedback? Write to us.","प्रश्न या सुझाव? हमें लिखें।"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
@@ -2085,12 +2170,12 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit, onOpenTerms: () -> U
             OutlinedButton(
                 onClick = { openUrl(context, BLOG_URL) },
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Blog") }
+            ) { Text(trText("Blog","ब्लॉग")) }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onOpenTerms,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Terms and Sources") }
+            ) { Text(trText("Terms and Sources","नियम और स्रोत")) }
         }
     }
 }
@@ -2175,6 +2260,29 @@ private const val TERMS_TEXT =
         "The app is provided as it is. Features and these Terms may change in future " +
         "versions; the updated version will be posted on the blog.\n\n" +
         "Contact: info.insiter@gmail.com"
+
+
+private const val PRIVACY_TEXT_HI =
+    "आपके साइट रिकॉर्ड आपके फ़ोन पर रहते हैं।\n\n" +
+        "InSitEr आपकी बनाई साइटें, एलिमेंट/मेंबर, परीक्षण रिकॉर्ड, प्रगति नोट, फ़ोटो, क्रैक रिकॉर्ड, रिमाइंडर और रिपोर्ट आपके डिवाइस के लोकल स्टोरेज में सेव करता है। इस संस्करण में कोई लॉगिन, खाता या क्लाउड अपलोड नहीं है, इसलिए आपके रिकॉर्ड हमें नहीं भेजे जाते।\n\n" +
+        "कैमरा और फ़ोटो केवल तब उपयोग होते हैं जब आप रिकॉर्ड के लिए फ़ोटो लेते या चुनते हैं। फ़ोटो ऐप के अंदर कंप्रेस करके सेव होती हैं। रिपोर्ट या बैकअप साझा करना केवल तब होता है जब आप Share दबाकर जगह चुनते हैं।\n\n" +
+        "इंटरनेट केवल Learn लेखों और कानूनी पेजों के लिए उपयोग होता है, जो InSitEr ब्लॉग पर आपके ब्राउज़र में खुलते हैं। वे वेबसाइटें अपनी नीतियों के अंतर्गत काम करती हैं।\n\n" +
+        "आप ऐप में साइट/रिकॉर्ड हटाकर, फ़ोन सेटिंग्स में ऐप स्टोरेज साफ़ करके या ऐप अनइंस्टॉल करके कभी भी अपना डेटा हटा सकते हैं। महत्वपूर्ण रिपोर्टों का अपना बैकअप रखें, क्योंकि केवल फ़ोन पर सेव डेटा हम वापस नहीं ला सकते।\n\n" +
+        "संपर्क: info.insiter@gmail.com"
+
+private const val TERMS_TEXT_HI =
+    "InSitEr रिकॉर्ड रखने और सीखने का साधन है।\n\n" +
+        "यह आपके अपने रिकॉर्ड से साइट विवरण, एलिमेंट/मेंबर, कंक्रीट परीक्षण, प्रगति नोट, क्रैक फ़ोटो, देय तारीख़ें और रिपोर्ट रिकॉर्ड करने में मदद करता है। यह प्रमाणित नहीं करता कि कोई साइट, संरचना, एलिमेंट या कंक्रीट सुरक्षित है या असुरक्षित। कोई भी स्वास्थ्य सारांश केवल आपके दर्ज रिकॉर्ड पर आधारित संकेत है, सुरक्षा प्रमाणपत्र नहीं।\n\n" +
+        "सुरक्षा, मरम्मत या निरंतर उपयोग का अंतिम निर्णय हमेशा उचित निरीक्षण और परीक्षण के बाद योग्य इंजीनियर द्वारा लिया जाना चाहिए। ऐप, कैलकुलेटर अनुमान या ब्लॉग लेखों को पेशेवर इंजीनियरिंग निर्णय का विकल्प न मानें।\n\n" +
+        "प्रविष्टियों की शुद्धता और महत्वपूर्ण रिपोर्टों का बैकअप रखना आपकी ज़िम्मेदारी है। ऐप द्वारा बनाई रिपोर्टों को किसी प्राधिकरण द्वारा जारी प्रमाणपत्र के रूप में प्रस्तुत न करें।\n\n" +
+        "IS कोडों के संदर्भ केवल सीखने और पहचान के लिए हैं। IS कोड भारतीय मानक ब्यूरो (BIS) द्वारा प्रकाशित होते हैं; उपयोग से पहले हमेशा वर्तमान संस्करण जाँचें।\n\n" +
+        "कॉपीराइट: InSitEr नाम, लोगो, ऐप डिज़ाइन और ऐप, वेबसाइट तथा ब्लॉग की मूल सामग्री InSitEr की संपत्ति है। कृपया लिखित अनुमति के बिना व्यावसायिक उपयोग के लिए इनकी नकल न करें। लिंक साझा करना स्वागत योग्य है।\n\n" +
+        "ब्लॉग लेख InSitEr के लिए लिखी गई मूल शैक्षणिक सामग्री हैं। जहाँ किसी अन्य स्रोत की छवि उपयोग हुई है, वहाँ उस लेख में स्रोत, लेखक और लाइसेंस क्रेडिट दिया गया है, और वह छवि अपने लाइसेंस के अंतर्गत अपने मालिक की संपत्ति रहती है।\n\n" +
+        "भारतीय मानक BIS द्वारा प्रकाशित होते हैं और उनका कॉपीराइट BIS का है। InSitEr IS कोड PDF का मालिक नहीं है, न होस्ट करता है, न बेचता है। ऐप में दिखाए गए महत्वपूर्ण बिंदु और फ़ॉर्मूले हमारे अपने शब्दों में छोटे शैक्षणिक सारांश हैं, मानक की नकल नहीं।\n\n" +
+        "आपके द्वारा जोड़ी गई फ़ोटो और रिकॉर्ड आपके हैं। वे केवल आपके फ़ोन पर सेव होते हैं और हमें नहीं भेजे जाते। आपके द्वारा बनाई गई रिपोर्ट आपके अपने रिकॉर्ड हैं, किसी प्राधिकरण द्वारा जारी प्रमाणपत्र नहीं।\n\n" +
+        "यदि आपको लगता है कि यहाँ की कोई सामग्री आपके कॉपीराइट को प्रभावित करती है, तो हमें लिखें और हम शीघ्र इसकी समीक्षा करेंगे।\n\n" +
+        "ऐप जैसा है वैसा दिया गया है। सुविधाएँ और ये नियम भविष्य के संस्करणों में बदल सकते हैं; अद्यतन संस्करण ब्लॉग पर पोस्ट किया जाएगा।\n\n" +
+        "संपर्क: info.insiter@gmail.com"
 
 // ---------------- Site detail ----------------
 // Hierarchy: Site > Building / Floor > Element / Member.
