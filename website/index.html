@@ -18,6 +18,17 @@ a{color:var(--blue);text-decoration:none}
 .banner{background:linear-gradient(135deg,#FF6809,#FF8A3D);color:#fff;border-radius:24px;padding:22px;position:relative;overflow:hidden;box-shadow:0 12px 30px rgba(255,104,9,.35)}
 .banner:after{content:"";position:absolute;right:-50px;top:-50px;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.18)}
 .banner h1{margin:4px 0;font-size:clamp(22px,4vw,32px)}
+.slider{overflow:hidden;border-radius:24px;box-shadow:0 12px 30px rgba(255,104,9,.35);touch-action:pan-y}
+.slides{display:flex;transition:transform .45s ease}
+.slide{min-width:100%}
+.slide .banner{border-radius:0;box-shadow:none;min-height:238px}
+.dots{display:flex;gap:8px;justify-content:center;margin-top:12px}
+.dot{width:10px;height:10px;border-radius:50%;border:0;background:#B9CFE2;cursor:pointer;padding:0}
+.dot.on{background:var(--orange);width:28px;border-radius:99px}
+.fab{position:fixed;right:20px;bottom:92px;z-index:30;border:0;cursor:pointer;background:var(--orange);color:#fff;font-weight:800;border-radius:99px;padding:15px 20px;box-shadow:0 10px 24px rgba(255,104,9,.4);font-size:15px}
+.dashhead{overflow:hidden;padding:0}.dashhead img{width:100%;height:220px;object-fit:cover;display:block;background:#E3F0FB}.dashbody{padding:20px}
+.status{display:inline-block;background:#FFE7D6;color:#C65300;font-weight:800;padding:7px 12px;border-radius:99px}
+@media(max-width:560px){.slide .banner{min-height:258px;padding:20px}.fab{right:14px;bottom:86px}}
 .bar{height:7px;background:rgba(255,255,255,.4);border-radius:99px;margin:14px 0}.bar i{display:block;height:100%;background:#fff;border-radius:99px}
 .btn{display:inline-block;border:0;cursor:pointer;font-weight:700;border-radius:14px;padding:13px 20px;font-size:15px;background:var(--blue);color:#fff;font-family:inherit}
 .btn.orange{background:var(--orange)}.btn.navy{background:var(--navy)}.btn.white{background:#fff;color:var(--orange)}.btn.ghost{background:#fff;color:var(--navy);border:1.5px solid var(--line)}
@@ -136,15 +147,44 @@ window.addEventListener('unhandledrejection',function(e){
 </header>
 <main class="wrap">
 <section class="view on" id="v-home">
-  <div class="banner">
-    <div style="font-weight:700">📷 Site Photo Check</div>
-    <h1 id="bannerSite">Add your first site</h1>
-    <div id="bannerHealth">Crack photos, date-wise record and PDF report</div>
-    <div class="bar"><i id="bannerBar" style="width:15%"></i></div>
-    <div class="row" style="position:relative;z-index:1">
-      <button class="btn white" onclick="go('sites');setTimeout(()=>$('siteName').focus(),100)">+ Add Site</button>
-      <button class="btn navy" onclick="go('crack')">Site Photo Check</button>
-    </div><div style="margin-top:12px">● ○ ○</div>
+  <div class="slider" id="homeSlider" aria-label="Quick access">
+   <div class="slides" id="homeSlides">
+    <div class="slide"><div class="banner">
+      <div style="font-weight:700">📷 Site Photo Check</div>
+      <h1 id="bannerSite">Add your first site</h1>
+      <div id="bannerHealth">Crack photos, date-wise record and PDF report</div>
+      <div class="bar"><i id="bannerBar" style="width:15%"></i></div>
+      <div class="row" style="position:relative;z-index:1">
+        <button class="btn white" onclick="openSiteForm()">+ Add Site</button>
+        <button class="btn navy" onclick="go('crack')">Site Photo Check</button>
+      </div>
+    </div></div>
+    <div class="slide"><div class="banner">
+      <div style="font-weight:700">📰 Feed · § IS Codes</div>
+      <h1>Learn and IS Codes</h1>
+      <div>Feed articles and important IS codes, open inside the app</div>
+      <div class="bar"><i style="width:55%"></i></div>
+      <div class="row" style="position:relative;z-index:1">
+        <button class="btn white" onclick="go('feed')">Open Feed</button>
+        <button class="btn navy" onclick="go('is')">IS Codes</button>
+      </div>
+    </div></div>
+    <div class="slide"><div class="banner">
+      <div style="font-weight:700">🧮 Calculator · 📄 Scanner PDF</div>
+      <h1>Tools for site work</h1>
+      <div>Calculator and Scanner PDF in one tap</div>
+      <div class="bar"><i style="width:85%"></i></div>
+      <div class="row" style="position:relative;z-index:1">
+        <button class="btn white" onclick="go('calc')">Calculator</button>
+        <button class="btn navy" onclick="go('scan')">Scanner PDF</button>
+      </div>
+    </div></div>
+   </div>
+  </div>
+  <div class="dots" id="homeDots">
+    <button class="dot on" aria-label="Slide 1" onclick="setSlide(0,true)"></button>
+    <button class="dot" aria-label="Slide 2" onclick="setSlide(1,true)"></button>
+    <button class="dot" aria-label="Slide 3" onclick="setSlide(2,true)"></button>
   </div>
   <div class="tiles">
     <div class="tile" onclick="go('sites')"><div class="ic">🏢</div><h3>Recent Sites</h3><p>All your sites</p></div>
@@ -156,8 +196,12 @@ window.addEventListener('unhandledrejection',function(e){
 </section>
 
 <section class="view" id="v-sites">
-  <h2>My Sites</h2><p class="sub">Create a site. Data is saved on this device.</p>
-  <div class="card">
+  <div class="row"><div class="grow"><h2>My Sites</h2><p class="sub" id="sitesSub">Tap a site to open its dashboard.</p></div>
+  <button class="btn orange" onclick="openSiteForm()">＋ Add New Site</button></div>
+  <div id="siteList"></div>
+  <div class="card" id="siteFormCard" style="display:none">
+    <div class="row"><h3 class="grow" style="margin:0" id="siteFormTitle">Add New Site</h3>
+    <button class="btn ghost" onclick="closeSiteForm()">✕</button></div>
     <label>Site name *</label><input id="siteName" placeholder="Connaught Place" maxlength="60" autocapitalize="words" oninput="capInput(this)">
     <div class="grid2">
       <div><label>Type</label><select id="siteType"><option>Commercial</option><option>Residential</option><option>Personal</option><option>Other</option></select></div>
@@ -166,9 +210,14 @@ window.addEventListener('unhandledrejection',function(e){
     <label>Site photo</label><input type="file" id="sitePhoto" accept="image/*">
     <img id="sitePhotoPreview" style="display:none;width:100%;max-height:220px;object-fit:cover;border-radius:16px;margin-top:12px" alt="Site photo preview">
     <p class="row"><button class="btn ghost" onclick="useMyLocation()">📍 Use my location</button><span class="mut" id="locStatus"></span></p>
-    <p><button class="btn orange" onclick="addSite()">Create Site</button></p>
+    <p><button class="btn orange" id="siteSaveBtn" onclick="addSite()">Create Site</button></p>
   </div>
-  <div id="siteList"></div>
+  <button class="fab" id="addSiteFab" onclick="openSiteForm()">＋ Add New Site</button>
+</section>
+
+<section class="view" id="v-dashboard">
+  <button class="btn ghost" onclick="go('sites')">← My Sites</button>
+  <div id="dashboardBody"></div>
 </section>
 
 <section class="view" id="v-crack">
@@ -357,6 +406,7 @@ Object.assign(HI,{'Something went wrong':'कुछ गड़बड़ हो �
 Object.assign(HI,{'Area / City':'क्षेत्र / शहर','Location saved ✓ — edit the Area / City box above if needed.':'स्थान सेव हो गया ✓ — ज़रूरत हो तो ऊपर क्षेत्र / शहर बॉक्स बदल लें।','Other':'अन्य','📍 Use my location':'📍 मेरा स्थान उपयोग करें (वैकल्पिक)','Location saved ✓':'स्थान सेव हो गया ✓','Location not available. You can still create the site.':'स्थान उपलब्ध नहीं है। आप फिर भी साइट बना सकते हैं।','📍 Open in Google Maps':'📍 Google Maps में खोलें','Relocate':'स्थान फिर लें','Getting location…':'स्थान लिया जा रहा है…'});
 
 Object.assign(HI,{'Complete English':'पूरी अंग्रेज़ी','Hindi in English text':'अंग्रेज़ी अक्षरों में हिन्दी','Complete Hindi':'पूरी हिन्दी','Article is in original English.':'लेख मूल अंग्रेज़ी में है।'});
+Object.assign(HI,{'Learn and IS Codes':'सीखें और IS कोड','Feed articles and important IS codes, open inside the app':'फ़ीड लेख और ज़रूरी IS कोड, ऐप के अंदर खोलें','Open Feed':'फ़ीड खोलें','Tools for site work':'साइट काम के टूल','Calculator and Scanner PDF in one tap':'कैलकुलेटर और स्कैनर PDF एक टैप में','Tap a site to open its dashboard.':'डैशबोर्ड खोलने के लिए साइट पर टैप करें।','＋ Add New Site':'＋ नई साइट जोड़ें','Add New Site':'नई साइट जोड़ें','Site Dashboard':'साइट डैशबोर्ड','Record Status':'रिकॉर्ड स्थिति','This is a record status only, not a safety certificate. Final decision by qualified engineer.':'यह केवल रिकॉर्ड स्थिति है, सुरक्षा प्रमाणपत्र नहीं। अंतिम निर्णय योग्य इंजीनियर लेगा।','Crack History':'क्रैक हिस्ट्री','Date-wise crack photos':'तारीख़ के हिसाब से क्रैक फ़ोटो','Site Photo / Update':'साइट फ़ोटो / अपडेट','Location':'स्थान','Edit Site':'साइट बदलें','Save Changes':'बदलाव सेव करें','No crack photo yet':'अभी कोई क्रैक फ़ोटो नहीं','Record started':'रिकॉर्ड शुरू हो गया','crack photos saved':'क्रैक फ़ोटो सेव हैं','Open in Google Maps':'Google Maps में खोलें','No sites added yet.':'अभी कोई साइट नहीं जोड़ी गई।','Create your first site to start recording crack photos and reports.':'क्रैक फ़ोटो और रिपोर्ट शुरू करने के लिए अपनी पहली साइट बनाएँ।'});
 /* Hinglish = same Hindi meaning, written in English (Roman) letters.
    Generated from the Hindi text above, so meaning never changes. */
 const HG_WORDS={'साइट':'site','साइटें':'sites','साइटों':'sites','रिकॉर्ड':'record','फ़ोटो':'photo','क्रैक':'crack','रिपोर्ट':'report','कैलकुलेटर':'calculator','स्कैनर':'scanner','हिस्ट्री':'history','फ़ीड':'feed','कोड':'code','ऐप':'app','सेटिंग्स':'settings','ब्लॉग':'blog','होम':'home','डेटा':'data','डिवाइस':'device','लोकल':'local','स्टोरेज':'storage','ऑनलाइन':'online','इंटरनेट':'internet','कनेक्शन':'connection','चेक':'check','फ़ॉर्म':'form','टाइप':'type','पेज':'page','लिंक':'link','ईमेल':'email','कॉपीराइट':'copyright','लाइसेंस':'licence','डिज़ाइन':'design','इंजीनियर':'engineer','इंजीनियरों':'engineers','कंक्रीट':'concrete','क्यूब':'cube','टेस्ट':'test','परिणाम':'result','ग्रेड':'grade','कवर':'cover','क्योरिंग':'curing','सीमेंट':'cement','स्टील':'steel','सरिया':'sariya','कॉलम':'column','बीम':'beam','दीवार':'wall','भवन':'building','भवनों':'buildings','विद्यालयों':'schools','ठेकेदारों':'contractors','मालिकों':'owners','टंकी':'tank','पानी':'water','भार':'load','पवन':'wind','भूकंप':'earthquake','क्षेत्र':'area','शहर':'city','नाम':'name','तारीख़':'date','टिप्पणी':'remark','महत्वपूर्ण':'important','बिंदु':'points','फ़ॉर्मूले':'formulas','फ़ॉर्मूला':'formula','सुरक्षा':'safety','नियम':'terms','शर्तें':'conditions','गोपनीयता':'privacy','नीति':'policy','जानकारी':'about','संपर्क':'contact','भाषा':'language','अंग्रेज़ी':'English','हिन्दी':'Hindi','पूरी':'complete','अक्षरों':'text','में':'mein','है':'hai','हैं':'hain','नहीं':'nahin','करें':'karen','करना':'karna','जोड़ें':'joden','देखें':'dekhen','खोलें':'kholen','चुनें':'chunen','लिखें':'likhen','जाँचें':'janchen','बनाएँ':'banayen','सेव':'save','होगा':'hoga','होगी':'hogi','चाहिए':'chahiye','के':'ke','की':'ki','का':'ka','को':'ko','से':'se','पर':'par','और':'aur','या':'ya','भी':'bhi','ही':'hi','यह':'yeh','वह':'woh','इस':'is','उस':'us','अपनी':'apni','अपना':'apna','अपने':'apne','आपकी':'aapki','आपका':'aapka','आपके':'aapke','आप':'aap','सभी':'sabhi','कोई':'koi','कुछ':'kuch','अभी':'abhi','पहले':'pehle','बाद':'baad','ऊपर':'upar','नीचे':'neeche','यहाँ':'yahan','वहाँ':'wahan','कैसे':'kaise','कब':'kab','क्यों':'kyon','क्या':'kya','सही':'sahi','अच्छा':'achha','सरल':'simple','आसान':'aasaan','तरीके':'tareeke','हिसाब':'hisaab','साथ':'saath','बिना':'bina','लिए':'liye','द्वारा':'dwara','अनुसार':'anusar','स्थिति':'condition','सामान्य':'normal','विशेष':'special','मुख्य':'main','नया':'naya','पुराना':'purana','पुराने':'purane','छोटा':'chhota','बड़ा':'bada','कम':'kam','ज़्यादा':'zyada','अधिक':'adhik','न्यूनतम':'minimum','अधिकतम':'maximum','दिन':'din','दिनों':'dinon','समय':'samay','काम':'kaam','तरह':'tarah','प्रकार':'type','विवरण':'detail','सूची':'list','विषय':'topic','लेख':'article','लेखों':'articles','छवि':'image','छवियाँ':'images','स्रोत':'source','मूल':'original','सामग्री':'content','शैक्षणिक':'learning','सीखने':'seekhne','ट्रेंडिंग':'trending','गाइड':'guide','व्यावहारिक':'practical','क्षेत्रों':'areas','ग़लतियाँ':'mistakes','आम':'common','रीडिंग':'reading','गुणवत्ता':'quality','तोड़':'tod','बिना':'bina','मेरी':'meri','मेरे':'mere','जोड़ी':'jodi','गई':'gayi','गया':'gaya','लर्निंग':'learning','डिफ़ॉल्ट':'default','जुड़े':'jude','होता':'hota','होती':'hoti','होते':'hote','इसी':'isi','उसी':'usi','विषय':'topics','तुम्हारी':'tumhari','हमारी':'hamari','उनकी':'unki','इनकी':'inki','जिसकी':'jiski','किसी':'kisi','कभी':'kabhi','साथी':'saathi'};
@@ -390,7 +440,7 @@ function applyLang(){
  $('gearBtn').title=tr('Settings');
  const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>{
   const p=n.parentElement;if(!p||['SCRIPT','STYLE'].includes(p.tagName))return NodeFilter.FILTER_REJECT;
-  if(p.closest('#articleBody,#siteList,#crackList,#latestCheck,#bannerSite,#toast'))return NodeFilter.FILTER_REJECT;
+  if(p.closest('#articleBody,#siteList,#crackList,#latestCheck,#bannerSite,#toast,#dashboardBody'))return NodeFilter.FILTER_REJECT;
   return NodeFilter.FILTER_ACCEPT}});
  const nodes=[];while(walk.nextNode())nodes.push(walk.currentNode);
  nodes.forEach(n=>{const m=n.nodeValue.match(/^(\s*)([\s\S]*?)(\s*)$/);if(!m)return;const key=m[2];
@@ -418,6 +468,26 @@ function navClick(v){
    lastNav={v:'',t:0};
  }
 }
+let slideIdx=0,slideTimer=null,editingSiteId=null,currentSiteId=null;
+function setSlide(i,manual){slideIdx=(i+3)%3;const el=$('homeSlides');if(el)el.style.transform='translateX(-'+(slideIdx*100)+'%)';
+ document.querySelectorAll('#homeDots .dot').forEach((d,j)=>d.classList.toggle('on',j===slideIdx));
+ if(manual)startSlider()}
+function startSlider(){clearInterval(slideTimer);slideTimer=setInterval(()=>{if($('v-home').classList.contains('on'))setSlide(slideIdx+1)},3500)}
+let touchX=null;
+document.addEventListener('DOMContentLoaded',()=>{startSlider();const sl=$('homeSlider');if(!sl)return;
+ sl.addEventListener('touchstart',e=>{touchX=e.touches[0].clientX},{passive:true});
+ sl.addEventListener('touchend',e=>{if(touchX===null)return;const dx=e.changedTouches[0].clientX-touchX;touchX=null;
+  if(Math.abs(dx)>40)setSlide(slideIdx+(dx<0?1:-1),true)},{passive:true})});
+function openSiteForm(editId){editingSiteId=editId||null;const site=editingSiteId?sites.find(x=>x.id===editingSiteId):null;
+ go('sites');$('siteFormCard').style.display='block';
+ $('siteFormTitle').textContent=tr(site?'Edit Site':'Add New Site');
+ $('siteSaveBtn').textContent=tr(site?'Save Changes':'Create Site');
+ $('siteName').value=site?site.name:'';$('siteType').value=site?site.type:'Commercial';
+ $('sitePlace').value=site?(site.place||''):'';pendingSitePhoto=site?(site.photo||''):'';
+ pendingLoc=site?(site.loc||''):'';pendingGeo=site&&site.lat?{url:site.loc,lat:site.lat,lng:site.lng,postcode:site.postcode||''}:null;
+ const pv=$('sitePhotoPreview');if(pendingSitePhoto){pv.src=pendingSitePhoto;pv.style.display='block'}else pv.style.display='none';
+ setTimeout(()=>{$('siteFormCard').scrollIntoView({behavior:'smooth'});$('siteName').focus()},80)}
+function closeSiteForm(){$('siteFormCard').style.display='none';editingSiteId=null}
 function capWords(v){return v.replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase())}
 function capInput(el){const p=el.selectionStart;el.value=capWords(el.value);try{el.setSelectionRange(p,p)}catch(e){}}
 function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -448,9 +518,13 @@ function useMyLocation(){getLoc(geo=>{pendingLoc=geo?geo.url:'';pendingGeo=geo;
 function relocateSite(id){getLoc(geo=>{if(!geo)return toast('Location not available. You can still create the site.');
  const site=sites.find(x=>x.id===id);if(site){site.loc=geo.url;site.lat=geo.lat;site.lng=geo.lng;site.postcode=geo.postcode;if(geo.place)site.place=capWords(geo.place).slice(0,60);store.set('insiter_sites',sites);renderAll();toast('Location saved ✓')}})}
 function addSite(){const name=capWords($('siteName').value.trim()).slice(0,60);if(!name)return toast('Enter the site name');
- sites.unshift({id:Date.now(),name,type:$('siteType').value,place:capWords($('sitePlace').value.trim()).slice(0,60),photo:pendingSitePhoto,loc:pendingLoc,lat:pendingGeo?pendingGeo.lat:null,lng:pendingGeo?pendingGeo.lng:null,postcode:pendingGeo?pendingGeo.postcode:''});pendingLoc='';pendingGeo=null;pendingSitePhoto='';$('locStatus').textContent='';$('sitePhoto').value='';$('sitePhotoPreview').style.display='none';
- store.set('insiter_sites',sites);$('siteName').value=$('sitePlace').value='';
- renderAll();toast('Site created ✓');go('crack')}
+ const data={name,type:$('siteType').value,place:capWords($('sitePlace').value.trim()).slice(0,60),photo:pendingSitePhoto,loc:pendingLoc,lat:pendingGeo?pendingGeo.lat:null,lng:pendingGeo?pendingGeo.lng:null,postcode:pendingGeo?pendingGeo.postcode:''};
+ let id=editingSiteId;
+ if(id){const i=sites.findIndex(x=>x.id===id);if(i>=0)sites[i]={...sites[i],...data}}
+ else{id=Date.now();sites.unshift({id,...data})}
+ pendingLoc='';pendingGeo=null;pendingSitePhoto='';$('locStatus').textContent='';$('sitePhoto').value='';$('sitePhotoPreview').style.display='none';
+ store.set('insiter_sites',sites);$('siteName').value=$('sitePlace').value='';closeSiteForm();
+ renderAll();toast('Site created ✓');openSite(id)}
 function delSite(id){if(!confirm(tr('Delete this site and its crack photos?')))return;
  sites=sites.filter(s=>s.id!==id);cracks=cracks.filter(c=>c.siteId!==id);
  store.set('insiter_sites',sites);store.set('insiter_cracks',cracks);renderAll();toast('Deleted')}
@@ -459,7 +533,7 @@ function renderSites(){$('siteList').innerHTML=sites.length?sites.map(s=>{
  <div class="item" onclick="openSite(${s.id})">${s.photo?`<img src="${s.photo}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:14px">`:'<div class="ic" style="margin:0">🏢</div>'}
  <div class="grow"><b>${esc(s.name)}</b><div class="mut">${esc(tr(s.type))}${s.place?' · '+esc(s.place):''}</div></div>
  ${s.loc?`<a class="pill" href="${esc(s.loc)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${tr('📍 Open in Google Maps')}</a><button class="pill" onclick="event.stopPropagation();relocateSite(${s.id})">${tr('Relocate')}</button>`:''}<span class="pill">${n} ${tr('crack photos')}</span><button class="del" onclick="event.stopPropagation();delSite(${s.id})">🗑</button></div>`}).join('')
- :'<div class="empty">🏢<br>'+tr('No sites added yet.')+'<br>'+tr('Create your first site using the form above to start recording crack photos and reports.')+'</div>';
+ :'<div class="empty">🏢<br>'+tr('No sites added yet.')+'<br>'+tr('Create your first site to start recording crack photos and reports.')+'<br><br><button class="btn orange" onclick="openSiteForm()">'+tr('＋ Add New Site')+'</button></div>';
  const cur=$('crackSite').value;
  $('crackSite').innerHTML=sites.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')||'<option value="">'+tr('Add a site first')+'</option>';
  if(cur&&sites.some(s=>s.id==cur))$('crackSite').value=cur;
@@ -469,7 +543,32 @@ function renderSites(){$('siteList').innerHTML=sites.length?sites.map(s=>{
  if(cracks.length){const c=[...cracks].sort((a,b)=>b.date.localeCompare(a.date))[0];
   const s=sites.find(x=>x.id===c.siteId);
   $('latestCheck').textContent=(s?s.name:'Site')+' · '+fmtDate(c.date)+(c.remark?' · '+c.remark:'')}}
-function openSite(id){go('crack');$('crackSite').value=id;renderCracks()}
+function openSite(id){currentSiteId=id;renderDashboard();go('dashboard')}
+function siteCrack(id){currentSiteId=id;go('crack');$('crackSite').value=id;renderCracks()}
+function renderDashboard(){const s=sites.find(x=>x.id===currentSiteId);const box=$('dashboardBody');if(!box)return;
+ if(!s){box.innerHTML='<div class="empty">'+tr('No sites added yet.')+'</div>';return}
+ const list=cracks.filter(c=>c.siteId===s.id).sort((a,b)=>b.date.localeCompare(a.date));
+ const status=list.length?tr('Record started')+' · '+list.length+' '+tr('crack photos saved'):tr('No crack photo yet');
+ box.innerHTML=`
+ <div class="card dashhead">${s.photo?`<img src="${s.photo}" alt="">`:''}<div class="dashbody">
+  <h2 style="margin:0">${esc(s.name)}</h2>
+  <p class="sub" style="margin:6px 0">${esc(tr(s.type))}${s.place?' · '+esc(s.place):''}</p>
+  <span class="status">${tr('Record Status')}: ${status}</span>
+  <p class="mut" style="margin:10px 0 0">${tr('This is a record status only, not a safety certificate. Final decision by qualified engineer.')}</p>
+ </div></div>
+ <div class="tiles">
+  <div class="tile" onclick="siteCrack(${s.id})"><div class="ic o">📷</div><h3>${tr('Add Crack Photo')}</h3><p>${tr('Date-wise photos')}</p></div>
+  <div class="tile" onclick="siteCrack(${s.id});setTimeout(()=>$('crackList').scrollIntoView({behavior:'smooth'}),80)"><div class="ic">🕘</div><h3>${tr('Crack History')}</h3><p>${tr('Date-wise crack photos')}</p></div>
+  <div class="tile" onclick="$('crackSite').value=${s.id};makeReport()"><div class="ic o">📄</div><h3>${tr('Generate Report PDF')}</h3><p>PDF</p></div>
+  <div class="tile" onclick="openSiteForm(${s.id})"><div class="ic">🏢</div><h3>${tr('Site Photo / Update')}</h3><p>${tr('Edit Site')}</p></div>
+  <div class="tile" onclick="relocateSite(${s.id})"><div class="ic">📍</div><h3>${tr('Location')}</h3><p>${tr('Relocate')}</p></div>
+  <div class="tile" onclick="openSiteForm(${s.id})"><div class="ic o">✏️</div><h3>${tr('Edit Site')}</h3><p>${esc(s.name)}</p></div>
+ </div>
+ ${s.loc?`<p class="row"><a class="btn navy" href="${esc(s.loc)}" target="_blank" rel="noopener">📍 ${tr('Open in Google Maps')}</a>
+ <button class="btn ghost" onclick="relocateSite(${s.id})">${tr('Relocate')}</button></p>`:''}
+ <div class="card"><h3 style="margin:0 0 8px">${tr('Crack History')}</h3>
+ ${list.length?list.slice(0,6).map(c=>`<div class="item" style="box-shadow:none;border:1px solid var(--line)" onclick="siteCrack(${s.id})"><img src="${c.img}" alt=""><div class="grow"><b>${fmtDate(c.date)}</b>${c.remark?`<div class="mut">${esc(c.remark)}</div>`:''}</div></div>`).join(''):'<p class="sub" style="margin:0">'+tr('No crack photo yet')+'</p>'}
+ </div>`}
 
 $('crackDate').value=new Date().toISOString().slice(0,10);
 $('crackPhoto').onchange=e=>{const f=e.target.files[0];if(f)readImg(f,d=>{crackImg=d;$('crackPreview').src=d;$('crackPreview').style.display='block'})};
@@ -699,7 +798,7 @@ function renderScanHist(){$('scanList').innerHTML=scanHist.length?scanHist.map(s
  <div class="grow"><b>${esc(s.name)}</b><div class="mut">${fmtDate(s.date)} · ${s.pages} ${tr('pages')}</div></div></div>`).join('')
  :'<p class="mut">'+tr('No PDFs yet.')+'</p>'}
 
-function renderAll(){renderSites();renderCracks();renderFeed();renderIS();renderHist();renderScanHist()}
+function renderAll(){renderSites();renderDashboard();renderCracks();renderFeed();renderIS();renderHist();renderScanHist()}
 renderAll();applyLang();
 </script>
 </body>

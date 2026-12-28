@@ -71,6 +71,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -411,7 +412,8 @@ fun InSitErApp(vm: AppViewModel) {
                         onAddCrack = { crackFormBuildingId = building.id; crackFormOpen = true },
                         onAddPour = { pourFormBuildingId = building.id },
                         onOpenCrack = { crackId = it },
-                        onOpenPour = { pourId = it }
+                        onOpenPour = { pourId = it },
+                        onOpenReports = { showScanner = true }
                     )
                 }
                 tab == Tab.HOME -> HomeScreen(
@@ -427,6 +429,7 @@ fun InSitErApp(vm: AppViewModel) {
                     onOpenDue = { tab = Tab.SITES },
                     onOpenReports = { showScanner = true },
                     onOpenLearn = { showLearn = true },
+                    onOpenIsCodes = { tab = Tab.IS_CODES },
                     onOpenCalculator = { showCalculator = true },
                     onOpenSite = { buildingId = it }
                 )
@@ -627,6 +630,7 @@ fun HomeScreen(
     onOpenDue: () -> Unit,
     onOpenReports: () -> Unit,
     onOpenLearn: () -> Unit,
+    onOpenIsCodes: () -> Unit,
     onOpenCalculator: () -> Unit,
     onOpenSite: (Long) -> Unit
 ) {
@@ -677,46 +681,63 @@ fun HomeScreen(
             }
             Spacer(Modifier.height(16.dp))
 
-            // Big orange fast-access card (owner's preferred home).
-            Card(
-                modifier = Modifier.fillMaxWidth().clickable { onSitePhoto() },
-                colors = CardDefaults.cardColors(
-                    containerColor = BrandOrange, contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(20.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            // Orange banner slider: 3 fast-access slides, auto + swipe + dots.
+            val pagerState = rememberPagerState(pageCount = { 3 })
+            LaunchedEffect(pagerState.currentPage) {
+                delay(3500)
+                pagerState.animateScrollToPage((pagerState.currentPage + 1) % 3)
+            }
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth().height(218.dp)) { page ->
+                Card(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp),
+                    colors = CardDefaults.cardColors(containerColor = BrandOrange, contentColor = Color.White),
+                    shape = RoundedCornerShape(20.dp)
                 ) {
-                    Icon(
-                        Icons.Filled.CameraAlt, contentDescription = null,
-                        modifier = Modifier.size(44.dp), tint = Color.White
-                    )
-                    Spacer(Modifier.width(16.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            strings.sitePhotoCheck,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold, color = Color.White
-                        )
-                        Text(
-                            healthSite?.name ?: strings.sitePhotoCheckSub, color = Color.White,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Text(
-                            "Health Score ${health.complete} of ${health.complete + health.pending + health.overdue} complete",
-                            color = Color.White, style = MaterialTheme.typography.bodySmall
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Row {
-                            Button(onClick = onAddSite, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = BrandOrange)) { Text("+ Add Site") }
-                            Spacer(Modifier.width(8.dp))
-                            OutlinedButton(onClick = onSitePhoto, border = BorderStroke(1.dp, Color.White)) { Text("Site Photo Check", color = Color.White) }
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        when (page) {
+                            0 -> {
+                                Text("📷 " + strings.sitePhotoCheck, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text(healthSite?.name ?: "Add your first site", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("Crack photos, date-wise record and PDF report", color = Color.White)
+                                Text("Health Score ${health.complete} of ${health.complete + health.pending + health.overdue} complete", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                Spacer(Modifier.height(12.dp))
+                                Row {
+                                    Button(onClick = onAddSite, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = BrandOrange)) { Text("+ Add Site") }
+                                    Spacer(Modifier.width(8.dp))
+                                    OutlinedButton(onClick = onSitePhoto, border = BorderStroke(1.dp, Color.White)) { Text("Site Photo Check", color = Color.White) }
+                                }
+                            }
+                            1 -> {
+                                Text("📰 Feed · § IS Codes", fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("Learn and IS Codes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("Feed articles and important IS codes, open inside the app", color = Color.White)
+                                Spacer(Modifier.height(18.dp))
+                                Row {
+                                    Button(onClick = onOpenLearn, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = BrandOrange)) { Text("Open Feed") }
+                                    Spacer(Modifier.width(8.dp))
+                                    OutlinedButton(onClick = onOpenIsCodes, border = BorderStroke(1.dp, Color.White)) { Text("IS Codes", color = Color.White) }
+                                }
+                            }
+                            else -> {
+                                Text("🧮 Calculator · 📄 Scanner PDF", fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("Tools for site work", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("Calculator and Scanner PDF in one tap", color = Color.White)
+                                Spacer(Modifier.height(18.dp))
+                                Row {
+                                    Button(onClick = onOpenCalculator, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = BrandOrange)) { Text("Calculator") }
+                                    Spacer(Modifier.width(8.dp))
+                                    OutlinedButton(onClick = onOpenReports, border = BorderStroke(1.dp, Color.White)) { Text("Scanner PDF", color = Color.White) }
+                                }
+                            }
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Row { repeat(3) { Box(Modifier.padding(horizontal=3.dp).size(7.dp).clip(CircleShape).background(if(it==0) Color.White else Color.White.copy(alpha=.45f))) } }
                     }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                repeat(3) { index ->
+                    Box(Modifier.padding(horizontal = 3.dp).size(if (pagerState.currentPage == index) 10.dp else 7.dp).clip(CircleShape)
+                        .background(if (pagerState.currentPage == index) BrandOrange else MaterialTheme.colorScheme.surfaceVariant))
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -1584,10 +1605,14 @@ fun SitesScreen(
     val strings = LocalStrings.current
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         item {
-            Button(onClick = onAddSite, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Spacer(Modifier.width(6.dp)); Text(strings.addSite)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(strings.mySites, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Button(onClick = onAddSite, colors = ButtonDefaults.buttonColors(containerColor = BrandOrange)) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                    Spacer(Modifier.width(4.dp)); Text("Add New Site")
+                }
             }
+            Text("Tap a site to open its dashboard.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(4.dp))
             Text(
                 strings.hierarchyNote,
@@ -2421,7 +2446,8 @@ fun SiteDetailScreen(
     onAddCrack: () -> Unit,
     onAddPour: () -> Unit,
     onOpenCrack: (Long) -> Unit,
-    onOpenPour: (Long) -> Unit
+    onOpenPour: (Long) -> Unit,
+    onOpenReports: () -> Unit
 ) {
     val strings = LocalStrings.current
     var memberFormTarget by remember { mutableStateOf<Member?>(null) }
@@ -2482,6 +2508,31 @@ fun SiteDetailScreen(
                     Icon(Icons.Filled.Delete, contentDescription = null)
                     Spacer(Modifier.width(6.dp)); Text(strings.deleteSite)
                 }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Text("Site Dashboard", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Record Status: " + if (cracks.isEmpty()) "No crack photo yet" else "Record started · ${cracks.size} crack photos saved",
+                color = BrandOrange, fontWeight = FontWeight.SemiBold)
+            Text("This is a record status only, not a safety certificate. Final decision by qualified engineer.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                HomeTile(Icons.Filled.CameraAlt, "Add Crack Photo", Modifier.weight(1f), onAddCrack)
+                Spacer(Modifier.width(10.dp))
+                HomeTile(Icons.Filled.Schedule, "Crack History", Modifier.weight(1f), onAddCrack)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                HomeTile(Icons.Filled.PhotoLibrary, "Site Photo / Update", Modifier.weight(1f), onAddPhoto)
+                Spacer(Modifier.width(10.dp))
+                HomeTile(Icons.Filled.Edit, "Edit Site", Modifier.weight(1f), onRenameSite)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                HomeTile(Icons.Filled.Assignment, "Generate Report PDF", Modifier.weight(1f), onOpenReports)
+                Spacer(Modifier.width(10.dp))
+                HomeTile(Icons.Filled.Apartment, "Location", Modifier.weight(1f), onRenameSite)
             }
 
             SectionTitle(strings.elementsMembers)
