@@ -58,6 +58,8 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 #siteList{max-height:55vh;overflow-y:auto;padding-right:2px}
 .tocrow{display:flex;justify-content:space-between;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}.tocrow:last-child{border-bottom:0}.tocrow b{color:var(--orange);white-space:nowrap}
 .points{margin:8px 0;padding-left:22px;line-height:1.7}.formula{background:#EEF4FA;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;font-weight:700;line-height:1.6}.formula small{display:block;color:var(--mut);font-weight:500}
+.gear{background:#EEF4FA;border:1.5px solid var(--line);width:44px;height:44px;border-radius:14px;font-size:21px;cursor:pointer;flex:none}
+.langbtn{flex:1}.langbtn.on{background:var(--orange);color:#fff;border-color:var(--orange)}
 .src{background:#FFF2E8;border:1px solid #FFD9BE;border-radius:14px;padding:12px 14px;font-size:13px;margin:12px 0}
 @media(max-width:560px){.brand{font-size:22px}.wrap{padding:12px 12px 110px}}
 </style>
@@ -67,6 +69,7 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
   <img src="assets/logo.svg" alt="InSitEr logo">
   <div class="brand">InSit<b>Er</b><span class="tag">Site records, made simple</span></div>
   <div class="grow"></div>
+  <button class="gear" id="gearBtn" title="Settings" aria-label="Settings" onclick="go('settings')">⚙️</button>
 </header>
 <main class="wrap">
 <section class="view on" id="v-home">
@@ -91,11 +94,11 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 </section>
 
 <section class="view" id="v-sites">
-  <h2>My Sites</h2><p class="sub">Site banao, data isi device par save hoga.</p>
+  <h2>My Sites</h2><p class="sub">Create a site. Data is saved on this device.</p>
   <div class="card">
     <label>Site name *</label><input id="siteName" placeholder="Connaught Place" maxlength="60" autocapitalize="words" oninput="capInput(this)">
     <div class="grid2">
-      <div><label>Type</label><select id="siteType"><option>Home</option><option>School</option><option>Office</option><option>Hospital</option><option>Shop</option><option>Other</option></select></div>
+      <div><label>Type</label><select id="siteType"><option>Commercial</option><option>Residential</option><option>Personal</option></select></div>
       <div><label>City</label><input id="sitePlace" placeholder="Delhi" maxlength="40" autocapitalize="words" oninput="capInput(this)"></div>
     </div>
     <p><button class="btn orange" onclick="addSite()">Create Site</button></p>
@@ -104,7 +107,7 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 </section>
 
 <section class="view" id="v-crack">
-  <h2>Crack Photos</h2><p class="sub">Photo, date auto, remark optional. Report yahi se banega.</p>
+  <h2>Crack Photos</h2><p class="sub">Photo, automatic date and optional remark. Generate the report from here.</p>
   <div class="card">
     <label>Site</label><select id="crackSite"></select>
     <label>Crack photo *</label><input type="file" id="crackPhoto" accept="image/*" capture="environment">
@@ -120,13 +123,13 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 </section>
 
 <section class="view" id="v-feed">
-  <h2>Feed</h2><p class="sub">Article yahi app ke andar khulega.</p>
+  <h2>Feed</h2><p class="sub">Articles open inside the app.</p>
   <input id="feedSearch" placeholder="🔍 Search articles: cube, crack, UPV" oninput="renderFeed()">
   <div id="feedList"></div>
 </section>
 
 <section class="view" id="v-is">
-  <h2>IS Codes</h2><p class="sub">Code par tap karo — pehle important points aur formula, PDF uske baad button se khulega.</p>
+  <h2>IS Codes</h2><p class="sub">Tap a code to see important points and formulas first. Open the PDF with the button below.</p>
   <input id="isSearch" placeholder="🔍 Search IS code" oninput="renderIS()">
   <div id="isList"></div>
 </section>
@@ -143,7 +146,7 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 </section>
 
 <section class="view" id="v-scan">
-  <div class="row"><div class="grow"><h2>Scanner PDF</h2><p class="sub">Photo khicho, PDF banao, yahi save rahega.</p></div>
+  <div class="row"><div class="grow"><h2>Scanner PDF</h2><p class="sub">Take a photo, create a PDF and save it here.</p></div>
   <button class="btn ghost" onclick="$('scanHist').scrollIntoView({behavior:'smooth'})">View All PDF</button></div>
   <div class="card" style="text-align:center">
     <div style="font-size:54px">📷</div><p class="sub">Point camera at document</p>
@@ -167,29 +170,48 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
   <p class="sub" id="pdfSub"></p>
   <div class="card"><h3 style="margin:0">⭐ Important Points</h3><ul class="points" id="isPoints"></ul></div>
   <div class="card"><h3 style="margin:0">🧮 Formula / Quick Check</h3><div id="isFormulas"></div>
-  <p class="mut">Ye quick yaad karne ke liye hai. Final design/check current IS code edition aur qualified engineer se verify karo.</p></div>
+  <p class="mut">For quick reference only. Verify the final design or check against the current IS code edition and with a qualified engineer.</p></div>
   <div class="card"><h3 style="margin:0">📑 Table of Contents</h3>
-  <p class="sub" style="margin:4px 0 8px">Important topic par tap karo, PDF seedha usi page par khulega. Page number PDF viewer wala hai.</p>
+  <p class="sub" style="margin:4px 0 8px">Tap an important topic to open the PDF directly on that page. Page numbers are PDF viewer page numbers.</p>
   <div id="isToc"></div></div>
-  <div class="card"><h3 style="margin:0 0 6px">📄 Poora PDF chahiye?</h3>
-  <p class="sub">PDF tabhi khulega jab tum button dabaaoge. Baar-baar PDF uthane ki zaroorat nahi.</p>
+  <div class="card"><h3 style="margin:0 0 6px">📄 Need the full PDF?</h3>
+  <p class="sub">The PDF opens only when you tap the button. No need to open the full PDF again and again.</p>
   <div class="row" id="pdfParts"></div>
   <div id="pdfBox" style="display:none;margin-top:14px">
   <iframe class="pdfview" id="pdfFrame" title="IS Code PDF"></iframe>
   <div class="src" id="pdfSrc"></div>
-  <p class="row"><a class="btn orange" id="pdfOpen" target="_blank" rel="noopener">PDF full screen kholo</a></p>
+  <p class="row"><a class="btn orange" id="pdfOpen" target="_blank" rel="noopener">Open PDF full screen</a></p>
   </div></div>
+</section>
+
+
+<section class="view" id="v-settings">
+  <button class="btn ghost" onclick="go('home')">← Home</button>
+  <h2 style="margin-top:14px">Settings</h2>
+  <div class="card">
+    <h3 style="margin:0 0 4px">Language</h3>
+    <p class="sub">Choose the app language. English is the default.</p>
+    <div class="row">
+      <button class="btn ghost langbtn" id="langEn" onclick="setLang('en')">English</button>
+      <button class="btn ghost langbtn" id="langHi" onclick="setLang('hi')">हिन्दी</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 10px">About</h3>
+    <p class="sub">Site records, crack photos and PDF reports. Data is saved on this device.</p>
+    <button class="btn ghost" onclick="go('terms')">Terms and Sources</button>
+  </div>
 </section>
 
 <section class="view" id="v-terms">
   <button class="btn ghost" onclick="go('home')">← Home</button>
   <div class="reader" style="margin-top:14px">
   <h2>Terms and Sources</h2>
-  <p><b>Feed articles:</b> InSitEr blog (insiterapp.blogspot.com) se aate hain aur yahi app ke andar dikhte hain. Article original learning content hai; dusri image jaha use hui hai, waha article me source aur licence credit diya hai.</p>
-  <p><b>IS Code PDF:</b> PDF Bureau of Indian Standards (BIS) ke published standard ka hai, copyright BIS ka hai. InSitEr PDF host nahi karta — PDF Public Safety Standards archive (law.resource.org) se seedha khulta hai, jaha ye public safety ke liye rakha hai.</p>
-  <p><b>Edition dhyan do:</b> Kuch PDF purane edition ke hain (har code ke neeche edition saaf likha hai). Kaam se pehle current edition aur amendment BIS ki official website (bis.gov.in) se verify karo.</p>
-  <p><b>Safety:</b> App sirf record aur learning ke liye hai. Building safe hai ya nahi, final decision qualified engineer hi lega.</p>
-  <p>Poori Terms blog par: <a href="https://insiterapp.blogspot.com/2026/12/terms-and-conditions.html" target="_blank" rel="noopener">Terms and Conditions</a> · <a href="https://insiterapp.blogspot.com/2026/12/privacy-policy.html" target="_blank" rel="noopener">Privacy Policy</a></p>
+  <p><b>Feed articles:</b> come from the InSitEr blog (insiterapp.blogspot.com) and are shown inside the app. Articles are original learning content; where another image is used, the source and licence credit are given in the article.</p>
+  <p><b>IS Code PDF:</b> The PDF is a standard published by the Bureau of Indian Standards (BIS); copyright belongs to BIS. InSitEr does not host the PDF. It opens directly from the Public Safety Standards archive (law.resource.org), where it is kept for public safety.</p>
+  <p><b>Check the edition:</b> Some PDFs are older editions (the edition is clearly shown with each code). Before use, verify the current edition and amendments on the official BIS website (bis.gov.in).</p>
+  <p><b>Safety:</b> The app is only for records and learning. Whether a building is safe or not, the final decision must be taken by a qualified engineer.</p>
+  <p>Full terms on the blog: <a href="https://insiterapp.blogspot.com/2026/12/terms-and-conditions.html" target="_blank" rel="noopener">Terms and Conditions</a> · <a href="https://insiterapp.blogspot.com/2026/12/privacy-policy.html" target="_blank" rel="noopener">Privacy Policy</a></p>
   </div>
 </section>
 </main>
@@ -205,11 +227,35 @@ input,select,textarea{width:100%;padding:13px;border:1.5px solid var(--line);bor
 <script>
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},
- set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Storage full — purani photo delete karo')}}};
-let sites=store.get('insiter_sites',[]),cracks=store.get('insiter_cracks',[]),
+ set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Storage is full. Delete an old photo.')}}};
+let sites=store.get('insiter_sites',[]).map(s=>({...s,type:{Home:'Residential',School:'Commercial',Office:'Commercial',Hospital:'Commercial',Shop:'Commercial',Other:'Personal'}[s.type]||s.type})),cracks=store.get('insiter_cracks',[]),
  calcHist=store.get('insiter_calc',[]),scanHist=store.get('insiter_scans',[]);
 let crackImg='',scanImgs=[];
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
+
+let lang=store.get('insiter_lang','en');if(lang!=='hi')lang='en';
+const HI={"Site records, made simple": "साइट रिकॉर्ड, आसान तरीके से", "📷 Site Photo Check": "📷 साइट फ़ोटो जाँच", "Site Photo Check": "साइट फ़ोटो जाँच", "Add your first site": "अपनी पहली साइट जोड़ें", "Crack photos, date-wise record and PDF report": "क्रैक फ़ोटो, तारीख़ के हिसाब से रिकॉर्ड और PDF रिपोर्ट", "+ Add Site": "+ साइट जोड़ें", "Recent Sites": "हाल की साइटें", "All your sites": "आपकी सभी साइटें", "Add Crack Photo": "क्रैक फ़ोटो जोड़ें", "Date-wise photos": "तारीख़ के हिसाब से फ़ोटो", "Calculator": "कैलकुलेटर", "Simple, with history": "सरल, हिस्ट्री के साथ", "Scanner PDF": "स्कैनर PDF", "Scan documents": "दस्तावेज़ स्कैन करें", "Terms and Sources": "नियम और स्रोत", "Latest check": "ताज़ा जाँच", "No crack photo yet. Add a site, then add a crack photo.": "अभी कोई क्रैक फ़ोटो नहीं है। पहले साइट जोड़ें, फिर क्रैक फ़ोटो जोड़ें।", "My Sites": "मेरी साइटें", "Create a site. Data is saved on this device.": "साइट बनाएँ। डेटा इसी डिवाइस पर सेव होगा।", "Site name *": "साइट का नाम *", "Type": "प्रकार", "Commercial": "व्यावसायिक", "Residential": "आवासीय", "Personal": "व्यक्तिगत", "City": "शहर", "Create Site": "साइट बनाएँ", "No sites yet.": "अभी कोई साइट नहीं है।", "Add your first site above.": "ऊपर अपनी पहली साइट जोड़ें।", "Add a site first": "पहले साइट जोड़ें", "crack photos": "क्रैक फ़ोटो", "sites": "साइटें", "crack photos saved": "क्रैक फ़ोटो सेव हैं", "Crack Photos": "क्रैक फ़ोटो", "Photo, automatic date and optional remark. Generate the report from here.": "फ़ोटो, अपने-आप तारीख़ और वैकल्पिक टिप्पणी। रिपोर्ट यहीं से बनाएँ।", "Site": "साइट", "Crack photo *": "क्रैक फ़ोटो *", "Date (auto)": "तारीख़ (अपने-आप)", "Remark (optional)": "टिप्पणी (वैकल्पिक)", "Save Crack Photo": "क्रैक फ़ोटो सेव करें", "Generate Report PDF": "रिपोर्ट PDF बनाएँ", "No crack photos for this site yet.": "इस साइट की अभी कोई क्रैक फ़ोटो नहीं है।", "Feed": "फ़ीड", "Articles open inside the app.": "लेख ऐप के अंदर ही खुलेंगे।", "Read inside the app": "ऐप के अंदर पढ़ें", "No article found.": "कोई लेख नहीं मिला।", "Loading article…": "लेख लोड हो रहा है…", "The article could not be loaded. Check your internet connection.": "लेख लोड नहीं हो सका। अपना इंटरनेट कनेक्शन जाँचें।", "Open on the blog": "ब्लॉग पर खोलें", "Source: InSitEr blog": "स्रोत: InSitEr ब्लॉग", "Original article": "मूल लेख", "Concrete Cube Test": "कंक्रीट क्यूब परीक्षण", "7-day and 28-day results, common mistakes, site checklist": "7 दिन और 28 दिन के परिणाम, आम ग़लतियाँ, साइट चेकलिस्ट", "Rebound Hammer Test": "रिबाउंड हैमर परीक्षण", "5 common mistakes while taking readings": "रीडिंग लेते समय 5 आम ग़लतियाँ", "UPV Test": "UPV परीक्षण", "Check concrete quality without breaking it": "बिना तोड़े कंक्रीट की गुणवत्ता जाँचें", "Reading Cracks": "क्रैक को समझना", "Cracks in walls and columns: when normal, when dangerous": "दीवार और कॉलम में क्रैक: कब सामान्य, कब ख़तरनाक", "Concrete Curing": "कंक्रीट क्योरिंग", "Right method and common site mistakes": "सही तरीका और साइट की आम ग़लतियाँ", "InSitEr App Features": "InSitEr ऐप की विशेषताएँ", "Complete site test record in one place": "पूरी साइट परीक्षण रिकॉर्ड एक ही जगह", "IS Codes": "IS कोड", "Tap a code to see important points and formulas first. Open the PDF with the button below.": "पहले महत्वपूर्ण बिंदु और फ़ॉर्मूले देखने के लिए कोड पर टैप करें। नीचे दिए बटन से PDF खोलें।", "Important points and formulas first": "पहले महत्वपूर्ण बिंदु और फ़ॉर्मूले", "No code found.": "कोई कोड नहीं मिला।", "Simple calculator": "सरल कैलकुलेटर", "🕘 History": "🕘 हिस्ट्री", "Recent calculations": "हाल की गणनाएँ", "Clear all": "सभी हटाएँ", "Saved only on this device · Local storage": "केवल इसी डिवाइस पर सेव · लोकल स्टोरेज", "No calculations yet.": "अभी कोई गणना नहीं है।", "Invalid calculation": "ग़लत गणना", "Take a photo, create a PDF and save it here.": "फ़ोटो लें, PDF बनाएँ और यहीं सेव करें।", "View All PDF": "सभी PDF देखें", "Point camera at document": "कैमरा दस्तावेज़ की ओर रखें", "Scan Now": "अभी स्कैन करें", "PDF name": "PDF का नाम", "Save PDF": "PDF सेव करें", "Recent PDFs": "हाल की PDF", "Local storage": "लोकल स्टोरेज", "No PDFs yet.": "अभी कोई PDF नहीं है।", "Page": "पेज", "pages": "पेज", "← Feed": "← फ़ीड", "← IS Codes": "← IS कोड", "← Home": "← होम", "Home": "होम", "Sites": "साइटें", "⭐ Important Points": "⭐ महत्वपूर्ण बिंदु", "🧮 Formula / Quick Check": "🧮 फ़ॉर्मूला / त्वरित जाँच", "For quick reference only. Verify the final design or check against the current IS code edition and with a qualified engineer.": "केवल त्वरित संदर्भ के लिए। अंतिम डिज़ाइन या जाँच वर्तमान IS कोड संस्करण और योग्य इंजीनियर से सत्यापित करें।", "📑 Table of Contents": "📑 विषय सूची", "Tap an important topic to open the PDF directly on that page. Page numbers are PDF viewer page numbers.": "महत्वपूर्ण विषय पर टैप करें, PDF सीधे उसी पेज पर खुलेगा। पेज नंबर PDF व्यूअर के पेज नंबर हैं।", "📄 Need the full PDF?": "📄 पूरा PDF चाहिए?", "The PDF opens only when you tap the button. No need to open the full PDF again and again.": "PDF तभी खुलेगा जब आप बटन दबाएँगे। बार-बार पूरा PDF खोलने की ज़रूरत नहीं है।", "Open PDF full screen": "PDF पूरी स्क्रीन पर खोलें", "Open": "खोलें", "Verify the current edition and amendments with BIS (bis.gov.in).": "वर्तमान संस्करण और संशोधन BIS (bis.gov.in) से सत्यापित करें।", "Source: a standard published by BIS; copyright belongs to BIS. The PDF opens directly from law.resource.org (Public Safety Standards archive). InSitEr does not host it.": "स्रोत: BIS द्वारा प्रकाशित मानक; कॉपीराइट BIS का है। PDF सीधे law.resource.org (Public Safety Standards archive) से खुलता है। InSitEr इसे होस्ट नहीं करता।", "Settings": "सेटिंग्स", "Language": "भाषा", "Choose the app language. English is the default.": "ऐप की भाषा चुनें। अंग्रेज़ी डिफ़ॉल्ट है।", "About": "जानकारी", "Site records, crack photos and PDF reports. Data is saved on this device.": "साइट रिकॉर्ड, क्रैक फ़ोटो और PDF रिपोर्ट। डेटा इसी डिवाइस पर सेव होता है।", "Feed articles:": "फ़ीड लेख:", "come from the InSitEr blog (insiterapp.blogspot.com) and are shown inside the app. Articles are original learning content; where another image is used, the source and licence credit are given in the article.": "InSitEr ब्लॉग (insiterapp.blogspot.com) से आते हैं और ऐप के अंदर दिखाए जाते हैं। लेख मूल शैक्षणिक सामग्री हैं; जहाँ कोई अन्य छवि उपयोग हुई है, वहाँ लेख में स्रोत और लाइसेंस क्रेडिट दिया गया है।", "IS Code PDF:": "IS कोड PDF:", "The PDF is a standard published by the Bureau of Indian Standards (BIS); copyright belongs to BIS. InSitEr does not host the PDF. It opens directly from the Public Safety Standards archive (law.resource.org), where it is kept for public safety.": "PDF भारतीय मानक ब्यूरो (BIS) द्वारा प्रकाशित मानक है; कॉपीराइट BIS का है। InSitEr PDF होस्ट नहीं करता। यह सीधे Public Safety Standards archive (law.resource.org) से खुलता है, जहाँ यह सार्वजनिक सुरक्षा के लिए रखा है।", "Check the edition:": "संस्करण जाँचें:", "Some PDFs are older editions (the edition is clearly shown with each code). Before use, verify the current edition and amendments on the official BIS website (bis.gov.in).": "कुछ PDF पुराने संस्करणों के हैं (प्रत्येक कोड के साथ संस्करण स्पष्ट लिखा है)। उपयोग से पहले वर्तमान संस्करण और संशोधन BIS की आधिकारिक वेबसाइट (bis.gov.in) पर सत्यापित करें।", "Safety:": "सुरक्षा:", "The app is only for records and learning. Whether a building is safe or not, the final decision must be taken by a qualified engineer.": "ऐप केवल रिकॉर्ड और सीखने के लिए है। भवन सुरक्षित है या नहीं, अंतिम निर्णय योग्य इंजीनियर द्वारा ही लिया जाना चाहिए।", "Full terms on the blog:": "ब्लॉग पर पूरे नियम:", "Terms and Conditions": "नियम और शर्तें", "Privacy Policy": "गोपनीयता नीति", "Storage is full. Delete an old photo.": "स्टोरेज भर गया है। कोई पुरानी फ़ोटो हटाएँ।", "Enter the site name": "साइट का नाम लिखें", "Site created ✓": "साइट बन गई ✓", "Delete this site and its crack photos?": "क्या यह साइट और इसकी क्रैक फ़ोटो हटाएँ?", "Deleted": "हटा दिया गया", "Choose a crack photo": "क्रैक फ़ोटो चुनें", "Crack photo saved ✓": "क्रैक फ़ोटो सेव हो गई ✓", "A crack photo is needed for the report": "रिपोर्ट के लिए क्रैक फ़ोटो आवश्यक है", "Report PDF downloaded ✓": "रिपोर्ट PDF डाउनलोड हो गई ✓", "Take a scan photo first": "पहले स्कैन फ़ोटो लें", "PDF saved ✓": "PDF सेव हो गई ✓", "Plain and Reinforced Concrete": "सादा और प्रबलित कंक्रीट", "The main code for RCC design and construction.": "RCC डिज़ाइन और निर्माण का मुख्य कोड।", "Use minimum M20 grade for RCC; grade and cover increase with exposure condition.": "RCC के लिए न्यूनतम M20 ग्रेड उपयोग करें; एक्सपोज़र स्थिति के अनुसार ग्रेड और कवर बढ़ता है।", "Crack width should not exceed 0.3 mm in normal conditions.": "सामान्य स्थिति में क्रैक की चौड़ाई 0.3 mm से अधिक नहीं होनी चाहिए।", "Cure for at least 7 days (OPC) and 10 days with blended cement.": "कम से कम 7 दिन (OPC) और ब्लेंडेड सीमेंट के साथ 10 दिन क्योरिंग करें।", "Check cover, development length and lap length for the member and exposure condition.": "सदस्य और एक्सपोज़र स्थिति के अनुसार कवर, डेवलपमेंट लंबाई और लैप लंबाई जाँचें।", "Check the span-to-depth ratio to control deflection.": "विक्षेपण नियंत्रित करने के लिए स्पैन-गहराई अनुपात जाँचें।", "Development length": "डेवलपमेंट लंबाई", "φ = bar diameter, σs = steel stress, τbd = design bond stress": "φ = सरिया व्यास, σs = स्टील प्रतिबल, τbd = डिज़ाइन बॉन्ड प्रतिबल", "Cube strength": "क्यूब सामर्थ्य", "150 mm cube: area = 22,500 mm²": "150 mm क्यूब: क्षेत्रफल = 22,500 mm²", "Concrete grades": "कंक्रीट ग्रेड", "Durability": "टिकाऊपन", "Curing": "क्योरिंग", "Acceptance criteria (cube result)": "स्वीकृति मानदंड (क्यूब परिणाम)", "Beams": "बीम", "Development length / detailing": "डेवलपमेंट लंबाई / डिटेलिंग", "Deflection": "विक्षेपण", "Cracking / crack width": "क्रैकिंग / क्रैक चौड़ाई", "Methods of Tests for Concrete Strength": "कंक्रीट सामर्थ्य परीक्षण की विधियाँ", "Methods for cube, UPV and rebound hammer tests.": "क्यूब, UPV और रिबाउंड हैमर परीक्षण की विधियाँ।", "A cube result is the average of three specimens.": "क्यूब परिणाम तीन नमूनों का औसत होता है।", "If one specimen differs from the average by more than ±15%, check the sample carefully.": "यदि कोई नमूना औसत से ±15% से अधिक अलग है, तो सैंपल ध्यान से जाँचें।", "The 7-day result is only an early indication; final acceptance is based on the 28-day result.": "7 दिन का परिणाम केवल प्रारंभिक संकेत है; अंतिम स्वीकृति 28 दिन के परिणाम पर आधारित होती है।", "UPV indicates concrete uniformity and quality; it is not a direct strength certificate.": "UPV कंक्रीट की एकरूपता और गुणवत्ता दर्शाता है; यह सामर्थ्य का सीधा प्रमाणपत्र नहीं है।", "The rebound hammer indicates surface hardness; do not convert it directly into strength.": "रिबाउंड हैमर सतह की कठोरता दर्शाता है; इसे सीधे सामर्थ्य में न बदलें।", "The PDF below is the old 1959 edition; verify the current part-wise edition with BIS.": "नीचे दिया PDF पुराना 1959 संस्करण है; वर्तमान भाग-वार संस्करण BIS से सत्यापित करें।", "For a 150 mm cube": "150 mm क्यूब के लिए", "UPV velocity": "UPV वेग", "Higher velocity generally means better, denser concrete": "अधिक वेग का अर्थ सामान्यतः बेहतर, सघन कंक्रीट है", "Making test specimens": "परीक्षण नमूने बनाना", "Curing specimens": "नमूनों की क्योरिंग", "Compressive strength (cube test)": "संपीडन सामर्थ्य (क्यूब परीक्षण)", "Flexural strength": "आनमनी सामर्थ्य", "Age at test / report": "परीक्षण की आयु / रिपोर्ट", "Earthquake Resistant Design": "भूकंप-रोधी डिज़ाइन", "Seismic zones, earthquake forces and design.": "भूकंपीय क्षेत्र, भूकंप बल और डिज़ाइन।", "First confirm the seismic zone of the site (II to V).": "पहले साइट का भूकंपीय क्षेत्र (II से V) निश्चित करें।", "Calculate the building seismic weight and period correctly.": "भवन का भूकंपीय भार और आवर्तकाल सही निकालें।", "Importance factor is higher for important buildings such as hospitals and schools.": "अस्पताल और विद्यालय जैसे महत्वपूर्ण भवनों के लिए महत्व गुणांक अधिक होता है।", "Identify weak points first, such as soft storeys, irregular shapes and short columns.": "पहले कमज़ोर बिंदु पहचानें, जैसे सॉफ़्ट मंज़िल, अनियमित आकार और छोटे कॉलम।", "The PDF below is Part 1, 2002 edition; verify the current 2016 edition with BIS.": "नीचे दिया PDF भाग 1, 2002 संस्करण है; वर्तमान 2016 संस्करण BIS से सत्यापित करें।", "Base shear": "आधार अपरूपण", "W = seismic weight of the building": "W = भवन का भूकंपीय भार", "Design coefficient": "डिज़ाइन गुणांक", "Z = zone factor, I = importance, R = response reduction": "Z = क्षेत्र गुणांक, I = महत्व, R = प्रतिक्रिया कमी", "Period (RC frame, approx)": "आवर्तकाल (RC फ़्रेम, लगभग)", "h = building height (m)": "h = भवन की ऊँचाई (m)", "Seismic zone / importance factor": "भूकंपीय क्षेत्र / महत्व गुणांक", "Irregular building (soft storey)": "अनियमित भवन (सॉफ़्ट मंज़िल)", "Seismic weight / base shear": "भूकंपीय भार / आधार अपरूपण", "Fundamental period": "मूल आवर्तकाल", "Storey drift": "मंज़िल विचलन", "Ductile Detailing of RC Structures": "RC संरचनाओं की तन्य डिटेलिंग", "Beam and column detailing rules for earthquake areas.": "भूकंप क्षेत्रों के लिए बीम और कॉलम डिटेलिंग के नियम।", "Strong column, weak beam: the column should not fail first.": "मज़बूत कॉलम, कमज़ोर बीम: कॉलम पहले विफल नहीं होना चाहिए।", "Always provide confinement ties (close stirrups) in beam-column joints.": "बीम-कॉलम जोड़ों में हमेशा कन्फ़ाइनमेंट टाई (नज़दीकी स्टिरप) दें।", "Do not place lap splices in hinge zones.": "हिंज क्षेत्र में लैप स्प्लाइस न रखें।", "Keep column size and tie spacing as per the code; do not reduce them on site.": "कॉलम का आकार और टाई दूरी कोड के अनुसार रखें; साइट पर कम न करें।", "The PDF below is the 1993 edition; verify the current 2016 edition and amendments with BIS.": "नीचे दिया PDF 1993 संस्करण है; वर्तमान 2016 संस्करण और संशोधन BIS से सत्यापित करें।", "Hinge zone ties (quick check)": "हिंज क्षेत्र टाई (त्वरित जाँच)", "Close ties over a length of 2d at both beam ends; confirm with the current edition": "बीम के दोनों सिरों पर 2d लंबाई में नज़दीकी टाई; वर्तमान संस्करण से निश्चित करें", "Scope: when it applies": "दायरा: कब लागू होता है", "Beam detailing": "बीम डिटेलिंग", "Column detailing": "कॉलम डिटेलिंग", "Special confining reinforcement (ties)": "विशेष कन्फ़ाइनिंग सुदृढ़ीकरण (टाई)", "Shear wall": "अपरूपण दीवार", "Design Loads for Buildings": "भवनों के लिए डिज़ाइन भार", "Dead load, imposed load and wind load.": "मृत भार, आरोपित भार और पवन भार।", "Part 1: dead load (self-weight of materials).": "भाग 1: मृत भार (सामग्री का स्वयं भार)।", "Part 2: imposed or live load (different for rooms, offices and stores).": "भाग 2: आरोपित या चल भार (कमरों, कार्यालयों और भंडारों के लिए अलग)।", "Part 3: wind load, depending on building height, terrain and location.": "भाग 3: पवन भार, जो भवन की ऊँचाई, भू-भाग और स्थान पर निर्भर करता है।", "Choose the correct load combination; do not design for only one load.": "सही भार संयोजन चुनें; केवल एक भार के लिए डिज़ाइन न करें।", "Wind pressure": "पवन दाब", "pz in N/m², Vz in m/s": "pz N/m² में, Vz m/s में", "Design wind speed": "डिज़ाइन पवन वेग", "Vb = basic wind speed, k = risk/terrain/topography/importance factor": "Vb = मूल पवन वेग, k = जोखिम/भू-भाग/स्थलाकृति/महत्व गुणांक", "Load combination (example)": "भार संयोजन (उदाहरण)", "Check the other combinations in the code": "अन्य संयोजन कोड में जाँचें", "Dead load — unit weight (Part 1)": "मृत भार — इकाई भार (भाग 1)", "Basic wind speed (Part 3)": "मूल पवन वेग (भाग 3)", "Design wind speed (Part 3)": "डिज़ाइन पवन वेग (भाग 3)", "Design wind pressure (Part 3)": "डिज़ाइन पवन दाब (भाग 3)", "Pressure coefficients (Part 3)": "दाब गुणांक (भाग 3)", "Force coefficients (Part 3)": "बल गुणांक (भाग 3)", "Part 1 Dead Load : 1987": "भाग 1 मृत भार : 1987", "Part 2 Imposed Load : 1987": "भाग 2 आरोपित भार : 1987", "Part 3 Wind Load : 1987": "भाग 3 पवन भार : 1987", "Seismic Evaluation and Retrofitting": "भूकंपीय मूल्यांकन और रेट्रोफ़िटिंग", "Earthquake safety evaluation and strengthening of existing buildings.": "मौजूदा भवनों का भूकंप सुरक्षा मूल्यांकन और सुदृढ़ीकरण।", "First screen the building: cracks, soft storeys, irregularities and old drawings or records.": "पहले भवन की जाँच करें: क्रैक, सॉफ़्ट मंज़िल, अनियमितताएँ और पुराने चित्र या रिकॉर्ड।", "Then carry out detailed evaluation: material tests and structural checks by a qualified engineer.": "फिर विस्तृत मूल्यांकन करें: योग्य इंजीनियर द्वारा सामग्री परीक्षण और संरचनात्मक जाँच।", "Weak members can be strengthened by jacketing, bracing or shear walls.": "कमज़ोर सदस्यों को जैकेटिंग, ब्रेसिंग या अपरूपण दीवार से मज़बूत किया जा सकता है।", "Even after retrofitting, the final safe or unsafe decision must be taken by a qualified engineer.": "रेट्रोफ़िटिंग के बाद भी सुरक्षित या असुरक्षित का अंतिम निर्णय योग्य इंजीनियर द्वारा ही लिया जाना चाहिए।", "Demand-Capacity Ratio": "माँग-क्षमता अनुपात", "DCR above 1 means the member is weak and needs retrofitting": "1 से अधिक DCR का अर्थ है सदस्य कमज़ोर है और रेट्रोफ़िटिंग चाहिए", "Scope": "दायरा", "Preliminary evaluation": "प्रारंभिक मूल्यांकन", "Detailed evaluation": "विस्तृत मूल्यांकन", "Strengthening / jacketing": "सुदृढ़ीकरण / जैकेटिंग", "Irregularity hatana": "अनियमितता हटाना"};
+Object.assign(HI,{'🔍 Search articles: cube, crack, UPV':'🔍 लेख खोजें: क्यूब, क्रैक, UPV','🔍 Search IS code':'🔍 IS कोड खोजें','Wall crack, Block A':'दीवार क्रैक, ब्लॉक A'});
+const REV={};Object.keys(HI).forEach(k=>REV[HI[k]]=k);
+function tr(s){return lang==='hi'?(HI[s]||s):s}
+function applyLang(){
+ document.documentElement.lang=lang==='hi'?'hi':'en';
+ $('langEn').classList.toggle('on',lang==='en');$('langHi').classList.toggle('on',lang==='hi');
+ $('gearBtn').title=tr('Settings');
+ const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>{
+  const p=n.parentElement;if(!p||['SCRIPT','STYLE'].includes(p.tagName))return NodeFilter.FILTER_REJECT;
+  if(p.closest('#articleBody,#siteList,#crackList,#latestCheck,#bannerSite,#toast'))return NodeFilter.FILTER_REJECT;
+  return NodeFilter.FILTER_ACCEPT}});
+ const nodes=[];while(walk.nextNode())nodes.push(walk.currentNode);
+ nodes.forEach(n=>{const m=n.nodeValue.match(/^(\s*)([\s\S]*?)(\s*)$/);if(!m)return;const key=m[2];
+  const rep=lang==='hi'?HI[key]:REV[key];if(rep)n.nodeValue=m[1]+rep+m[3]});
+ document.querySelectorAll('input[placeholder]').forEach(el=>{
+  if(!el.dataset.en)el.dataset.en=el.placeholder;
+  el.placeholder=lang==='hi'?(HI[el.dataset.en]||el.dataset.en):el.dataset.en});
+ renderAll();if(currentIS!==null&&$('v-pdf').classList.contains('on'))openIS(currentIS);
+}
+function setLang(l){lang=l;store.set('insiter_lang',l);applyLang()}
+
+function toast(m){const t=$('toast');t.textContent=tr(m);t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
 function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));$('v-'+v).classList.add('on');
  document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));window.scrollTo({top:0,behavior:'smooth'})}
 function capWords(v){return v.replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase())}
@@ -221,24 +267,24 @@ function readImg(file,cb){const r=new FileReader();r.onload=()=>{const im=new Im
  c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
  cb(c.toDataURL('image/jpeg',.72))};im.src=r.result};r.readAsDataURL(file)}
 
-function addSite(){const name=capWords($('siteName').value.trim()).slice(0,60);if(!name)return toast('Site name likho');
+function addSite(){const name=capWords($('siteName').value.trim()).slice(0,60);if(!name)return toast('Enter the site name');
  sites.unshift({id:Date.now(),name,type:$('siteType').value,place:capWords($('sitePlace').value.trim()).slice(0,40),photo:''});
  store.set('insiter_sites',sites);$('siteName').value=$('sitePlace').value='';
- renderAll();toast('Site ban gaya ✓');go('crack')}
-function delSite(id){if(!confirm('Site aur uske crack photo delete karein?'))return;
+ renderAll();toast('Site created ✓');go('crack')}
+function delSite(id){if(!confirm(tr('Delete this site and its crack photos?')))return;
  sites=sites.filter(s=>s.id!==id);cracks=cracks.filter(c=>c.siteId!==id);
- store.set('insiter_sites',sites);store.set('insiter_cracks',cracks);renderAll();toast('Delete ho gaya')}
+ store.set('insiter_sites',sites);store.set('insiter_cracks',cracks);renderAll();toast('Deleted')}
 function renderSites(){$('siteList').innerHTML=sites.length?sites.map(s=>{
  const n=cracks.filter(c=>c.siteId===s.id).length;return `
  <div class="item" onclick="openSite(${s.id})"><div class="ic" style="margin:0">🏢</div>
- <div class="grow"><b>${esc(s.name)}</b><div class="mut">${esc(s.type)}${s.place?' · '+esc(s.place):''}</div></div>
- <span class="pill">${n} crack photo</span><button class="del" onclick="event.stopPropagation();delSite(${s.id})">🗑</button></div>`}).join('')
- :'<div class="empty">🏢<br>Abhi koi site nahi hai.<br>Upar se pehla site add karo.</div>';
+ <div class="grow"><b>${esc(s.name)}</b><div class="mut">${esc(tr(s.type))}${s.place?' · '+esc(s.place):''}</div></div>
+ <span class="pill">${n} ${tr('crack photos')}</span><button class="del" onclick="event.stopPropagation();delSite(${s.id})">🗑</button></div>`}).join('')
+ :'<div class="empty">🏢<br>'+tr('No sites yet.')+'<br>'+tr('Add your first site above.')+'</div>';
  const cur=$('crackSite').value;
- $('crackSite').innerHTML=sites.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')||'<option value="">Pehle site add karo</option>';
+ $('crackSite').innerHTML=sites.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')||'<option value="">'+tr('Add a site first')+'</option>';
  if(cur&&sites.some(s=>s.id==cur))$('crackSite').value=cur;
  if(sites.length){$('bannerSite').textContent=sites[0].name;
-  $('bannerHealth').textContent=sites.length+' site · '+cracks.length+' crack photo saved';
+  $('bannerHealth').textContent=sites.length+' '+tr('sites')+' · '+cracks.length+' '+tr('crack photos saved');
   $('bannerBar').style.width=Math.min(100,20+cracks.length*15)+'%'}
  if(cracks.length){const c=[...cracks].sort((a,b)=>b.date.localeCompare(a.date))[0];
   const s=sites.find(x=>x.id===c.siteId);
@@ -247,18 +293,18 @@ function openSite(id){go('crack');$('crackSite').value=id;renderCracks()}
 
 $('crackDate').value=new Date().toISOString().slice(0,10);
 $('crackPhoto').onchange=e=>{const f=e.target.files[0];if(f)readImg(f,d=>{crackImg=d;$('crackPreview').src=d;$('crackPreview').style.display='block'})};
-function addCrack(){const siteId=+$('crackSite').value;if(!siteId)return toast('Pehle site add karo');
- if(!crackImg)return toast('Crack photo chuno');
+function addCrack(){const siteId=+$('crackSite').value;if(!siteId)return toast('Add a site first');
+ if(!crackImg)return toast('Choose a crack photo');
  cracks.unshift({id:Date.now(),siteId,img:crackImg,date:$('crackDate').value||new Date().toISOString().slice(0,10),remark:$('crackRemark').value.trim()});
  store.set('insiter_cracks',cracks);crackImg='';$('crackPhoto').value='';$('crackRemark').value='';$('crackPreview').style.display='none';
- renderAll();toast('Crack photo save ✓')}
+ renderAll();toast('Crack photo saved ✓')}
 function delCrack(id){cracks=cracks.filter(c=>c.id!==id);store.set('insiter_cracks',cracks);renderAll()}
 function renderCracks(){const siteId=+$('crackSite').value;
  const list=cracks.filter(c=>!siteId||c.siteId===siteId).sort((a,b)=>b.date.localeCompare(a.date));
  $('crackList').innerHTML=list.length?list.map(c=>`<div class="card crack" style="margin:0"><img src="${c.img}">
   <div class="row" style="margin-top:10px"><b class="grow">${fmtDate(c.date)}</b><button class="del" onclick="delCrack(${c.id})">🗑</button></div>
   ${c.remark?`<p class="mut" style="margin:4px 0">${esc(c.remark)}</p>`:''}</div>`).join('')
- :'<div class="empty">📷<br>Is site ka koi crack photo nahi hai.</div>'}
+ :'<div class="empty">📷<br>'+tr('No crack photos for this site yet.')+'</div>'}
 $('crackSite').onchange=renderCracks;
 
 /* Real PDF download with watermark */
@@ -301,11 +347,11 @@ function makePdf(title,subtitle,items,filename){
 function imgSize(d){return new Promise(r=>{const im=new Image();im.onload=()=>r({w:im.width,h:im.height});im.src=d})}
 async function makeReport(){const siteId=+$('crackSite').value,site=sites.find(s=>s.id===siteId);
  const list=cracks.filter(c=>c.siteId===siteId).sort((a,b)=>a.date.localeCompare(b.date));
- if(!site||!list.length)return toast('Report ke liye crack photo chahiye');
+ if(!site||!list.length)return toast('A crack photo is needed for the report');
  const items=[];for(const c of list){const s=await imgSize(c.img);
   items.push({img:c.img,...s,label:fmtDate(c.date)+(c.remark?'  -  '+c.remark:'')})}
  makePdf('Crack Photo Report',site.name+'  |  Generated on '+fmtDate(new Date().toISOString().slice(0,10)),items,
-  'InSitEr_'+site.name.replace(/\W+/g,'_')+'_Report.pdf');toast('Report PDF download ho gaya ✓')}
+  'InSitEr_'+site.name.replace(/\W+/g,'_')+'_Report.pdf');toast('Report PDF downloaded ✓')}
 
 const FEED=[
  ['Concrete Cube Test','7-day and 28-day results, common mistakes, site checklist','https://insiterapp.blogspot.com/2026/12/concrete-cube-test-7-day-28-day-result.html'],
@@ -317,78 +363,79 @@ const FEED=[
 function renderFeed(){const q=($('feedSearch').value||'').toLowerCase();
  $('feedList').innerHTML=FEED.map((f,i)=>[f,i]).filter(([f])=>(f[0]+f[1]).toLowerCase().includes(q)).map(([f,i])=>`
  <div class="item" onclick="openArticle(${i})"><div class="ic" style="margin:0">📰</div>
- <div class="grow"><b style="color:var(--navy)">${f[0]}</b><div class="mut">${f[1]}</div><div class="mut">App ke andar padho</div></div><span>›</span></div>`).join('')
- ||'<div class="empty">Koi article nahi mila.</div>'}
+ <div class="grow"><b style="color:var(--navy)">${tr(f[0])}</b><div class="mut">${tr(f[1])}</div><div class="mut">${tr('Read inside the app')}</div></div><span>›</span></div>`).join('')
+ ||'<div class="empty">'+tr('No article found.')+'</div>'}
 let blogCache=null;
 function openArticle(i){const f=FEED[i];go('article');
- $('articleBody').innerHTML='<h2>'+esc(f[0])+'</h2><p class="mut">Article load ho raha hai…</p>';
+ $('articleBody').innerHTML='<h2>'+esc(tr(f[0]))+'</h2><p class="mut">'+tr('Loading article…')+'</p>';
  const show=entries=>{const e=(entries||[]).find(x=>(x.link||[]).some(l=>l.rel==='alternate'&&l.href===f[2]));
-  if(!e){$('articleBody').innerHTML='<h2>'+esc(f[0])+'</h2><p>Article load nahi hua. Internet check karo.</p><p><a class="btn orange" href="'+f[2]+'" target="_blank" rel="noopener">Blog par kholo</a></p>';return}
+  if(!e){$('articleBody').innerHTML='<h2>'+esc(tr(f[0]))+'</h2><p>'+tr('The article could not be loaded. Check your internet connection.')+'</p><p><a class="btn orange" href="'+f[2]+'" target="_blank" rel="noopener">'+tr('Open on the blog')+'</a></p>';return}
   const html=((e.content&&e.content.$t)||'').replace(/<script[\s\S]*?<\/script>/gi,'');
   $('articleBody').innerHTML='<h2>'+esc(e.title.$t)+'</h2>'+html+
-  '<div class="src">Source: InSitEr blog — insiterapp.blogspot.com · <a href="'+f[2]+'" target="_blank" rel="noopener">Original article</a></div>'};
+  '<div class="src">'+tr('Source: InSitEr blog')+' — insiterapp.blogspot.com · <a href="'+f[2]+'" target="_blank" rel="noopener">'+tr('Original article')+'</a></div>'};
  if(blogCache)return show(blogCache);
  window.__insiterBlog=d=>{blogCache=(d.feed&&d.feed.entry)||[];show(blogCache)};
  const sc=document.createElement('script');
  sc.src='https://insiterapp.blogspot.com/feeds/posts/default?alt=json-in-script&max-results=25&callback=__insiterBlog';
  sc.onerror=()=>show([]);document.body.appendChild(sc)}
 
-const PDFSRC='Source: BIS ka published standard, copyright BIS. PDF law.resource.org (Public Safety Standards archive) se seedha khul raha hai, InSitEr host nahi karta.';
+const PDFSRC='Source: a standard published by BIS; copyright belongs to BIS. The PDF opens directly from law.resource.org (Public Safety Standards archive). InSitEr does not host it.';
 const IS=[
- {code:'IS 456',name:'Plain and Reinforced Concrete',about:'RCC design aur construction ka main code.',
-  points:['RCC ke liye minimum M20 grade rakho, exposure condition ke hisaab se grade aur cover badhega.','Crack width normal condition me 0.3 mm se zyada nahi honi chahiye.','Curing kam se kam 7 din (OPC), blended cement me 10 din.','Cover, development length aur lap length member aur exposure ke hisaab se check karo.','Deflection control ke liye span/depth ratio check karo.'],
+ {code:'IS 456',name:'Plain and Reinforced Concrete',about:'The main code for RCC design and construction.',
+  points:['Use minimum M20 grade for RCC; grade and cover increase with exposure condition.','Crack width should not exceed 0.3 mm in normal conditions.','Cure for at least 7 days (OPC) and 10 days with blended cement.','Check cover, development length and lap length for the member and exposure condition.','Check the span-to-depth ratio to control deflection.'],
   formulas:[['Development length','Ld = φ × σs / (4 × τbd)','φ = bar diameter, σs = steel stress, τbd = design bond stress'],
             ['Cube strength','Strength (MPa) = Failure load (N) / Area (mm²)','150 mm cube: area = 22,500 mm²']],
   toc:[['Concrete grades',29],['Durability',30],['Curing',41],['Acceptance criteria (cube result)',42],['Beams',49],['Development length / detailing',55],['Deflection',88],['Cracking / crack width',89]],
   pdfs:[['IS 456 : 2000 PDF','https://law.resource.org/pub/in/bis/S03/is.456.2000.pdf']]},
- {code:'IS 516',name:'Methods of Tests for Concrete Strength',about:'Cube, UPV aur rebound hammer test ka method.',
-  points:['Cube result 3 specimen ke average se banta hai.','Ek specimen ka result average se ±15% se zyada alag ho to sample dhyaan se check karo.','7-day result sirf early idea hai, final acceptance 28-day result par hota hai.','UPV se concrete ki uniformity/quality ka idea milta hai, strength ka seedha certificate nahi.','Rebound hammer surface hardness batata hai, strength me seedha convert mat karo.','Neeche PDF purana 1959 edition hai; current part-wise edition BIS se verify karo.'],
-  formulas:[['Cube strength','MPa = Load (kN) × 1000 / 22,500','150 mm cube ke liye'],
-            ['UPV velocity','Velocity = Path length / Time','Zyada velocity = aam taur par behtar, ghana concrete']],
-  toc:[['Test specimen banana',12],['Specimen curing',14],['Compressive strength (cube test)',16],['Flexural strength',21],['Age at test / report',23]],
+ {code:'IS 516',name:'Methods of Tests for Concrete Strength',about:'Methods for cube, UPV and rebound hammer tests.',
+  points:['A cube result is the average of three specimens.','If one specimen differs from the average by more than ±15%, check the sample carefully.','The 7-day result is only an early indication; final acceptance is based on the 28-day result.','UPV indicates concrete uniformity and quality; it is not a direct strength certificate.','The rebound hammer indicates surface hardness; do not convert it directly into strength.','The PDF below is the old 1959 edition; verify the current part-wise edition with BIS.'],
+  formulas:[['Cube strength','MPa = Load (kN) × 1000 / 22,500','For a 150 mm cube'],
+            ['UPV velocity','Velocity = Path length / Time','Higher velocity generally means better, denser concrete']],
+  toc:[['Making test specimens',12],['Curing specimens',14],['Compressive strength (cube test)',16],['Flexural strength',21],['Age at test / report',23]],
   pdfs:[['IS 516 : 1959 PDF','https://law.resource.org/pub/in/bis/S03/is.516.1959.pdf']]},
- {code:'IS 1893',name:'Earthquake Resistant Design',about:'Seismic zone, earthquake force aur design.',
-  points:['Pehle site ka seismic zone (II se V) confirm karo.','Building ka weight (seismic weight) aur period sahi nikalo.','Importance factor: hospital/school jaise important building ke liye zyada hota hai.','Soft storey, irregular shape aur short column jaise weak point pehle pakdo.','Neeche PDF Part 1 : 2002 edition hai; current 2016 edition BIS se verify karo.'],
-  formulas:[['Base shear','VB = Ah × W','W = building ka seismic weight'],
+ {code:'IS 1893',name:'Earthquake Resistant Design',about:'Seismic zones, earthquake forces and design.',
+  points:['First confirm the seismic zone of the site (II to V).','Calculate the building seismic weight and period correctly.','Importance factor is higher for important buildings such as hospitals and schools.','Identify weak points first, such as soft storeys, irregular shapes and short columns.','The PDF below is Part 1, 2002 edition; verify the current 2016 edition with BIS.'],
+  formulas:[['Base shear','VB = Ah × W','W = seismic weight of the building'],
             ['Design coefficient','Ah = (Z/2) × (I/R) × (Sa/g)','Z = zone factor, I = importance, R = response reduction'],
             ['Period (RC frame, approx)','T ≈ 0.075 × h^0.75','h = building height (m)']],
   toc:[['Seismic zone / importance factor',17],['Irregular building (soft storey)',22],['Seismic weight / base shear',28],['Fundamental period',28],['Storey drift',31]],
   pdfs:[['IS 1893 (Part 1) : 2002 PDF','https://law.resource.org/pub/in/bis/S03/is.1893.1.2002.pdf']]},
- {code:'IS 13920',name:'Ductile Detailing of RC Structures',about:'Earthquake area me beam-column detailing ke rules.',
-  points:['Strong column, weak beam — column pehle fail nahi hona chahiye.','Beam-column joint me confinement ties (close stirrups) zaroor do.','Lap splice hinge zone me mat rakho.','Column ka size aur ties spacing code ke hisaab se rakho, site par kam mat karo.','Neeche PDF 1993 edition hai; current 2016 edition + amendments BIS se verify karo.'],
-  formulas:[['Hinge zone ties (quick check)','Spacing ≤ min(d/4, 8φ, 100 mm)','Beam ke dono siron par 2d lambai me close ties — current edition se confirm karo']],
-  toc:[['Scope — kab lagu hota hai',6],['Beam detailing',8],['Column detailing',10],['Special confining reinforcement (ties)',13],['Shear wall',17]],
+ {code:'IS 13920',name:'Ductile Detailing of RC Structures',about:'Beam and column detailing rules for earthquake areas.',
+  points:['Strong column, weak beam: the column should not fail first.','Always provide confinement ties (close stirrups) in beam-column joints.','Do not place lap splices in hinge zones.','Keep column size and tie spacing as per the code; do not reduce them on site.','The PDF below is the 1993 edition; verify the current 2016 edition and amendments with BIS.'],
+  formulas:[['Hinge zone ties (quick check)','Spacing ≤ min(d/4, 8φ, 100 mm)','Close ties over a length of 2d at both beam ends; confirm with the current edition']],
+  toc:[['Scope: when it applies',6],['Beam detailing',8],['Column detailing',10],['Special confining reinforcement (ties)',13],['Shear wall',17]],
   pdfs:[['IS 13920 : 1993 PDF','https://law.resource.org/pub/in/bis/S03/is.13920.1993.pdf']]},
- {code:'IS 875',name:'Design Loads for Buildings',about:'Dead load, live load aur wind load.',
-  points:['Part 1: dead load (material ka apna weight).','Part 2: imposed/live load (room, office, store ke hisaab se alag).','Part 3: wind load — building height, terrain aur location par depend karta hai.','Load combination sahi chuno, sirf ek load par design mat karo.'],
-  formulas:[['Wind pressure','pz = 0.6 × Vz²','pz N/m² me, Vz m/s me'],
+ {code:'IS 875',name:'Design Loads for Buildings',about:'Dead load, imposed load and wind load.',
+  points:['Part 1: dead load (self-weight of materials).','Part 2: imposed or live load (different for rooms, offices and stores).','Part 3: wind load, depending on building height, terrain and location.','Choose the correct load combination; do not design for only one load.'],
+  formulas:[['Wind pressure','pz = 0.6 × Vz²','pz in N/m², Vz in m/s'],
             ['Design wind speed','Vz = Vb × k1 × k2 × k3 × k4','Vb = basic wind speed, k = risk/terrain/topography/importance factor'],
-            ['Load combination (example)','1.5 × (DL + LL)','Baaki combination code se check karo']],
+            ['Load combination (example)','1.5 × (DL + LL)','Check the other combinations in the code']],
   toc:[['Dead load — unit weight (Part 1)',9,0],['Basic wind speed (Part 3)',12,2],['Design wind speed (Part 3)',15,2],['Design wind pressure (Part 3)',16,2],['Pressure coefficients (Part 3)',17,2],['Force coefficients (Part 3)',40,2]],
   pdfs:[['Part 1 Dead Load : 1987','https://law.resource.org/pub/in/bis/S03/is.875.1.1987.pdf'],
         ['Part 2 Imposed Load : 1987','https://law.resource.org/pub/in/bis/S03/is.875.2.1987.pdf'],
         ['Part 3 Wind Load : 1987','https://law.resource.org/pub/in/bis/S03/is.875.3.1987.pdf']]},
- {code:'IS 15988',name:'Seismic Evaluation and Retrofitting',about:'Purani building ki earthquake safety check aur strengthening.',
-  points:['Pehle screening: crack, soft storey, irregularity, purani drawing/record dekho.','Phir detailed evaluation: material test aur structural check qualified engineer se karao.','Kamzor member ko jacketing, bracing ya shear wall se strong kiya ja sakta hai.','Retrofit ke baad bhi final safe/unsafe decision qualified engineer hi lega.'],
-  formulas:[['Demand-Capacity Ratio','DCR = Demand / Capacity','DCR > 1 matlab member kamzor hai, retrofit chahiye']],
-  toc:[['Scope',6],['Preliminary evaluation',9],['Detailed evaluation',13],['Strengthening / jacketing',15],['Irregularity hatana',16]],
+ {code:'IS 15988',name:'Seismic Evaluation and Retrofitting',about:'Earthquake safety evaluation and strengthening of existing buildings.',
+  points:['First screen the building: cracks, soft storeys, irregularities and old drawings or records.','Then carry out detailed evaluation: material tests and structural checks by a qualified engineer.','Weak members can be strengthened by jacketing, bracing or shear walls.','Even after retrofitting, the final safe or unsafe decision must be taken by a qualified engineer.'],
+  formulas:[['Demand-Capacity Ratio','DCR = Demand / Capacity','DCR above 1 means the member is weak and needs retrofitting']],
+  toc:[['Scope',6],['Preliminary evaluation',9],['Detailed evaluation',13],['Strengthening / jacketing',15],['Removing irregularities',16]],
   pdfs:[['IS 15988 : 2013 PDF','https://law.resource.org/pub/in/bis/S03/is.15988.2013.pdf']]}];
 function renderIS(){const q=($('isSearch').value||'').toLowerCase();
  $('isList').innerHTML=IS.map((x,i)=>[x,i]).filter(([x])=>(x.code+x.name).toLowerCase().includes(q)).map(([x,i])=>`
  <div class="item" onclick="openIS(${i})"><span class="pill ${i%2?'o':''}" style="font-size:14px;padding:10px 14px">${x.code}</span>
- <div class="grow"><b>${x.name}</b><div class="mut">⭐ Important points + formula pehle</div></div><span>›</span></div>`).join('')||'<div class="empty">Koi code nahi mila.</div>'}
-function openIS(i){const x=IS[i];go('pdf');
- $('pdfTitle').textContent=x.code+' — '+x.name;
- $('pdfSub').textContent=x.about;
- $('isPoints').innerHTML=x.points.map(t=>`<li>${esc(t)}</li>`).join('');
- $('isFormulas').innerHTML=x.formulas.map(f=>`<div class="formula">${esc(f[0])}: ${esc(f[1])}<small>${esc(f[2])}</small></div>`).join('');
- $('isToc').innerHTML=x.toc.map(t=>`<div class="tocrow" onclick="showPdf(${i},${t[2]||0},${t[1]})"><span>${esc(t[0])}</span><b>Page ${t[1]} ›</b></div>`).join('');
+ <div class="grow"><b>${tr(x.name)}</b><div class="mut">⭐ ${tr('Important points and formulas first')}</div></div><span>›</span></div>`).join('')||'<div class="empty">'+tr('No code found.')+'</div>'}
+let currentIS=null;
+function openIS(i){currentIS=i;const x=IS[i];go('pdf');
+ $('pdfTitle').textContent=x.code+' — '+tr(x.name);
+ $('pdfSub').textContent=tr(x.about);
+ $('isPoints').innerHTML=x.points.map(t=>`<li>${esc(tr(t))}</li>`).join('');
+ $('isFormulas').innerHTML=x.formulas.map(f=>`<div class="formula">${esc(tr(f[0]))}: ${esc(tr(f[1]))}<small>${esc(tr(f[2]))}</small></div>`).join('');
+ $('isToc').innerHTML=x.toc.map(t=>`<div class="tocrow" onclick="showPdf(${i},${t[2]||0},${t[1]})"><span>${esc(tr(t[0]))}</span><b>${tr('Page')} ${t[1]} ›</b></div>`).join('');
  $('pdfBox').style.display='none';$('pdfFrame').src='';
  $('pdfParts').innerHTML=x.pdfs.map((pp,j)=>
-  `<button class="btn ${j===0?'orange':'ghost'}" onclick="showPdf(${i},${j})">📄 ${pp[0]} kholo</button>`).join('')}
+  `<button class="btn ${j===0?'orange':'ghost'}" onclick="showPdf(${i},${j})">📄 ${tr('Open')} ${tr(pp[0])}</button>`).join('')}
 function showPdf(i,part,page){const x=IS[i],pdf=x.pdfs[part],url=pdf[1]+(page?'#page='+page:'');
  $('pdfBox').style.display='block';$('pdfFrame').src=url;$('pdfOpen').href=url;
- $('pdfSrc').textContent=pdf[0]+' · '+PDFSRC+' Current edition/amendment BIS (bis.gov.in) se verify karo.';
+ $('pdfSrc').textContent=tr(pdf[0])+' · '+tr(PDFSRC)+' '+tr('Verify the current edition and amendments with BIS (bis.gov.in).');
  $('pdfBox').scrollIntoView({behavior:'smooth'})}
 let expr='';
 const KEYS=['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','±','0','.','='];
@@ -399,33 +446,33 @@ function key(k){if(k==='C')expr='';else if(k==='⌫')expr=expr.slice(0,-1);
    if(!/^[0-9+\-*/.() ]+$/.test(js)||!js)throw 0;const r=Math.round(eval(js)*1e10)/1e10;
    if(!isFinite(r))throw 0;
    calcHist.unshift({e:expr,r});calcHist=calcHist.slice(0,12);store.set('insiter_calc',calcHist);
-   $('calcExpr').textContent=expr+' =';expr=String(r);renderHist()}catch(e){toast('Galat calculation');return}}
+   $('calcExpr').textContent=expr+' =';expr=String(r);renderHist()}catch(e){toast('Invalid calculation');return}}
  else expr+=k;
  $('calcRes').textContent=expr||'0';if(k!=='=')$('calcExpr').textContent=''}
 function renderHist(){$('histList').innerHTML=calcHist.length?calcHist.map(h=>
  `<div class="item" style="box-shadow:none;border:1px solid var(--line);cursor:default"><span class="grow">${esc(h.e)}</span><b>= ${h.r}</b></div>`).join('')
- :'<p class="mut">Abhi koi calculation nahi hai.</p>'}
+ :'<p class="mut">'+tr('No calculations yet.')+'</p>'}
 function toggleHist(){const c=$('histCard');c.style.display=c.style.display==='none'?'block':'none';renderHist()}
 function clearHist(){calcHist=[];store.set('insiter_calc',calcHist);renderHist()}
 
 $('scanPhoto').onchange=e=>{[...e.target.files].forEach(f=>readImg(f,d=>{scanImgs.push(d);renderScanPages()}))};
 function renderScanPages(){$('scanPages').innerHTML=scanImgs.map((d,i)=>`
  <div class="card" style="margin:0;padding:10px"><img src="${d}" style="width:100%;height:170px;object-fit:cover;border-radius:12px">
- <div class="row"><b class="grow">Page ${i+1}</b><button class="del" onclick="scanImgs.splice(${i},1);renderScanPages()">🗑</button></div></div>`).join('')}
-async function makeScanPdf(){if(!scanImgs.length)return toast('Pehle scan photo lo');
+ <div class="row"><b class="grow">${tr('Page')} ${i+1}</b><button class="del" onclick="scanImgs.splice(${i},1);renderScanPages()">🗑</button></div></div>`).join('')}
+async function makeScanPdf(){if(!scanImgs.length)return toast('Take a scan photo first');
  const name=($('scanName').value.trim()||'InSitEr_Scan').replace(/\W+/g,'_');
  const items=[];for(let i=0;i<scanImgs.length;i++){const s=await imgSize(scanImgs[i]);
   items.push({img:scanImgs[i],...s,label:'Page '+(i+1)})}
  makePdf(name.replace(/_/g,' '),'Scanned with InSitEr  |  '+fmtDate(new Date().toISOString().slice(0,10)),items,name+'.pdf');
  scanHist.unshift({name:name+'.pdf',date:new Date().toISOString().slice(0,10),pages:scanImgs.length});
- store.set('insiter_scans',scanHist);scanImgs=[];renderScanPages();renderScanHist();toast('PDF save ho gaya ✓')}
+ store.set('insiter_scans',scanHist);scanImgs=[];renderScanPages();renderScanHist();toast('PDF saved ✓')}
 function renderScanHist(){$('scanList').innerHTML=scanHist.length?scanHist.map(s=>`
  <div class="item" style="box-shadow:none;border:1px solid var(--line);cursor:default"><span style="font-size:24px">📄</span>
- <div class="grow"><b>${esc(s.name)}</b><div class="mut">${fmtDate(s.date)} · ${s.pages} page</div></div></div>`).join('')
- :'<p class="mut">Abhi koi PDF nahi hai.</p>'}
+ <div class="grow"><b>${esc(s.name)}</b><div class="mut">${fmtDate(s.date)} · ${s.pages} ${tr('pages')}</div></div></div>`).join('')
+ :'<p class="mut">'+tr('No PDFs yet.')+'</p>'}
 
 function renderAll(){renderSites();renderCracks();renderFeed();renderIS();renderHist();renderScanHist()}
-renderAll();
+renderAll();applyLang();
 </script>
 </body>
 </html>
