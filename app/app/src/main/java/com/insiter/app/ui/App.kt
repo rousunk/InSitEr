@@ -110,6 +110,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -399,7 +400,7 @@ fun InSitErApp(vm: AppViewModel) {
         localPdfPath != null -> localPdfLabel.ifBlank { "PDF" }
         isPdfUrl != null -> isPdfLabel.ifBlank { "IS Codes" }
         isSelectedCode != null -> isSelectedCode!!
-        homeArticle != null || feedArticle != null -> tt("Article", "लेख")
+        homeArticle != null || feedArticle != null -> tt("Blog", "ब्लॉग")
         showLearn -> strings.learn
         showScanner -> "Scanner PDF"
         showCalculator -> strings.calculator
@@ -1852,12 +1853,22 @@ fun ArticleScreen(article: LearnArticle, onBack: () -> Unit) {
             body != null -> {
                 // Body images are removed to limit loading; the cached
                 // preview image above is the article image.
+                // Inline blog colours hatao aur text colour app theme se lo:
+                // phone dark + app light me white text white par blank ho jata tha.
                 val textOnly = body
                     .replace(Regex("(?is)<script.*?</script>"), "")
+                    .replace(Regex("(?is)<style.*?</style>"), "")
                     .replace(Regex("(?is)<img[^>]*>"), "")
+                    .replace(Regex("(?i)\\sstyle=\"[^\"]*\""), "")
+                    .replace(Regex("(?i)\\scolor=\"[^\"]*\""), "")
+                    .replace(Regex("(?i)</?font[^>]*>"), "")
+                val bodyColor = MaterialTheme.colorScheme.onSurface.toArgb()
+                val linkColor = MaterialTheme.colorScheme.primary.toArgb()
                 AndroidView(factory = { ctx ->
                     TextView(ctx).apply { textSize = 16f; setLineSpacing(0f, 1.25f) }
                 }, update = { tv ->
+                    tv.setTextColor(bodyColor)
+                    tv.setLinkTextColor(linkColor)
                     tv.text = Html.fromHtml(textOnly, Html.FROM_HTML_MODE_LEGACY)
                 })
                 Spacer(Modifier.height(12.dp))

@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
 <title>InSitEr — Site Records, Crack Photos and PDF Reports</title>
 <meta name="description" content="InSitEr web app: add a site, save crack photos date-wise with remark, generate PDF report, Feed articles, IS Codes, Calculator, Scanner PDF. No login, data stays on your device.">
 <link rel="icon" href="assets/logo.svg">
 <style>
-:root{--navy:#00274E;--blue:#0176D2;--orange:#FF6809;--bg:#EEF4FA;--mut:#5B7186;--line:#DCE8F2}
+:root{color-scheme:light;--navy:#00274E;--blue:#0176D2;--orange:#FF6809;--bg:#EEF4FA;--mut:#5B7186;--line:#DCE8F2}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--navy)}
 a{color:var(--blue);text-decoration:none}
 .top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 10px calc(18px + env(safe-area-inset-left));border-bottom:1px solid var(--line)}
@@ -633,7 +634,7 @@ function routeHash(v){
  return '#/'+v}
 function saveRoute(v){const h=routeHash(v);try{history.replaceState(null,'',h)}catch(e){}
  try{localStorage.setItem('insiter_route',h)}catch(e){}}
-const VIEW_TITLES={sites:'My Sites',dashboard:'Dashboard',crackhistory:'Crack History',plan:'Add Plan',reports:'Report PDFs',crack:'Add Crack Photo',feed:'Feed',is:'IS Codes',calc:'Calculator',scan:'Scanner PDF',article:'Article',pdf:'IS Codes',settings:'Settings',bin:'Recycle Bin',about:'About App',terms:'Terms and Sources'};
+const VIEW_TITLES={sites:'My Sites',dashboard:'Dashboard',crackhistory:'Crack History',plan:'Add Plan',reports:'Report PDFs',crack:'Add Crack Photo',feed:'Feed',is:'IS Codes',calc:'Calculator',scan:'Scanner PDF',article:'Blog',pdf:'IS Codes',settings:'Settings',bin:'Recycle Bin',about:'About App',terms:'Terms and Sources'};
 function updateHeader(v){const home=v==='home',mainTab=['home','sites','feed','is'].includes(v);
  $('topBack').style.display=mainTab?'none':'flex';
  $('topLogo').style.display=home?'':'none';$('topBrand').style.display=home?'':'none';
