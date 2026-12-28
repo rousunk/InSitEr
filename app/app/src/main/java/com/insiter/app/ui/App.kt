@@ -672,9 +672,21 @@ fun HomeScreen(
                             fontWeight = FontWeight.Bold, color = Color.White
                         )
                         Text(
-                            strings.sitePhotoCheckSub, color = Color.White,
+                            healthSite?.name ?: strings.sitePhotoCheckSub, color = Color.White,
                             style = MaterialTheme.typography.bodyMedium
                         )
+                        Text(
+                            "Health Score ${health.complete} of ${health.complete + health.pending + health.overdue} complete",
+                            color = Color.White, style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row {
+                            Button(onClick = onAddSite, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = BrandOrange)) { Text("+ Add Site") }
+                            Spacer(Modifier.width(8.dp))
+                            OutlinedButton(onClick = onSitePhoto, border = BorderStroke(1.dp, Color.White)) { Text("Site Photo Check", color = Color.White) }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row { repeat(3) { Box(Modifier.padding(horizontal=3.dp).size(7.dp).clip(CircleShape).background(if(it==0) Color.White else Color.White.copy(alpha=.45f))) } }
                     }
                 }
             }
@@ -1053,103 +1065,40 @@ fun IsCodesScreen() {
 
 @Composable
 fun CalculatorScreen() {
-    var length by remember { mutableStateOf("") }
-    var width by remember { mutableStateOf("") }
-    var thickness by remember { mutableStateOf("") }
-    var diameter by remember { mutableStateOf("12") }
-    var barLength by remember { mutableStateOf("") }
-    var quantity by remember { mutableStateOf("1") }
-    var convertValue by remember { mutableStateOf("") }
-    var conversionLabel by remember { mutableStateOf("Metre to Feet") }
-
-    val conversions = listOf(
-        "Metre to Feet" to Logic.UnitConversion.METRE_TO_FEET,
-        "Feet to Metre" to Logic.UnitConversion.FEET_TO_METRE,
-        "Sq Metre to Sq Feet" to Logic.UnitConversion.SQ_METRE_TO_SQ_FEET,
-        "Sq Feet to Sq Metre" to Logic.UnitConversion.SQ_FEET_TO_SQ_METRE,
-        "MM to Inch" to Logic.UnitConversion.MM_TO_INCH,
-        "Inch to MM" to Logic.UnitConversion.INCH_TO_MM,
-        "KG to Pound" to Logic.UnitConversion.KG_TO_POUND,
-        "Pound to KG" to Logic.UnitConversion.POUND_TO_KG
-    )
-    val volume = Logic.concreteVolumeM3(
-        length.toDoubleOrNull() ?: 0.0,
-        width.toDoubleOrNull() ?: 0.0,
-        thickness.toDoubleOrNull() ?: 0.0
-    )
-    val steelKg = Logic.steelWeightKg(
-        diameter.toDoubleOrNull() ?: 0.0,
-        barLength.toDoubleOrNull() ?: 0.0,
-        quantity.toIntOrNull() ?: 0
-    )
-    val converted = convertValue.toDoubleOrNull()?.let { value ->
-        val conversion = conversions.firstOrNull { it.first == conversionLabel }?.second
-            ?: Logic.UnitConversion.METRE_TO_FEET
-        Logic.convertUnit(value, conversion)
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("insiter_calc", android.content.Context.MODE_PRIVATE) }
+    var expr by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf("0") }
+    var showHistory by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf(prefs.getString("history","")?.split("\n")?.filter{it.isNotBlank()} ?: emptyList()) }
+    fun eval(e:String): Double? {
+        val m = Regex("""^\s*(-?\d+(?:\.\d+)?)\s*([+\-x*/])\s*(-?\d+(?:\.\d+)?)\s*$""").find(e) ?: return null
+        val a=m.groupValues[1].toDouble(); val b=m.groupValues[3].toDouble()
+        return when(m.groupValues[2]){ "+"->a+b; "-"->a-b; "x","*"->a*b; "/"->if(b==0.0) null else a/b; else->null }
     }
-
-    Column(
-        modifier = Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState()).padding(16.dp)
-    ) {
-        SectionTitle("Concrete Volume")
-        Text(
-            "Length x Width x Thickness, all in metre. Example slab: 5 x 4 x 0.15.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall
-        )
-        FormField("Length (m)", length) { length = it }
-        FormField("Width (m)", width) { width = it }
-        FormField("Thickness (m)", thickness) { thickness = it }
-        if (volume != null) {
-            Text(
-                "Wet volume: ${String.format(Locale.ENGLISH, "%.3f", volume)} cubic metre",
-                fontWeight = FontWeight.Bold, color = BrandBlue
-            )
-            Text(
-                "Dry volume approx (x 1.54): " +
-                    "${String.format(Locale.ENGLISH, "%.3f", Logic.dryVolumeM3(volume))} cubic metre",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    fun press(k:String){
+        when(k){
+            "C"->{expr="";result="0"}
+            "⌫"->expr=expr.dropLast(1)
+            "="->{ val v=eval(expr); if(v!=null){ result=if(v%1.0==0.0) v.toLong().toString() else String.format(Locale.ENGLISH,"%.4f",v).trimEnd('0').trimEnd('.')
+                history=(listOf("$expr = $result")+history).take(12); prefs.edit().putString("history",history.joinToString("\n")).apply(); expr=result } }
+            else->expr+=k
         }
-
-        Spacer(Modifier.height(16.dp))
-        SectionTitle("Steel Weight")
-        Text(
-            "Formula: diameter x diameter / 162 x length x quantity.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall
-        )
-        FormField("Bar diameter (mm)", diameter) { diameter = it }
-        FormField("Bar length (m)", barLength) { barLength = it }
-        FormField("Quantity (nos)", quantity) { quantity = it }
-        if (steelKg != null) {
-            Text(
-                "Steel weight: ${String.format(Locale.ENGLISH, "%.2f", steelKg)} kg",
-                fontWeight = FontWeight.Bold, color = BrandBlue
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-        SectionTitle("Unit Conversion")
-        OptionField(
-            "Convert", conversionLabel, conversions.map { it.first }
-        ) { conversionLabel = it }
-        FormField("Value", convertValue) { convertValue = it }
-        if (converted != null) {
-            Text(
-                "Result: ${String.format(Locale.ENGLISH, "%.4f", converted)}",
-                fontWeight = FontWeight.Bold, color = BrandBlue
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-        Text(
-            "Estimate only. Confirm quantities with the drawing, mix design " +
-                "and a qualified engineer before ordering material.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically){ Column(Modifier.weight(1f)){ Text("Calculator",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold); Text("Simple calculator",color=MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton(onClick={showHistory=!showHistory}){ Icon(Icons.Filled.Schedule,contentDescription="History") } }
+        Spacer(Modifier.height(12.dp))
+        Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Navy,contentColor=Color.White)){
+            Column(Modifier.padding(18.dp)){ Text(expr.ifBlank{"0"},color=Color.White.copy(alpha=.75f)); Text(result,style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold,color=Color.White) } }
+        Spacer(Modifier.height(12.dp))
+        listOf(listOf("C","⌫","%","/"),listOf("7","8","9","x"),listOf("4","5","6","-"),listOf("1","2","3","+"),listOf("0",".","=","+")).forEach{row->
+            Row(Modifier.fillMaxWidth()){ row.forEach{k-> Button(onClick={press(if(k=="%")"/100" else k)},modifier=Modifier.weight(1f).padding(4.dp).height(56.dp),
+                colors=ButtonDefaults.buttonColors(containerColor=if(k=="=") BrandOrange else MaterialTheme.colorScheme.surfaceVariant,contentColor=if(k=="=") Color.White else MaterialTheme.colorScheme.onSurface)){Text(k,fontWeight=FontWeight.Bold)} } } }
+        if(showHistory){ Spacer(Modifier.height(16.dp)); SectionTitle("History"); Text("Recent 12 calculations, saved only on this phone.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if(history.isEmpty()) EmptyText("No calculation yet.") else history.forEach{ Text(it,Modifier.padding(vertical=6.dp)) }
+            TextButton(onClick={history=emptyList();prefs.edit().remove("history").apply()}){Text("Clear all")} }
+        Spacer(Modifier.height(12.dp)); Text("Unit conversion coming soon: m-ft, mm-inch, kg-lb.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

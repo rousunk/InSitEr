@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>InSitEr — Site Records, Crack Photos, Cube Tests and PDF Reports</title>
+<title>InSitEr — Site Records, Crack Photos and PDF Reports</title>
 <meta name="description" content="InSitEr is a simple, light, offline app for site and member records: site photos, crack photo history, concrete pour and cube test records, Feed articles, IS Codes, Calculator, Scanner PDF and PDF reports. Hindi and English, Dark and Light theme.">
 <meta property="og:title" content="InSitEr — Site records, made simple">
 <meta property="og:description" content="Site photos, crack history, cube tests, due reminders and PDF reports. Light, fast, offline.">
@@ -63,41 +63,14 @@
         <div><strong>InSit<b>Er</b></strong><small data-i18n="tagline">Site records, made simple</small></div>
         <span class="gear" aria-hidden="true">⚙</span>
       </div>
-      <div class="carousel" id="homeCarousel" aria-label="Fast access">
-        <div class="slide">
-          <p class="lbl"><span data-i18n="siteHealth">Site Health Score</span> · <span data-i18n="addSite">Add Site</span></p>
-          <h2 data-i18n="demoSite">Govt. Senior Secondary School</h2>
-          <p class="big"><span data-i18n="demoChecks">8 of 12 checks complete</span></p>
-          <div class="stats">
-            <div><b>8</b><span><i class="dot green"></i><span data-i18n="complete">Complete</span></span></div>
-            <div><b>3</b><span><i class="dot amber"></i><span data-i18n="pending">Pending</span></span></div>
-            <div><b>1</b><span><i class="dot red"></i><span data-i18n="overdue">Overdue</span></span></div>
-          </div>
-          <p class="health-note" data-i18n="engineerDecides">Score = checks done. Engineer decides.</p>
-          <span class="go">＋ <span data-i18n="addSite">Add Site</span></span>
-        </div>
-        <div class="slide blue"><p class="lbl" data-i18n="functions">Functions</p><h2 data-i18n="dailyWork">Daily site work</h2>
-          <div class="chips"><span data-i18n="crackPhoto">Crack Photo</span><span data-i18n="pourCube">Pour &amp; Cube</span><span data-i18n="navDue">Due</span><span data-i18n="pdfReport">PDF Report</span></div></div>
-        <div class="slide"><p class="lbl" data-i18n="calcOther">Calculator &amp; Other</p><h2 data-i18n="siteCalc">Site calculators</h2>
-          <div class="chips"><span data-i18n="cubeStrength">Cube Strength</span><span data-i18n="concreteVolume">Concrete Volume</span><span data-i18n="unitConvert">Unit Convert</span></div></div>
-        <div class="slide blue"><p class="lbl" data-i18n="navLearn">Learn</p><h2 data-i18n="searchArticles">Search articles</h2>
-          <p class="slide-p" data-i18n="learnSlideD">Cube, rebound, UPV, crack and curing guides — search by title or keyword.</p>
-          <a class="go" href="#learn" data-i18n="searchLearn">Search Learn ›</a></div>
-        <div class="slide orange"><p class="lbl" data-i18n="photo">Photo</p><h2 data-i18n="photoRecords">Photo records</h2>
-          <div class="chips"><span data-i18n="sitePhoto">Site Photo</span><span data-i18n="crackPhoto">Crack Photo</span><span data-i18n="photosToPdf">Photos to PDF</span></div></div>
-      </div>
-      <div class="dots" id="carouselDots" aria-label="Carousel slides"></div>
-      <a class="photocheck" href="#features">
-        <span class="cam" aria-hidden="true">▣</span>
-        <span><b data-i18n="sitePhotoCheck">Site Photo Check</b><small data-i18n="photoCheckD">Take today’s site photo. Compare with last time.</small></span>
-        <span class="arr" aria-hidden="true">›</span>
-      </a>
-      <nav class="phone-nav" aria-hidden="true">
-        <span class="on" data-i18n="navHome">Home</span>
-        <span data-i18n="navSites">Sites</span>
-        <span><span data-i18n="navDue">Due</span><em>2</em></span>
-        <span data-i18n="navReports">Reports</span>
-      </nav>
+      <div class="orange-banner" style="background:#FF6809;color:#fff;border-radius:20px;padding:18px;margin:12px">
+          <p style="margin:0;font-weight:700">Site Photo Check</p><h2 style="margin:6px 0">Govt. Senior Secondary School</h2>
+          <p>Health Score 8 of 12 complete</p><div style="height:6px;background:rgba(255,255,255,.4);border-radius:99px"><div style="width:66%;height:6px;background:#fff;border-radius:99px"></div></div>
+          <p><span class="go">+ Add Site</span> <span class="go">Site Photo Check</span></p><p aria-hidden="true">● ○ ○</p></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px">
+        <div class="card"><h3>Recent Sites</h3><p>All your sites</p></div><div class="card"><h3>Add Crack Photo</h3><p>Date-wise photos</p></div>
+        <div class="card"><h3>Calculator</h3><p>Simple, with history</p></div><div class="card"><h3>Scanner PDF</h3><p>Scan documents</p></div></div>
+      <nav class="phone-nav" aria-hidden="true"><span class="on">Home</span><span>Sites</span><span>Feed</span><span>IS Codes</span></nav>
     </div>
   </section>
 
@@ -108,11 +81,11 @@
       <article class="card"><span class="tic org">＋</span><h3 data-i18n="fSiteT">Sites</h3><p data-i18n="fSiteD">Add Site with only a name. My Sites keeps every site with its check counts. Rename a site anytime — records stay linked.</p></article>
       <article class="card"><span class="tic blue">▤</span><h3 data-i18n="fMemberT">Members</h3><p data-i18n="fMemberD">Site &gt; Building/Floor &gt; Element/Member: column, beam, slab, wall, staircase, room or block, each with photos, checks, remarks and history.</p></article>
       <article class="card"><span class="tic org">⚡</span><h3 data-i18n="fCrackT">Crack photos</h3><p data-i18n="fCrackD">Close and wide photo with a simple checklist and repeat reminder, so the same crack can be compared over time.</p></article>
-      <article class="card"><span class="tic blue">▦</span><h3 data-i18n="fCubeT">Pour and cube tests</h3><p data-i18n="fCubeD">Pour, sample and cube specimens with 7-day and 28-day due dates. Enter load, strength is calculated, average is shown.</p></article>
-      <article class="card"><span class="tic blue">◷</span><h3 data-i18n="fDueT">Due reminders</h3><p data-i18n="fDueD">Overdue first, then today, then coming days — cube tests, crack repeat photos and your own reminders, with phone notification.</p></article>
+      <article class="card"><span class="tic blue">▦</span><h3 data-i18n="fCubeT">Crack report PDF</h3><p data-i18n="fCubeD">Photo preview, auto date and optional remark. Watermark: Generated by InSitEr App.</p></article>
+      <article class="card"><span class="tic blue">◷</span><h3 data-i18n="fDueT">Feed</h3><p data-i18n="fDueD">Blog articles inside the app, searchable by topic.</p></article>
       <article class="card"><span class="tic navy">▧</span><h3 data-i18n="fPdfT">PDF reports</h3><p data-i18n="fPdfD">Site-wise PDF on the phone: open it, save it, share it. Make a PDF from selected photos, with Small, Balanced or High image quality.</p></article>
-      <article class="card"><span class="tic org">＋</span><h3 data-i18n="fCalcT">Calculator &amp; Other</h3><p data-i18n="fCalcD">Cube strength, concrete volume and unit conversion with simple verified formulas and units always shown.</p></article>
-      <article class="card"><span class="tic blue">▤</span><h3 data-i18n="fLearnT">Learn articles</h3><p data-i18n="fLearnD">Blog guides by topic, searchable by title and keywords: cube, rebound, UPV, crack, curing and the InSitEr app.</p></article>
+      <article class="card"><span class="tic org">＋</span><h3 data-i18n="fCalcT">Calculator &amp; Other</h3><p data-i18n="fCalcD">Simple calculator with recent 12 history on phone. Unit conversion coming soon.</p></article>
+      <article class="card"><span class="tic blue">▤</span><h3 data-i18n="fLearnT">IS Codes</h3><p data-i18n="fLearnD">5-7 important IS Codes, official BIS links only.</p></article>
     </div>
   </section>
 
