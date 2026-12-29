@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="InSitEr logo">
-<rect width="1024" height="1024" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="87 96 850 850" role="img" aria-label="InSitEr logo">
+<rect x="87" y="96" width="850" height="850" fill="#ffffff"/>
 <rect x="443" y="113" width="138" height="138" fill="#ff6809"/>
 <rect x="347" y="344" width="330" height="586" fill="#00274e"/>
 <polygon points="218,430 806,178 806,258 218,510" fill="#0176d2"/>
